@@ -7,12 +7,14 @@ import { answerProgram } from './program';
 import type { AnswerCode, WorkedAnswer } from './types';
 import { BASICS_MATH_ANSWERS } from './basics-math';
 import { CODE as BASICS_MATH_CODE } from './code/basics-math';
+import { ARRAYS_MATRICES_ANSWERS } from './arrays-matrices';
+import { CODE as ARRAYS_MATRICES_CODE } from './code/arrays-matrices';
 import { STRINGS_ANSWERS } from './strings';
 import { CODE as STRINGS_CODE } from './code/strings';
 
-export const ANSWERS: WorkedAnswer[] = [...BASICS_MATH_ANSWERS, ...STRINGS_ANSWERS];
+export const ANSWERS: WorkedAnswer[] = [...BASICS_MATH_ANSWERS, ...ARRAYS_MATRICES_ANSWERS, ...STRINGS_ANSWERS];
 const BY_ID = new Map(ANSWERS.map((a) => [a.id, a]));
-const CODE: Record<number, AnswerCode> = { ...BASICS_MATH_CODE, ...STRINGS_CODE };
+const CODE: Record<number, AnswerCode> = { ...BASICS_MATH_CODE, ...ARRAYS_MATRICES_CODE, ...STRINGS_CODE };
 
 export function answerFor(id: number): WorkedAnswer | undefined {
   return BY_ID.get(id);
