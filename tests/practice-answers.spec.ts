@@ -50,6 +50,8 @@ for (const a of ANSWERS) {
     expect(a.steps.length).toBeLessThanOrEqual(6);
     expect(a.traps.length, 'at least one trap').toBeGreaterThan(0);
     expect(a.speed).toMatch(/^O\(/);
+    // The code from the reference solutions gets its line-by-line comments from keyLines.
+    if (!a.code) expect(a.keyLines?.length ?? 0, 'at least one key-line comment').toBeGreaterThan(0);
     const text = [a.idea, ...a.steps, ...a.traps, a.speed].join('\n');
     expect(text).not.toMatch(/TODO|\bAI\b|ChatGPT|as an AI/i);
     expect(a.steps.every((s) => /[.!?:]$/.test(s)), 'each step is a sentence').toBe(true);
