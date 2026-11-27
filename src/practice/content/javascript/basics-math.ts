@@ -227,7 +227,7 @@ console.log(isLeap(2024));
   // The sum of all numbers below limit that are multiples of 3 or 5.
 }
 
-console.log(sumMultiples(1000));
+console.log(sumMultiples(10));
 `,
     hint: 'Go through every number from 1 up to limit - 1 and add it when it divides by 3 or by 5 (use ||, so 15 is counted once). Like collecting every third and every fifth card from a deck, but never picking the same card twice.',
   },

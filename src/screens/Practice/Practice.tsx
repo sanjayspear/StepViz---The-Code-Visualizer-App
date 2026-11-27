@@ -22,6 +22,8 @@ import { DAILY_GOAL, usePracticeProgress, type Progress } from '../../practice/p
 import { go, listHref, practiceHomeHref, questionHref, toggleDifficulty, type PracticeRoute } from '../../practice/route';
 import type { CodeLanguage } from '../../examples';
 import { contentFor } from '../../practice/content';
+import { answerCode, answerFor } from '../../practice/answers';
+import type { WorkedAnswer } from '../../practice/answers/types';
 import { pythonRunner } from '../../runner/pythonRunner';
 import { checkJavaScript } from '../../runner/jsRunner';
 import { checkJavaProgram } from '../../runner/javaRunner';
@@ -334,6 +336,7 @@ type Busy = null | 'tests' | 'visualize';
 function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: number; scope: string; filters: ListFilters; progress: Progress; onVisualize: Visualize }) {
   const [language, setLanguage] = useState<CodeLanguage>('python');
   const [showHint, setShowHint] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -348,6 +351,7 @@ function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: numbe
     setResult(null);
     setNotice(null);
     setShowHint(false);
+    setShowAnswer(false);
     setPromptOpen(false);
   }, [key, content]);
 
@@ -399,13 +403,15 @@ function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: numbe
       setBusy(null);
     }
   };
-  const visualize = async () => {
+  const visualize = async (source = code) => {
     setBusy('visualize');
     setNotice(null);
-    const problem = await onVisualize(code, language);
+    const problem = await onVisualize(source, language);
     setBusy(null);
     if (problem) setNotice(problem);
   };
+  const worked = answerFor(q.id);
+  const workedCode = answerCode(q.id, language);
 
   return (
     <>
@@ -495,6 +501,18 @@ function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: numbe
                 </div>
               )}
             </div>
+            {worked && workedCode && (
+              <WorkedAnswerPanel
+                answer={worked}
+                code={workedCode}
+                language={language}
+                langName={langName}
+                open={showAnswer}
+                onToggle={() => setShowAnswer(!showAnswer)}
+                busy={busy !== null}
+                onVisualize={() => void visualize(workedCode)}
+              />
+            )}
           </div>
         )}
 
@@ -529,6 +547,68 @@ function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: numbe
         )}
       </nav>
     </>
+  );
+}
+
+/**
+ * The worked answer (P3): hidden until asked for ("Try it yourself first."). Opening it never ticks
+ * the question. The code is the starter with the answer's functions in place, so it can be visualised.
+ */
+function WorkedAnswerPanel(props: {
+  answer: WorkedAnswer;
+  code: string;
+  language: CodeLanguage;
+  langName: string;
+  open: boolean;
+  onToggle: () => void;
+  busy: boolean;
+  onVisualize: () => void;
+}) {
+  const { answer, code, language, langName, open, onToggle, busy, onVisualize } = props;
+  const note = answer.notes?.[language];
+  return (
+    <section className="practice-answer" aria-labelledby="practice-answer-title">
+      <div className="practice-answer__bar">
+        <h2 id="practice-answer-title" className="practice-answer__title">
+          Worked answer
+        </h2>
+        <button type="button" className="practice-btn" aria-expanded={open} aria-controls="practice-answer-body" onClick={onToggle}>
+          {open ? 'Hide worked answer' : 'Show worked answer'}
+        </button>
+      </div>
+      {!open && <p className="practice-muted practice-answer__nudge">Try it yourself first: the hint may be enough.</p>}
+      {open && (
+        <div id="practice-answer-body" className="practice-answer__body">
+          <h3>The idea</h3>
+          <p>{answer.idea}</p>
+          <h3>The plan</h3>
+          <ol className="practice-answer__steps">
+            {answer.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <h3>The answer in {langName}, line by line</h3>
+          <p className="practice-muted">The comments explain the key lines.</p>
+          <pre className="practice-answer__code" tabIndex={0} aria-label={`Worked answer in ${langName}`}>
+            <code>{code}</code>
+          </pre>
+          {note && <p className="practice-answer__note">{note}</p>}
+          <div className="practice-answer__actions">
+            <button type="button" className="practice-btn" onClick={onVisualize} disabled={busy}>
+              Visualize this answer
+            </button>
+          </div>
+          <h3>Watch out for</h3>
+          <ul className="practice-answer__traps">
+            {answer.traps.map((trap) => (
+              <li key={trap}>{trap}</li>
+            ))}
+          </ul>
+          <h3>How fast is it?</h3>
+          <p>{answer.speed}</p>
+        </div>
+      )}
+    </section>
   );
 }
 

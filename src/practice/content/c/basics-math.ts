@@ -111,7 +111,7 @@ export const BASICS_MATH_C = fromPython(
     },
     21: {
       example: 'Example: sumMultiples(10) returns 23 (3 + 5 + 6 + 9).',
-      starter: num('int sumMultiples(int limit)', 'The sum of all numbers below limit that are multiples of 3 or 5.', 'sumMultiples(1000)'),
+      starter: num('int sumMultiples(int limit)', 'The sum of all numbers below limit that are multiples of 3 or 5.', 'sumMultiples(10)'),
       hint: 'Go through every number from 1 up to limit - 1 and add it when it divides by 3 or by 5 (use ||, so 15 is counted once). Like collecting every third and every fifth card from a deck, but never picking the same card twice.',
     },
     23: {

@@ -730,3 +730,95 @@
     text-align: center;
   }
 }
+
+/* ---- P3: the worked answer (hidden until asked for) ---- */
+.practice-answer {
+  margin-top: var(--gap-md);
+  padding-top: var(--gap-sm);
+  border-top: 1px solid var(--color-border);
+}
+
+.practice-answer__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.practice-answer__title {
+  font-family: var(--font-heading);
+  font-size: var(--text-card-title);
+  color: var(--color-text);
+}
+
+.practice-answer__nudge {
+  margin-top: 6px;
+  font-size: 15px;
+}
+
+.practice-answer__body {
+  margin-top: var(--gap-sm);
+  font-size: 16px;
+  line-height: var(--line-height-body);
+  color: var(--color-text);
+}
+
+.practice-answer__body h3 {
+  margin-top: var(--gap-sm);
+  font-family: var(--font-heading);
+  font-size: 17px;
+  color: var(--color-text);
+}
+
+.practice-answer__body h3:first-child {
+  margin-top: 0;
+}
+
+.practice-answer__body p,
+.practice-answer__body ol,
+.practice-answer__body ul {
+  margin-top: 6px;
+}
+
+.practice-answer__steps,
+.practice-answer__traps {
+  padding-left: 1.4em;
+}
+
+.practice-answer__steps li + li,
+.practice-answer__traps li + li {
+  margin-top: 4px;
+}
+
+.practice-answer__code {
+  margin-top: 8px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border-radius: var(--radius-editor-card);
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: var(--line-height-code);
+  white-space: pre;
+}
+
+.practice-answer__code:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.practice-answer__note {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-button);
+  background: var(--color-life-bg);
+  border: 1px solid var(--color-life-border);
+  color: var(--color-life-text);
+  font-size: 15px;
+}
+
+.practice-answer__actions {
+  margin-top: 10px;
+}

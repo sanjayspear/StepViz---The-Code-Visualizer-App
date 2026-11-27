@@ -304,3 +304,28 @@ test('C: the starter, Run tests in the C worker, Visualize my code, an array que
   await page.goto('./#/practice/q/1?from=basics-math');
   await expect(page.locator('.practice-question select option', { hasText: 'C (coming soon)' })).toHaveCount(1);
 });
+
+// ---- P3: worked answers ------------------------------------------------------------------
+
+test('worked answer: hidden until asked for, every part shown in the picked language, Visualize this answer, not ticked', async ({ page }) => {
+  await page.goto('./#/practice/q/3?from=basics-math');
+  await expect(page.getByRole('heading', { name: 'Worked answer' })).toBeVisible();
+  await expect(page.getByText('Try it yourself first: the hint may be enough.')).toBeVisible();
+  await expect(page.locator('.practice-answer__code')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show worked answer' }).click();
+  for (const h of ['The idea', 'The plan', 'The answer in Python, line by line', 'Watch out for', 'How fast is it?']) await expect(page.getByRole('heading', { name: h })).toBeVisible();
+  await expect(page.locator('.practice-answer__code')).toContainText('total += n % 10  # n % 10 is the last digit');
+  await expect(page.locator('.practice-answer__code')).toContainText('print(digit_sum(1234))');
+  // Another language: the same explanation, that language's code (the panel closes again).
+  await page.locator('.practice-question select').selectOption('java');
+  await page.getByRole('button', { name: 'Show worked answer' }).click();
+  await expect(page.getByRole('heading', { name: 'The answer in Java, line by line' })).toBeVisible();
+  await expect(page.locator('.practice-answer__code')).toContainText('n /= 10; // int division drops the last digit');
+  await page.getByRole('button', { name: 'Visualize this answer' }).click();
+  await page.getByRole('button', { name: /New code/ }).click();
+  // Back on the question: looking at the answer did not tick it.
+  await expect(page.locator('.practice-solved input')).not.toBeChecked();
+  // A question without a worked answer yet shows no panel.
+  await page.goto('./#/practice/q/9?from=basics-math');
+  await expect(page.getByRole('heading', { name: 'Worked answer' })).toHaveCount(0);
+});

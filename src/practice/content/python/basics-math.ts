@@ -421,7 +421,7 @@ print(is_leap(2024))
     pass
 
 
-print(sum_multiples(1000))
+print(sum_multiples(10))
 `,
     tests: [
       { call: 'sum_multiples', args: [10], expected: 23 },
