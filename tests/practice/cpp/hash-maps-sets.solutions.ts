@@ -318,7 +318,7 @@ public:
     vector<vector<int>> values;
 
     MyHashMap() {
-        for (int i = 0; i < 1000; i++) {
+        for (int i = 0; i < 16; i++) {
             vector<int> empty;
             keys.push_back(empty);
             values.push_back(empty);
@@ -326,7 +326,7 @@ public:
     }
 
     void put(int key, int value) {
-        int b = key % 1000;
+        int b = key % 16;
         for (int i = 0; i < keys[b].size(); i++) {
             if (keys[b][i] == key) {
                 values[b][i] = value;
@@ -338,7 +338,7 @@ public:
     }
 
     int get(int key) {
-        int b = key % 1000;
+        int b = key % 16;
         for (int i = 0; i < keys[b].size(); i++) {
             if (keys[b][i] == key) return values[b][i];
         }
@@ -346,7 +346,7 @@ public:
     }
 
     void remove(int key) {
-        int b = key % 1000;
+        int b = key % 16;
         for (int i = 0; i < keys[b].size(); i++) {
             if (keys[b][i] == key) {
                 keys[b].erase(keys[b].begin() + i);

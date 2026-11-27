@@ -210,7 +210,7 @@ export const SOLUTIONS: Record<number, string> = {
 `,
   107: `class MyHashMap:
     def __init__(self):
-        self.size = 1000
+        self.size = 16
         self.buckets = [[] for _ in range(self.size)]
 
     def put(self, key, value):

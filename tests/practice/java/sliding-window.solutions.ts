@@ -12,15 +12,15 @@ const MATCHES = `    static List<Integer> matches(String text, String word) {
         List<Integer> out = new ArrayList<>();
         int m = word.length();
         if (m > text.length()) return out;
-        int[] need = new int[128];
-        int[] have = new int[128];
-        for (int i = 0; i < m; i++) need[word.charAt(i)]++;
+        int[] need = new int[26];
+        int[] have = new int[26];
+        for (int i = 0; i < m; i++) need[word.charAt(i) - 'a']++;
         for (int i = 0; i < text.length(); i++) {
-            have[text.charAt(i)]++;
-            if (i >= m) have[text.charAt(i - m)]--;
+            have[text.charAt(i) - 'a']++;
+            if (i >= m) have[text.charAt(i - m) - 'a']--;
             if (i < m - 1) continue;
             boolean same = true;
-            for (int c = 0; c < 128; c++) {
+            for (int c = 0; c < 26; c++) {
                 if (need[c] != have[c]) {
                     same = false;
                     break;

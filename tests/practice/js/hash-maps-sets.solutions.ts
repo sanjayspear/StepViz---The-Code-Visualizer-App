@@ -228,11 +228,11 @@ export const SOLUTIONS: Record<number, string> = {
 `,
   107: `class MyHashMap {
   constructor() {
-    this.buckets = Array.from({ length: 1000 }, () => []);
+    this.buckets = Array.from({ length: 16 }, () => []);
   }
 
   put(key, value) {
-    const bucket = this.buckets[key % 1000];
+    const bucket = this.buckets[key % 16];
     for (const pair of bucket) {
       if (pair[0] === key) {
         pair[1] = value;
@@ -243,12 +243,12 @@ export const SOLUTIONS: Record<number, string> = {
   }
 
   get(key) {
-    for (const pair of this.buckets[key % 1000]) if (pair[0] === key) return pair[1];
+    for (const pair of this.buckets[key % 16]) if (pair[0] === key) return pair[1];
     return -1;
   }
 
   remove(key) {
-    const bucket = this.buckets[key % 1000];
+    const bucket = this.buckets[key % 16];
     const i = bucket.findIndex((pair) => pair[0] === key);
     if (i >= 0) bucket.splice(i, 1);
   }

@@ -593,11 +593,15 @@ function WorkedAnswerPanel(props: {
             <code>{code}</code>
           </pre>
           {note && <p className="practice-answer__note">{note}</p>}
-          <div className="practice-answer__actions">
-            <button type="button" className="practice-btn" onClick={onVisualize} disabled={busy}>
-              Visualize this answer
-            </button>
-          </div>
+          {answer.noVisualize ? (
+            <p className="practice-muted">{answer.noVisualize}</p>
+          ) : (
+            <div className="practice-answer__actions">
+              <button type="button" className="practice-btn" onClick={onVisualize} disabled={busy}>
+                Visualize this answer
+              </button>
+            </div>
+          )}
           <h3>Watch out for</h3>
           <ul className="practice-answer__traps">
             {answer.traps.map((trap) => (

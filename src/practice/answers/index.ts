@@ -1,22 +1,50 @@
-// Worked answers by question (added topic by topic, easy questions first).
+// Worked answers by question: the hand-written explanations (../answers/<topic>.ts) with the code of
+// each language (hand-written in the explanation, or generated from the reference solutions in
+// ./code/<topic>.ts) and its key-line comments.
 import type { CodeLanguage } from '../../examples';
 import { contentFor } from '../content';
-import { BASICS_MATH_ANSWERS } from './basics-math';
 import { answerProgram } from './program';
-import type { WorkedAnswer } from './types';
+import type { AnswerCode, WorkedAnswer } from './types';
+import { BASICS_MATH_ANSWERS } from './basics-math';
+import { CODE as BASICS_MATH_CODE } from './code/basics-math';
 
 export const ANSWERS: WorkedAnswer[] = [...BASICS_MATH_ANSWERS];
 const BY_ID = new Map(ANSWERS.map((a) => [a.id, a]));
+const CODE: Record<number, AnswerCode> = { ...BASICS_MATH_CODE };
 
 export function answerFor(id: number): WorkedAnswer | undefined {
   return BY_ID.get(id);
+}
+
+/** A comment at the end of a line, in the language's own way. */
+function withComment(line: string, say: string, language: CodeLanguage): string {
+  return language === 'python' ? `${line}  # ${say}` : `${line} // ${say}`;
+}
+
+/** The answer's code in one language with its key-line comments (null when it has none). */
+export function answerSource(a: WorkedAnswer, language: CodeLanguage): { code: string; includes?: string[]; missed: string[] } | null {
+  const own = a.code?.[language];
+  const generated = CODE[a.id];
+  const code = own ?? generated?.code[language];
+  if (!code) return null;
+  const lines = code.split('\n');
+  const missed: string[] = [];
+  for (const k of a.keyLines ?? []) {
+    if (k.langs && !k.langs.includes(language)) continue;
+    const re = new RegExp(k.match);
+    const comment = language === 'python' ? /#/ : /\/\//;
+    const i = lines.findIndex((l) => re.test(l) && !comment.test(l.replace(/"[^"]*"|'[^']*'/g, '')));
+    if (i < 0) missed.push(k.match);
+    else lines[i] = withComment(lines[i], k.say, language);
+  }
+  return { code: lines.join('\n'), includes: a.includes?.[language] ?? generated?.includes?.[language], missed };
 }
 
 /** The worked answer's whole program in one language, or null when that language has none yet. */
 export function answerCode(id: number, language: CodeLanguage): string | null {
   const a = BY_ID.get(id);
   const content = contentFor(id, language);
-  const code = a?.code[language];
-  if (!a || !content || !code) return null;
-  return answerProgram(content.starter, language, code, a.includes?.[language]);
+  if (!a || !content) return null;
+  const source = answerSource(a, language);
+  return source ? answerProgram(content.starter, language, source.code, source.includes) : null;
 }

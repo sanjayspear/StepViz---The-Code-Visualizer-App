@@ -171,7 +171,7 @@ int longestTwoValues(int nums[], int n) {
 }
 `),
   141: file(`bool sameCounts(int a[], int b[]) {
-    for (int i = 0; i < 128; i++) {
+    for (int i = 0; i < 26; i++) {
         if (a[i] != b[i]) return false;
     }
     return true;
@@ -181,17 +181,17 @@ int countMatches(char text[], char word[]) {
     int n = strlen(text);
     int m = strlen(word);
     if (m > n) return 0;
-    int need[128];
-    int have[128];
-    for (int i = 0; i < 128; i++) {
+    int need[26];
+    int have[26];
+    for (int i = 0; i < 26; i++) {
         need[i] = 0;
         have[i] = 0;
     }
-    for (int i = 0; i < m; i++) need[word[i]]++;
+    for (int i = 0; i < m; i++) need[word[i] - 'a']++;
     int count = 0;
     for (int i = 0; i < n; i++) {
-        have[text[i]]++;
-        if (i >= m) have[text[i - m]]--;
+        have[text[i] - 'a']++;
+        if (i >= m) have[text[i - m] - 'a']--;
         if (i >= m - 1 && sameCounts(need, have)) count++;
     }
     return count;
@@ -262,7 +262,7 @@ bool containsPermutation(char p[], char s[]) {
 }
 `),
   147: file(`bool sameCounts(int a[], int b[]) {
-    for (int i = 0; i < 128; i++) {
+    for (int i = 0; i < 26; i++) {
         if (a[i] != b[i]) return false;
     }
     return true;
@@ -272,17 +272,17 @@ int countMatches(char text[], char word[]) {
     int n = strlen(text);
     int m = strlen(word);
     if (m > n) return 0;
-    int need[128];
-    int have[128];
-    for (int i = 0; i < 128; i++) {
+    int need[26];
+    int have[26];
+    for (int i = 0; i < 26; i++) {
         need[i] = 0;
         have[i] = 0;
     }
-    for (int i = 0; i < m; i++) need[word[i]]++;
+    for (int i = 0; i < m; i++) need[word[i] - 'a']++;
     int count = 0;
     for (int i = 0; i < n; i++) {
-        have[text[i]]++;
-        if (i >= m) have[text[i - m]]--;
+        have[text[i] - 'a']++;
+        if (i >= m) have[text[i - m] - 'a']--;
         if (i >= m - 1 && sameCounts(need, have)) count++;
     }
     return count;

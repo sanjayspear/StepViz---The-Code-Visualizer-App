@@ -275,15 +275,15 @@ class MyHashMap {
     List<List<Integer>> values = new ArrayList<>();
 
     MyHashMap() {
-        for (int i = 0; i < 1000; i++) {
+        for (int i = 0; i < 16; i++) {
             keys.add(new ArrayList<>());
             values.add(new ArrayList<>());
         }
     }
 
     void put(int key, int value) {
-        List<Integer> ks = keys.get(key % 1000);
-        List<Integer> vs = values.get(key % 1000);
+        List<Integer> ks = keys.get(key % 16);
+        List<Integer> vs = values.get(key % 16);
         for (int i = 0; i < ks.size(); i++) {
             if (ks.get(i) == key) {
                 vs.set(i, value);
@@ -295,19 +295,19 @@ class MyHashMap {
     }
 
     int get(int key) {
-        List<Integer> ks = keys.get(key % 1000);
+        List<Integer> ks = keys.get(key % 16);
         for (int i = 0; i < ks.size(); i++) {
-            if (ks.get(i) == key) return values.get(key % 1000).get(i);
+            if (ks.get(i) == key) return values.get(key % 16).get(i);
         }
         return -1;
     }
 
     void remove(int key) {
-        List<Integer> ks = keys.get(key % 1000);
+        List<Integer> ks = keys.get(key % 16);
         for (int i = 0; i < ks.size(); i++) {
             if (ks.get(i) == key) {
                 ks.remove(i);
-                values.get(key % 1000).remove(i);
+                values.get(key % 16).remove(i);
                 return;
             }
         }

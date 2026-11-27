@@ -9,7 +9,7 @@ import type { CodeLanguage } from '../src/examples';
 import { contentFor } from '../src/practice/content';
 import type { PracticeContent } from '../src/practice/content/types';
 import { PYTHON_WORDS } from '../src/practice/content/javascript/shared';
-import { ANSWERS, answerCode } from '../src/practice/answers';
+import { ANSWERS, answerCode, answerSource } from '../src/practice/answers';
 import { checkJs, type JsForbid } from '../src/practice/jsHarness';
 import { checkJavaAnswer } from '../src/practice/javaHarness';
 import { checkCppAnswer } from '../src/practice/cppHarness';
@@ -63,12 +63,14 @@ for (const a of ANSWERS) {
     test(`Q${a.id} ${language}: the worked answer passes every test and runs in the visualiser`, () => {
       const source = answerCode(a.id, language);
       expect(source, `an answer in ${language} (the question has ${language} content)`).toBeTruthy();
+      // Every key-line comment lands on a line of this language's code.
+      expect(answerSource(a, language)!.missed, 'key lines with no matching line').toEqual([]);
       const r = check(language, source!, content);
       expect(r.status, JSON.stringify(r)).toBe('ok');
       for (const t of r.results) expect(t.passed, `${t.call}: expected ${t.expected}, got ${t.got} ${t.problem ?? ''} ${t.message ?? ''}`).toBe(true);
       // Only the language's own words in the code.
       if (language !== 'python') expect(source!.replace(/\/\/.*$/gm, '')).not.toMatch(/\bdef \w+\(|\bself\b|\bTrue\b|\bFalse\b|\bNone\b/);
-      if (language === 'javascript' || language === 'python') return; // their visualisers are checked in the app's own tests
+      if (language === 'javascript' || language === 'python' || a.noVisualize) return; // their visualisers are checked in the app's own tests
       const shown =
         language === 'java' ? runJava(java.parse(source!)!, { maxSteps: 2000, maxSeconds: 5 }) : runCpp((language === 'c' ? c : cpp).parse(source!)!, { maxSteps: 2000, maxSeconds: 5, dialect: language === 'c' ? 'c' : 'cpp' });
       expect(shown.status, JSON.stringify(shown.error)).toBe('ok');

@@ -14,13 +14,27 @@ export interface WorkedAnswer {
    * explanation). They take the place of the starter's functions of the same name, so the program
    * keeps the starter's main() and helpers (see program.ts).
    */
-  code: Partial<Record<CodeLanguage, string>>;
+  code?: Partial<Record<CodeLanguage, string>>;
   /** #include lines (C, C++) or imports the answer needs beyond the starter's. */
   includes?: Partial<Record<CodeLanguage, string[]>>;
+  /**
+   * The line-by-line explanation for code taken from the reference solutions: a comment put at the
+   * end of the first line matching `match` (a regular expression) in each language's code.
+   * `langs` limits it to some languages (the others' code looks different there).
+   */
+  keyLines?: { match: string; say: string; langs?: CodeLanguage[] }[];
   /** The traps the tests check: an empty list, a negative number, 0... */
   traps: string[];
   /** How fast it is, in words: "O(d), where d is the number of digits: one step per digit." */
   speed: string;
+  /** Why this answer can't be shown step by step (instead of the Visualize this answer button). */
+  noVisualize?: string;
   /** Something that only applies to one language ("C has no built-in map, so ..."). */
   notes?: Partial<Record<CodeLanguage, string>>;
+}
+
+/** The code of one worked answer in each language (generated from the reference solutions). */
+export interface AnswerCode {
+  code: Partial<Record<CodeLanguage, string>>;
+  includes?: Partial<Record<CodeLanguage, string[]>>;
 }
