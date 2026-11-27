@@ -7,6 +7,8 @@ import { answerProgram } from './program';
 import type { AnswerCode, WorkedAnswer } from './types';
 import { BASICS_MATH_ANSWERS } from './basics-math';
 import { CODE as BASICS_MATH_CODE } from './code/basics-math';
+import { RECURSION_BACKTRACKING_ANSWERS } from './recursion-backtracking';
+import { CODE as RECURSION_BACKTRACKING_CODE } from './code/recursion-backtracking';
 import { BINARY_SEARCH_ANSWERS } from './binary-search';
 import { CODE as BINARY_SEARCH_CODE } from './code/binary-search';
 import { STACKS_QUEUES_ANSWERS } from './stacks-queues';
@@ -22,9 +24,9 @@ import { CODE as ARRAYS_MATRICES_CODE } from './code/arrays-matrices';
 import { STRINGS_ANSWERS } from './strings';
 import { CODE as STRINGS_CODE } from './code/strings';
 
-export const ANSWERS: WorkedAnswer[] = [...BASICS_MATH_ANSWERS, ...BINARY_SEARCH_ANSWERS, ...STACKS_QUEUES_ANSWERS, ...SLIDING_WINDOW_ANSWERS, ...TWO_POINTERS_ANSWERS, ...HASH_MAPS_SETS_ANSWERS, ...ARRAYS_MATRICES_ANSWERS, ...STRINGS_ANSWERS];
+export const ANSWERS: WorkedAnswer[] = [...BASICS_MATH_ANSWERS, ...RECURSION_BACKTRACKING_ANSWERS, ...BINARY_SEARCH_ANSWERS, ...STACKS_QUEUES_ANSWERS, ...SLIDING_WINDOW_ANSWERS, ...TWO_POINTERS_ANSWERS, ...HASH_MAPS_SETS_ANSWERS, ...ARRAYS_MATRICES_ANSWERS, ...STRINGS_ANSWERS];
 const BY_ID = new Map(ANSWERS.map((a) => [a.id, a]));
-const CODE: Record<number, AnswerCode> = { ...BASICS_MATH_CODE, ...BINARY_SEARCH_CODE, ...STACKS_QUEUES_CODE, ...SLIDING_WINDOW_CODE, ...TWO_POINTERS_CODE, ...HASH_MAPS_SETS_CODE, ...ARRAYS_MATRICES_CODE, ...STRINGS_CODE };
+const CODE: Record<number, AnswerCode> = { ...BASICS_MATH_CODE, ...RECURSION_BACKTRACKING_CODE, ...BINARY_SEARCH_CODE, ...STACKS_QUEUES_CODE, ...SLIDING_WINDOW_CODE, ...TWO_POINTERS_CODE, ...HASH_MAPS_SETS_CODE, ...ARRAYS_MATRICES_CODE, ...STRINGS_CODE };
 
 export function answerFor(id: number): WorkedAnswer | undefined {
   return BY_ID.get(id);

@@ -56,7 +56,7 @@ for (const a of ANSWERS) {
     expect(text).not.toMatch(/TODO|\bAI\b|ChatGPT|as an AI/i);
     expect(a.steps.every((s) => /[.!?:]$/.test(s)), 'each step is a sentence').toBe(true);
     // The idea, plan and traps are the same for every language: anything about one language is a note.
-    expect([a.idea, ...a.steps, ...a.traps].join('\n'), 'no language names outside the notes').not.toMatch(/\b(Python|JavaScript|Java)\b|C\+\+|\b[Ii]n C\b|\bC has\b/);
+    expect([a.idea, ...a.steps, ...a.traps, a.speed].join('\n'), 'no language names outside the notes').not.toMatch(/\b(Python|JavaScript|Java)\b|C\+\+|\b[Ii]n C\b|\bC has\b/);
   });
 
   for (const language of LANGUAGES) {
