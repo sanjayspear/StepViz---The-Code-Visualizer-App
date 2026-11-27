@@ -7,6 +7,8 @@ import { answerProgram } from './program';
 import type { AnswerCode, WorkedAnswer } from './types';
 import { BASICS_MATH_ANSWERS } from './basics-math';
 import { CODE as BASICS_MATH_CODE } from './code/basics-math';
+import { STACKS_QUEUES_ANSWERS } from './stacks-queues';
+import { CODE as STACKS_QUEUES_CODE } from './code/stacks-queues';
 import { SLIDING_WINDOW_ANSWERS } from './sliding-window';
 import { CODE as SLIDING_WINDOW_CODE } from './code/sliding-window';
 import { TWO_POINTERS_ANSWERS } from './two-pointers';
@@ -18,9 +20,9 @@ import { CODE as ARRAYS_MATRICES_CODE } from './code/arrays-matrices';
 import { STRINGS_ANSWERS } from './strings';
 import { CODE as STRINGS_CODE } from './code/strings';
 
-export const ANSWERS: WorkedAnswer[] = [...BASICS_MATH_ANSWERS, ...SLIDING_WINDOW_ANSWERS, ...TWO_POINTERS_ANSWERS, ...HASH_MAPS_SETS_ANSWERS, ...ARRAYS_MATRICES_ANSWERS, ...STRINGS_ANSWERS];
+export const ANSWERS: WorkedAnswer[] = [...BASICS_MATH_ANSWERS, ...STACKS_QUEUES_ANSWERS, ...SLIDING_WINDOW_ANSWERS, ...TWO_POINTERS_ANSWERS, ...HASH_MAPS_SETS_ANSWERS, ...ARRAYS_MATRICES_ANSWERS, ...STRINGS_ANSWERS];
 const BY_ID = new Map(ANSWERS.map((a) => [a.id, a]));
-const CODE: Record<number, AnswerCode> = { ...BASICS_MATH_CODE, ...SLIDING_WINDOW_CODE, ...TWO_POINTERS_CODE, ...HASH_MAPS_SETS_CODE, ...ARRAYS_MATRICES_CODE, ...STRINGS_CODE };
+const CODE: Record<number, AnswerCode> = { ...BASICS_MATH_CODE, ...STACKS_QUEUES_CODE, ...SLIDING_WINDOW_CODE, ...TWO_POINTERS_CODE, ...HASH_MAPS_SETS_CODE, ...ARRAYS_MATRICES_CODE, ...STRINGS_CODE };
 
 export function answerFor(id: number): WorkedAnswer | undefined {
   return BY_ID.get(id);
