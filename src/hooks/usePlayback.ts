@@ -60,6 +60,8 @@ export function usePlayback(total: number, start = 0) {
     [last],
   );
 
+  const pause = useCallback(() => setPlaying(false), []);
+
   const cycleSpeed = useCallback(() => {
     setSpeed((s) => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length]);
   }, []);
@@ -74,6 +76,7 @@ export function usePlayback(total: number, start = 0) {
     back,
     restart,
     togglePlay,
+    pause,
     cycleSpeed,
     goTo,
   };

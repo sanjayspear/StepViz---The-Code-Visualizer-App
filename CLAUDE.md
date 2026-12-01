@@ -108,8 +108,9 @@ Playwright tests. Static build for GitHub Pages.
   "Your program ran for a very long time, so we stopped it. Check that every loop can end."
 - Touch targets at least 44 px. Visible 2 px accent focus ring. Frame status always has
   a text label, never color alone.
-- Do not store pasted code anywhere. (Only the Beginner mode choice and the Practice ticks,
-  stepviz.practice.v1, are kept, in localStorage; a Practice answer is never stored.)
+- Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices and the
+  Practice ticks, stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
+  score are never stored.)
 
 ## Decisions agreed with the product owner
 
@@ -815,6 +816,24 @@ Playwright tests. Static build for GitHub Pages.
   "7 is put in at position 1 of xs.", "1 is taken out of xs at position 0.",
   "xs is emptied: it has no items now." List methods (append, push, pop, sort...)
   count as changes (assign kind).
+- Predict the next step quiz (Q1, 2026-12-02; spec Phase 3, only named there).
+  Owner's choices: a "Quiz mode: off/on" button on the step screen (desktop:
+  between Share link and Beginner mode; loops view and phones: in the ⋮ menu),
+  off by default, remembered (stepviz.quizMode). With it on, Next step, Play
+  and → first ask about the next step (Play stops at it; Next and Play are
+  disabled until it is answered; Back cancels it). src/quiz/questions.ts builds
+  every question from the trace: when the next step changes a variable in the
+  frame that runs on (not a call, return or crash), "What will total be?" with
+  3-4 choices (the old value, the variable's values at nearby steps, n±1 / 2n /
+  n+2, other variables; numbers small to big, text A-Z; values over 24
+  characters, "function" and "?" are not used); with fewer than 2 wrong
+  choices, or otherwise, "Which line runs next? Tap it in the code." (each line
+  is a 44 px button). Feedback: "Right! total becomes 6." / "Not quite: total
+  becomes 1 (you picked 0)." / "Right! Line 4 runs next." / "Not quite: line 2
+  runs next (you picked line 3).", green / red with the words; the step then
+  shows with its own explanation. Kicker "Predict the next step · 4 of 6 right"
+  (this run only, never stored). Phones scroll the question into view. Tests:
+  tests/quiz-questions.spec.ts, tests/quiz-app.spec.ts.
 - How it works (Screen 5, HW1, 2026-12-02; spec page 15, "optional static
   page"): #/how-it-works, linked from Home's header (from 900 px up, as before;
   on phones the link stays hidden to make room for Practice). Owner's choice:
@@ -824,7 +843,8 @@ Playwright tests. Static build for GitHub Pages.
   green card, Python, JavaScript, Java, C++, C) and "3 · Safety and limits"
   (long programs are stopped, not trimmed). The reference's "Suggested tech",
   "Build order", the AI-explained card and "or we detect it" are left out.
-  "Back to home screen" goes to Home. Tests: tests/how-app.spec.ts.
+  "Back to home screen" goes to Home. Phones: a "How it works" link at the
+  bottom of Home (owner's choice). Tests: tests/how-app.spec.ts.
 - Share link (SH1, 2026-12-02; spec section 8: "code packed into the URL"):
   #/share?lang=python&step=12&code=...&input=... (src/share/shareLink.ts; code
   and input are deflate-raw + base64url, "z...", or plain base64url "u..." when

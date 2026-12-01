@@ -5,6 +5,8 @@ import { Icon } from '../../components/Icon';
 import { ShareButton } from '../../components/ShareButton';
 import { usePlayback } from '../../hooks/usePlayback';
 import { useBeginnerMode } from '../../hooks/useBeginnerMode';
+import { useQuizMode } from '../../hooks/useQuizMode';
+import { questionFor, type Question } from '../../quiz/questions';
 import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import type { Trace, TraceFrame } from '../../trace/types';
 import { shareUrl, type SharedRun } from '../../share/shareLink';
@@ -64,10 +66,17 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   const total = trace.steps.length;
   const pb = usePlayback(total, startIndex);
   const [beginner, toggleBeginner] = useBeginnerMode();
+  const [quizOn, toggleQuiz] = useQuizMode();
+  // Quiz: the question waiting for an answer (for the step it was asked on), the feedback shown on
+  // the step after it, and this run's score (never stored).
+  const [asking, setAsking] = useState<{ index: number; q: Question } | null>(null);
+  const [feedback, setFeedback] = useState<{ index: number; right: boolean; text: string } | null>(null);
+  const [score, setScore] = useState({ right: 0, asked: 0 });
   const phone = useMediaQuery(PHONE_QUERY);
   const [menuOpen, setMenuOpen] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const quizRef = useRef<HTMLElement>(null);
 
   const step = trace.steps[pb.index];
   const listView = trace.listView;
@@ -79,6 +88,54 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   const stepLabel = `Step ${pb.index + 1} of ${total}`;
   const kickerLabel = step.explain.label ?? stepLabel;
   const progress = total > 0 ? ((pb.index + 1) / total) * 100 : 0;
+  const question = quizOn && asking?.index === pb.index ? asking.q : null;
+  const feedbackNow = quizOn && feedback?.index === pb.index ? feedback : null;
+
+  /** Next step: in Quiz mode, ask about the next step first. */
+  const forward = () => {
+    if (question) return;
+    if (quizOn && !pb.isLast) {
+      const q = questionFor(trace, pb.index);
+      if (q) {
+        pb.pause();
+        setAsking({ index: pb.index, q });
+        return;
+      }
+    }
+    pb.next();
+  };
+
+  const answer = (given: string | number) => {
+    if (!question) return;
+    const right = given === question.answer;
+    const text =
+      question.kind === 'line'
+        ? right
+          ? `Right! Line ${question.answer} runs next.`
+          : `Not quite: line ${question.answer} runs next (you picked line ${given}).`
+        : right
+          ? `Right! ${question.name} becomes ${question.answer}.`
+          : `Not quite: ${question.name} becomes ${question.answer} (you picked ${given}).`;
+    setScore((s) => ({ right: s.right + (right ? 1 : 0), asked: s.asked + 1 }));
+    setFeedback({ index: pb.index + 1, right, text });
+    setAsking(null);
+    pb.goTo(pb.index + 1);
+  };
+
+  // A new question on a phone: bring its card into view (the controls bar covers the bottom).
+  useEffect(() => {
+    if (question && phone) quizRef.current?.scrollIntoView({ block: 'center' });
+  }, [question, phone]);
+
+  // Play in Quiz mode stops at the next question.
+  useEffect(() => {
+    if (!quizOn || !pb.playing || pb.isLast) return;
+    const q = questionFor(trace, pb.index);
+    if (q) {
+      pb.pause();
+      setAsking({ index: pb.index, q });
+    }
+  }, [quizOn, pb, trace]);
 
   // Move focus to the title when the screen opens (screen reader context).
   useEffect(() => {
@@ -92,7 +149,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
       if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        pb.next();
+        forward();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         pb.back();
@@ -107,7 +164,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [pb, menuOpen]);
+  });
 
   // Menu: close on a click outside it, and when the layout changes.
   useEffect(() => {
@@ -136,6 +193,11 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   const beginnerButton = (
     <button type="button" className="outline-btn" aria-pressed={beginner} onClick={toggleBeginner}>
       {beginner ? 'Beginner mode: on' : 'Beginner mode: off'}
+    </button>
+  );
+  const quizButton = (
+    <button type="button" className="outline-btn" aria-pressed={quizOn} onClick={toggleQuiz}>
+      {quizOn ? 'Quiz mode: on' : 'Quiz mode: off'}
     </button>
   );
   const makeShareUrl = () => shareUrl({ ...share, step: pb.index + 1 });
@@ -185,6 +247,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                     {badge}
                     {listView && <p className="topbar-menu__note">{listView.note ?? 'Loops view'}</p>}
                     {beginnerButton}
+                    {quizButton}
                   </div>
                 )}
               </div>
@@ -207,6 +270,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                 {menuOpen && (
                   <div className="topbar-menu__panel" id="step-menu">
                     {beginnerButton}
+                    {quizButton}
                   </div>
                 )}
               </div>
@@ -214,6 +278,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
           ) : (
             <>
               <ShareButton {...shareProps} className="outline-btn">Share link</ShareButton>
+              {quizButton}
               {beginnerButton}
             </>
           )}
@@ -226,7 +291,10 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
             <h2 id="code-heading" className={phone ? 'visually-hidden' : 'code-panel__heading'}>
               Code
             </h2>
-            <div className="code-lines" style={{ ['--active-index' as string]: step.line - 1 }}>
+            <div
+              className={`code-lines${question?.kind === 'line' ? ' code-lines--pick' : ''}`}
+              style={{ ['--active-index' as string]: step.line - 1 }}
+            >
               <div className="code-lines__highlight" aria-hidden="true" />
               <ol className="code-lines__list">
                 {lines.map((text, i) => (
@@ -236,8 +304,17 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                     aria-current={i === step.line - 1 ? 'step' : undefined}
                     data-line={i + 1}
                   >
-                    <span className="code-line__num">{i + 1}</span>
-                    <span className="code-line__text">{text}</span>
+                    {question?.kind === 'line' ? (
+                      <button type="button" className="code-line__pick" onClick={() => answer(i + 1)} aria-label={`Line ${i + 1}: ${text.trim() || 'blank'}`}>
+                        <span className="code-line__num">{i + 1}</span>
+                        <span className="code-line__text">{text}</span>
+                      </button>
+                    ) : (
+                      <>
+                        <span className="code-line__num">{i + 1}</span>
+                        <span className="code-line__text">{text}</span>
+                      </>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -314,6 +391,31 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
             ))}
         </section>
 
+        {(question || feedbackNow) && (
+          <section className="quiz-card" ref={quizRef} aria-label="Predict the next step" aria-live="polite">
+            <p className="quiz-card__kicker">
+              Predict the next step
+              {score.asked > 0 && <span className="quiz-card__score"> · {score.right} of {score.asked} right</span>}
+            </p>
+            {question?.kind === 'line' && <p className="quiz-card__question">Which line runs next? Tap it in the code.</p>}
+            {question?.kind === 'value' && (
+              <>
+                <p className="quiz-card__question">What will {question.name} be?</p>
+                <div className="quiz-card__choices" role="group" aria-label={`Choices for ${question.name}`}>
+                  {question.choices.map((c) => (
+                    <button key={c} type="button" className="quiz-choice" onClick={() => answer(c)}>
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {!question && feedbackNow && (
+              <p className={`quiz-card__feedback quiz-card__feedback--${feedbackNow.right ? 'right' : 'wrong'}`}>{feedbackNow.text}</p>
+            )}
+          </section>
+        )}
+
         <section className="controls-card" aria-label="Controls">
           <div
             className="progress"
@@ -335,10 +437,10 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
             <button type="button" className="ctrl-btn ctrl-btn--back" onClick={pb.back} disabled={pb.isFirst}>
               Back
             </button>
-            <button type="button" className="ctrl-btn ctrl-btn--play" onClick={pb.togglePlay}>
+            <button type="button" className="ctrl-btn ctrl-btn--play" onClick={pb.togglePlay} disabled={question !== null}>
               {pb.playing ? 'Pause' : 'Play'}
             </button>
-            <button type="button" className="ctrl-btn ctrl-btn--next" onClick={pb.next} disabled={pb.isLast}>
+            <button type="button" className="ctrl-btn ctrl-btn--next" onClick={forward} disabled={pb.isLast || question !== null}>
               Next step
             </button>
             {!phone && skipButton}

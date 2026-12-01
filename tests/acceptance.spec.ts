@@ -516,7 +516,8 @@ test.describe('16. Colors, fonts and copy match sections 2 to 6', () => {
     expect(await style(title, 'font-family')).toContain('Space Grotesk');
     expect(await style(title, 'font-size')).toBe('20px');
     await expect(page.locator('.step-badge')).toHaveText('Python · exact trace');
-    await expect(page.locator('.step-topbar__right .outline-btn')).toHaveText(['Share link', 'Beginner mode: on']);
+    // The spec's two buttons, with the quiz's switch (Phase 3, owner 2026-12-02) between them.
+    await expect(page.locator('.step-topbar__right .outline-btn')).toHaveText(['Share link', 'Quiz mode: off', 'Beginner mode: on']);
     expect(await style(page.locator('.step-topbar'), 'background-color')).toBe('rgb(255, 255, 255)');
 
     // Code panel
