@@ -28,3 +28,18 @@ test('phone: the page fits 390 px with one card per row, and the link targets ar
   expect(new Set(boxes.map(Math.round)).size).toBe(1);
   expect((await page.getByRole('link', { name: 'Back to home screen' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+
+test('phone: Home has a How it works link at the bottom (not in the header); desktop has it in the header only', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'How it works' })).toBeHidden();
+  const bottom = page.locator('.home-how-link');
+  await expect(bottom).toBeVisible();
+  expect((await bottom.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await bottom.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('How StepViz works');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./');
+  await expect(page.locator('.home-how-link')).toBeHidden();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'How it works' })).toBeVisible();
+});

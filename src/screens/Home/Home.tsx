@@ -239,6 +239,11 @@ export function Home({
           <span className="pill pill--green">C++ · exact trace</span>
           <span className="pill pill--green">C · exact trace</span>
         </section>
+
+        {/* Phones: the header has no room for "How it works", so it sits at the bottom (owner, 2026-12-02). */}
+        <a className="home-how-link" href="#/how-it-works">
+          How it works
+        </a>
       </main>
     </div>
   );

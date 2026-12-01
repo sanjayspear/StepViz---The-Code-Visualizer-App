@@ -354,6 +354,22 @@
   line-height: 1.4;
 }
 
+.home-how-link {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .home-how-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--button-min-height);
+    margin-top: 12px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--color-accent);
+  }
+}
+
 .pill--green {
   background: var(--color-success-bg);
   color: var(--color-success-text);
@@ -391,7 +407,7 @@
     white-space: nowrap;
   }
 
-  /* Room for the Practice link: "How it works" shows from 900 px up. */
+  /* Room for the Practice link: "How it works" shows from 900 px up (phones: at the bottom of Home). */
   .home-nav__link--wide {
     display: none;
   }
