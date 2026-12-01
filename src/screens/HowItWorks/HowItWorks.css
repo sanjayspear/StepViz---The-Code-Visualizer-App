@@ -1,0 +1,169 @@
+/* Screen 5: How it works (spec page 15). Tokens from section 5; info-page H1 44 px. */
+.how {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 40px var(--home-page-padding) 64px;
+  color: var(--color-text);
+}
+
+.how__back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--button-min-height);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.how__back:hover {
+  text-decoration: underline;
+}
+
+.how__title {
+  margin: 8px 0 10px;
+  font-family: var(--font-heading);
+  font-size: var(--text-h1-info);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.how__title:focus {
+  outline: none;
+}
+
+.how__sub {
+  max-width: 560px;
+  margin: 0;
+  font-size: 16px;
+  line-height: var(--line-height-body);
+  color: var(--color-text-muted);
+}
+
+.how__section {
+  margin-top: 36px;
+}
+
+.how__heading {
+  margin: 0 0 14px;
+  font-family: var(--font-heading);
+  font-size: var(--text-section-title);
+  font-weight: 700;
+}
+
+.how-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-feature-card);
+}
+
+/* 1 · The pipeline: four cards in a row, the fifth across the whole width. */
+.how-pipeline {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how-step {
+  padding: 14px 16px 16px;
+}
+
+.how-step:last-child {
+  grid-column: 1 / -1;
+}
+
+.how-step__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.how-step__title {
+  margin: 10px 0 4px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.how-step__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: var(--line-height-body);
+  color: var(--color-text-muted);
+}
+
+/* 2 · Exact trace: the green card. */
+.how-exact {
+  padding: 16px 18px 18px;
+  border: 1.5px solid var(--color-success-border);
+}
+
+.how-exact__pill {
+  display: inline-flex;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.how-exact__text {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: var(--line-height-body);
+}
+
+.how-exact__note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: var(--line-height-body);
+  color: var(--color-text-muted);
+}
+
+/* 3 · Safety and limits: one card, rows with dividers. */
+.how-safety {
+  margin: 0;
+  padding: 4px 18px;
+  list-style: none;
+}
+
+.how-safety__row {
+  padding: 14px 0;
+  font-size: 14px;
+  line-height: var(--line-height-body);
+}
+
+.how-safety__row + .how-safety__row {
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 899px) {
+  .how {
+    padding-top: 16px;
+  }
+
+  .how__title {
+    font-size: 34px;
+  }
+
+  .how-pipeline {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .how-pipeline {
+    grid-template-columns: 1fr;
+  }
+}

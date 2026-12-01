@@ -391,7 +391,7 @@
     white-space: nowrap;
   }
 
-  /* Room for the Practice link: the "How it works" placeholder (Coming soon) shows from 900 px up. */
+  /* Room for the Practice link: "How it works" shows from 900 px up. */
   .home-nav__link--wide {
     display: none;
   }

@@ -3,6 +3,7 @@ import { DEFAULT_EXAMPLE, exampleForSource, sourceOf, titleForSource, type CodeL
 import { Home, type Language } from './screens/Home/Home';
 import { StepScreen } from './screens/Step/StepScreen';
 import { Practice } from './screens/Practice/Practice';
+import { HowItWorks } from './screens/HowItWorks/HowItWorks';
 import { parsePracticeHash, useHash } from './practice/route';
 import { pythonRunner } from './runner/pythonRunner';
 import { checkSource, getTrace } from './trace/getTrace';
@@ -184,6 +185,8 @@ export default function App() {
   }
 
   if (practiceRoute) return <Practice route={practiceRoute} onVisualize={visualizeAnswer} />;
+
+  if (hash.replace(/\?.*$/, '') === '#/how-it-works') return <HowItWorks />;
 
   return (
     <Home

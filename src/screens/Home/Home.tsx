@@ -112,7 +112,9 @@ export function Home({
           <button type="button" className="home-nav__link" onClick={scrollToExamples}>
             Examples
           </button>
-          <ComingSoonButton className="home-nav__link home-nav__link--wide">How it works</ComingSoonButton>
+          <a className="home-nav__link home-nav__link--wide" href="#/how-it-works">
+            How it works
+          </a>
           <ComingSoonButton className="home-nav__signin" align="end">
             Sign in
           </ComingSoonButton>

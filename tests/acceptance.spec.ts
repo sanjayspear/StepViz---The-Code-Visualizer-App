@@ -440,7 +440,9 @@ test.describe('16. Colors, fonts and copy match sections 2 to 6', () => {
 
     // Header
     await expect(page.locator('.home-logo__name')).toHaveText('StepViz');
-    await expect(page.getByRole('navigation').getByRole('button')).toHaveText(['Examples', 'How it works', 'Sign in']);
+    await expect(page.getByRole('navigation').getByRole('button')).toHaveText(['Examples', 'Sign in']);
+    // How it works is a page now (Screen 5), so a link.
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Practice', 'How it works']);
 
     // Editor card: white, 18 px radius, 22 px padding; dark 250 px code area in JetBrains Mono 15 px / 1.7.
     const card = page.locator('.editor-card');

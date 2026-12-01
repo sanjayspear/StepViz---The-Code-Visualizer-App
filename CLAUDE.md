@@ -90,7 +90,7 @@ Phase 2 so far:
 - Language select: Python, JavaScript, Java, C++, C — all exact traces; the strip
   shows a green "· exact trace" pill for each (no yellow pill left).
 
-Not built: the items above, accounts ("Sign in" shows "Coming soon"), Screen 5.
+Not built: the items above, accounts ("Sign in" shows "Coming soon").
 The UI reads only the trace JSON (section 7, `src/trace/types.ts`) so those can be added later.
 
 ## Stack
@@ -815,6 +815,16 @@ Playwright tests. Static build for GitHub Pages.
   "7 is put in at position 1 of xs.", "1 is taken out of xs at position 0.",
   "xs is emptied: it has no items now." List methods (append, push, pop, sort...)
   count as changes (assign kind).
+- How it works (Screen 5, HW1, 2026-12-02; spec page 15, "optional static
+  page"): #/how-it-works, linked from Home's header (from 900 px up, as before;
+  on phones the link stays hidden to make room for Practice). Owner's choice:
+  the page 15 layout, but only the parts for students and only what is true
+  of the app as built: "1 · The pipeline" (Explain: "Built-in rules add a
+  plain-English reason ...", no AI), "2 · Exact trace in every language" (one
+  green card, Python, JavaScript, Java, C++, C) and "3 · Safety and limits"
+  (long programs are stopped, not trimmed). The reference's "Suggested tech",
+  "Build order", the AI-explained card and "or we detect it" are left out.
+  "Back to home screen" goes to Home. Tests: tests/how-app.spec.ts.
 - Share link (SH1, 2026-12-02; spec section 8: "code packed into the URL"):
   #/share?lang=python&step=12&code=...&input=... (src/share/shareLink.ts; code
   and input are deflate-raw + base64url, "z...", or plain base64url "u..." when
