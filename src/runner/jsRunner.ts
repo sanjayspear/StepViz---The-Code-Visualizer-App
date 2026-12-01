@@ -34,9 +34,9 @@ export async function analyzeJavaScript(source: string): Promise<{ ok: true } | 
   return reply.result;
 }
 
-export async function runJavaScript(source: string): Promise<RawRunResult> {
+export async function runJavaScript(source: string, textSource?: string): Promise<RawRunResult> {
   const reply = await inWorker<Extract<JsFromWorker, { type: 'run-result' }>>(
-    { type: 'run', source, maxSteps: MAX_STEPS, maxSeconds: MAX_SECONDS },
+    { type: 'run', source, maxSteps: MAX_STEPS, maxSeconds: MAX_SECONDS, textSource },
     MAX_SECONDS * 1000 + WATCHDOG_GRACE_MS,
   );
   return reply ? reply.result : { status: 'cap', steps: [], error: null };

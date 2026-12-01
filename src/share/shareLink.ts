@@ -26,7 +26,7 @@ export interface ShareRoute {
   input: string;
 }
 
-const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'java', 'cpp', 'c'];
+const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'typescript', 'java', 'cpp', 'c'];
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = '';

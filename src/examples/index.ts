@@ -2,7 +2,7 @@
 // the other three as approved by the product owner; JavaScript versions of the
 // same four programs (Phase 2).
 
-export type CodeLanguage = 'python' | 'javascript' | 'java' | 'cpp' | 'c';
+export type CodeLanguage = 'python' | 'javascript' | 'typescript' | 'java' | 'cpp' | 'c';
 
 export type ExampleId = 'factorial' | 'bubble-sort' | 'fibonacci' | 'for-loop';
 
@@ -16,6 +16,8 @@ export interface Example {
   source: string;
   /** JavaScript version of the same program */
   jsSource: string;
+  /** TypeScript version of the same program (the JavaScript one with types, on the same lines) */
+  tsSource: string;
   /** Java version of the same program */
   javaSource: string;
   /** C++ version of the same program */
@@ -44,6 +46,15 @@ print(result)`,
 }
 
 const result = factorial(3);
+console.log(result);`,
+    tsSource: `function factorial(n: number): number {
+  if (n === 0) {
+    return 1;
+  }
+  return n * factorial(n - 1);
+}
+
+const result: number = factorial(3);
 console.log(result);`,
     javaSource: `public class Main {
     static int factorial(int n) {
@@ -99,6 +110,15 @@ for i in range(len(nums)):
             nums[j], nums[j + 1] = nums[j + 1], nums[j]
 print(nums)`,
     jsSource: `const nums = [5, 2, 8, 1];
+for (let i = 0; i < nums.length; i++) {
+  for (let j = 0; j < nums.length - i - 1; j++) {
+    if (nums[j] > nums[j + 1]) {
+      [nums[j], nums[j + 1]] = [nums[j + 1], nums[j]];
+    }
+  }
+}
+console.log(nums);`,
+    tsSource: `const nums: number[] = [5, 2, 8, 1];
 for (let i = 0; i < nums.length; i++) {
   for (let j = 0; j < nums.length - i - 1; j++) {
     if (nums[j] > nums[j + 1]) {
@@ -177,6 +197,11 @@ for (let i = 0; i < 5; i++) {
   console.log(a);
   [a, b] = [b, a + b];
 }`,
+    tsSource: `let a: number = 0, b: number = 1;
+for (let i = 0; i < 5; i++) {
+  console.log(a);
+  [a, b] = [b, a + b];
+}`,
     javaSource: `public class Main {
     public static void main(String[] args) {
         int a = 0, b = 1;
@@ -227,6 +252,11 @@ for (let i = 1; i <= 3; i++) {
   total = total + i;
 }
 console.log(total);`,
+    tsSource: `let total: number = 0;
+for (let i = 1; i <= 3; i++) {
+  total = total + i;
+}
+console.log(total);`,
     javaSource: `public class Main {
     public static void main(String[] args) {
         int total = 0;
@@ -264,6 +294,7 @@ export const DEFAULT_EXAMPLE = EXAMPLES[0];
 
 export function sourceOf(example: Example, language: CodeLanguage): string {
   if (language === 'javascript') return example.jsSource;
+  if (language === 'typescript') return example.tsSource;
   if (language === 'java') return example.javaSource;
   if (language === 'cpp') return example.cppSource;
   if (language === 'c') return example.cSource;
@@ -272,7 +303,7 @@ export function sourceOf(example: Example, language: CodeLanguage): string {
 
 /** The example whose source (in either language) is exactly the given text, if any. */
 export function exampleForSource(source: string): Example | undefined {
-  return EXAMPLES.find((e) => [e.source, e.jsSource, e.javaSource, e.cppSource, e.cSource].includes(source));
+  return EXAMPLES.find((e) => [e.source, e.jsSource, e.tsSource, e.javaSource, e.cppSource, e.cSource].includes(source));
 }
 
 /** Title for the Step-through top bar. */

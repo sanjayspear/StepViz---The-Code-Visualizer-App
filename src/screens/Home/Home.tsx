@@ -11,6 +11,7 @@ export type Language = CodeLanguage;
 const LANGUAGES: { value: Language; label: string }[] = [
   { value: 'python', label: 'Python' },
   { value: 'javascript', label: 'JavaScript' },
+  { value: 'typescript', label: 'TypeScript' },
   // Every language here has an exact trace.
   { value: 'java', label: 'Java' },
   { value: 'cpp', label: 'C++' },
@@ -235,6 +236,7 @@ export function Home({
           <span className="lang-strip__label">Language support</span>
           <span className="pill pill--green">Python · exact trace</span>
           <span className="pill pill--green">JavaScript · exact trace</span>
+          <span className="pill pill--green">TypeScript · exact trace</span>
           <span className="pill pill--green">Java · exact trace</span>
           <span className="pill pill--green">C++ · exact trace</span>
           <span className="pill pill--green">C · exact trace</span>

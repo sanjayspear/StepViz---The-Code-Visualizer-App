@@ -5,11 +5,12 @@
 import { errorSentence, genericExplanation } from './explain';
 import type { StepKind, Trace, TraceFrame, TraceStep } from './types';
 
-type Lang = 'python' | 'javascript' | 'java' | 'cpp' | 'c';
+type Lang = 'python' | 'javascript' | 'typescript' | 'java' | 'cpp' | 'c';
 
 const WORDS: Record<Lang, { lang: string; print: string; input: string; fn: string; catchPart: string; throws: string }> = {
   python: { lang: 'Python', print: 'print', input: 'input()', fn: 'function', catchPart: 'except part', throws: 'raises' },
   javascript: { lang: 'JavaScript', print: 'console.log', input: 'the input', fn: 'function', catchPart: 'catch part', throws: 'throws' },
+  typescript: { lang: 'TypeScript', print: 'console.log', input: 'the input', fn: 'function', catchPart: 'catch part', throws: 'throws' },
   java: { lang: 'Java', print: 'System.out.println', input: 'Scanner', fn: 'method', catchPart: 'catch part', throws: 'throws' },
   cpp: { lang: 'C++', print: 'cout', input: 'cin', fn: 'function', catchPart: 'catch part', throws: 'throws' },
   c: { lang: 'C', print: 'printf', input: 'scanf', fn: 'function', catchPart: 'catch part', throws: 'throws' },

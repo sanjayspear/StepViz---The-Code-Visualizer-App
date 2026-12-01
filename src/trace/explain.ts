@@ -50,7 +50,7 @@ const ERROR_SENTENCES: Record<string, string> = {
   BadInput: 'The input was not the kind of value the program expected.',
 };
 
-const LANGUAGE_NAMES = { python: 'Python', javascript: 'JavaScript', java: 'Java', cpp: 'C++', c: 'C' } as const;
+const LANGUAGE_NAMES = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', java: 'Java', cpp: 'C++', c: 'C' } as const;
 
 /** A plain-words sentence for an error type. */
 export function errorSentence(type: string, language: keyof typeof LANGUAGE_NAMES = 'python', message = ''): string {

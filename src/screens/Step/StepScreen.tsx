@@ -41,6 +41,7 @@ export function frameVarsText(frame: TraceFrame, compact = false): string {
 const LANGUAGE_LABELS: Record<Trace['language'], string> = {
   python: 'Python',
   javascript: 'JavaScript',
+  typescript: 'TypeScript',
   java: 'Java',
   cpp: 'C++',
   c: 'C',

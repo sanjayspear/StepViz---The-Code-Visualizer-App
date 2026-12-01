@@ -32,6 +32,7 @@ test('Java is selectable: examples switch to Java, the strip says "Java · exact
   await expect(page.locator('.pill--green')).toHaveText([
     'Python · exact trace',
     'JavaScript · exact trace',
+    'TypeScript · exact trace',
     'Java · exact trace',
     'C++ · exact trace',
     'C · exact trace',

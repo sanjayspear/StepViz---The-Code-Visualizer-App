@@ -77,9 +77,16 @@ export interface CheckResult {
 // JavaScript worker (one fresh worker per message).
 export type JsToWorker =
   | { type: 'analyze'; source: string }
-  | { type: 'run'; source: string; maxSteps: number; maxSeconds: number }
+  /** textSource: TypeScript's own text (same positions), for the code quoted in explanations. */
+  | { type: 'run'; source: string; maxSteps: number; maxSeconds: number; textSource?: string }
   /** Practice: run a JavaScript answer against its tests (src/practice/jsHarness.ts), untraced. */
   | { type: 'check'; source: string; spec: string; maxSeconds: number };
+
+// TypeScript worker (kept for the visit: the compiler is big): type-check, then blank the types.
+export type TsToWorker = { type: 'compile'; id: number; source: string };
+export type TsFromWorker =
+  | { type: 'compile-result'; id: number; result: { ok: true; js: string } | { ok: false; error: SyntaxErrorInfo } }
+  | { type: 'init-error'; message: string };
 
 export type JsFromWorker =
   | { type: 'analyze-result'; result: { ok: true } | { ok: false; error: SyntaxErrorInfo } }

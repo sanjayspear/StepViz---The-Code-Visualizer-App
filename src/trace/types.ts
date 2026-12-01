@@ -76,7 +76,7 @@ export interface ListView {
 }
 
 export interface Trace {
-  language: 'python' | 'javascript' | 'java' | 'cpp' | 'c';
+  language: 'python' | 'javascript' | 'typescript' | 'java' | 'cpp' | 'c';
   source: string;
   steps: TraceStep[];
   listView?: ListView;

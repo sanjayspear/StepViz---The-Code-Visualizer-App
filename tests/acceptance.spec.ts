@@ -454,6 +454,7 @@ test.describe('16. Colors, fonts and copy match sections 2 to 6', () => {
     await expect(page.locator('select option')).toHaveText([
       'Python',
       'JavaScript',
+      'TypeScript',
       'Java',
       'C++',
       'C',
@@ -496,6 +497,7 @@ test.describe('16. Colors, fonts and copy match sections 2 to 6', () => {
     await expect(page.locator('.pill')).toHaveText([
       'Python · exact trace',
       'JavaScript · exact trace',
+      'TypeScript · exact trace',
       'Java · exact trace',
       'C++ · exact trace',
       'C · exact trace',

@@ -33,8 +33,8 @@ const SHADOWED = [
 ];
 
 /** Instrument, run and record a JavaScript program. */
-export function runJs(source: string, opts: RunOptions): RawRunResult {
-  const inst = instrument(source);
+export function runJs(source: string, opts: RunOptions, textSource?: string): RawRunResult {
+  const inst = instrument(source, textSource);
   if ('error' in inst) return { status: 'syntax-error', steps: [], error: { line: inst.error.line, message: inst.error.message } };
 
   const rt = new Recorder(inst.names, inst.plan, opts);

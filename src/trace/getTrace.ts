@@ -10,9 +10,11 @@ import { FACTORIAL_JS_TRACE } from '../examples/factorialJsTrace';
 import { FACTORIAL_JAVA_TRACE } from '../examples/factorialJavaTrace';
 import { FACTORIAL_CPP_TRACE } from '../examples/factorialCppTrace';
 import { FACTORIAL_C_TRACE } from '../examples/factorialCTrace';
+import { FACTORIAL_TS_TRACE } from '../examples/factorialTsTrace';
 type TraceLanguage = Trace['language'];
 import { pythonRunner } from '../runner/pythonRunner';
 import { analyzeJavaScript, runJavaScript } from '../runner/jsRunner';
+import { compileTypeScript } from '../runner/tsRunner';
 import { analyzeJava, runJavaProgram } from '../runner/javaRunner';
 import { analyzeCpp, runCppProgram } from '../runner/cppRunner';
 import type { RawRunResult } from '../runner/protocol';
@@ -32,6 +34,7 @@ const FIXTURES: Trace[] = [
   FACTORIAL_JAVA_TRACE,
   FACTORIAL_CPP_TRACE,
   FACTORIAL_C_TRACE,
+  FACTORIAL_TS_TRACE,
 ];
 
 export function fixtureFor(source: string, language: TraceLanguage = 'python'): Trace | undefined {
@@ -52,6 +55,13 @@ export async function checkSource(
     const result = language === 'java' ? await analyzeJava(source) : await analyzeCpp(source, language);
     return result.ok ? { ok: true, inputCalls: result.readsInput ? 1 : 0 } : { ok: false, message: result.error.message, line: result.error.line };
   }
+  if (language === 'typescript') {
+    // Types first (the TypeScript compiler), then the JavaScript checks (import, __sv names).
+    const compiled = await compileTypeScript(source);
+    if (!compiled.ok) return { ok: false, message: compiled.error.message, line: compiled.error.line ?? 1 };
+    const result = await analyzeJavaScript(compiled.js);
+    return result.ok ? { ok: true, inputCalls: 0 } : { ok: false, message: result.error.message, line: result.error.line };
+  }
   if (language === 'javascript') {
     const result = await analyzeJavaScript(source);
     return result.ok ? { ok: true, inputCalls: 0 } : { ok: false, message: result.error.message, line: result.error.line };
@@ -69,8 +79,17 @@ export async function getTrace(
   const fixture = fixtureFor(source, language);
   if (fixture) return { kind: 'trace', trace: fixture };
 
+  // TypeScript runs as the JavaScript it turns into (same lines and columns); explanations quote its own text.
+  let tsJs: string | null = null;
+  if (language === 'typescript') {
+    const compiled = await compileTypeScript(source);
+    if (!compiled.ok) return { kind: 'error', message: compiled.error.message, line: compiled.error.line ?? undefined };
+    tsJs = compiled.js;
+  }
+
   const raw: RawRunResult =
-    language === 'javascript' ? await runJavaScript(source)
+    tsJs !== null ? await runJavaScript(tsJs, source)
+    : language === 'javascript' ? await runJavaScript(source)
     : language === 'java' ? await runJavaProgram(source, inputs.join('\n'))
     : language === 'cpp' || language === 'c' ? await runCppProgram(source, inputs.join('\n'), language)
     : await pythonRunner.run(source, inputs);

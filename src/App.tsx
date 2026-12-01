@@ -10,7 +10,7 @@ import { checkSource, getTrace } from './trace/getTrace';
 import type { Trace } from './trace/types';
 import { SHARE_BROKEN_MESSAGE, openShare, parseShareHash, type SharedRun } from './share/shareLink';
 
-const LANGUAGE_NAMES: Record<CodeLanguage, string> = { python: 'Python', javascript: 'JavaScript', java: 'Java', cpp: 'C++', c: 'C' };
+const LANGUAGE_NAMES: Record<CodeLanguage, string> = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', java: 'Java', cpp: 'C++', c: 'C' };
 
 /** Leaves a #/share address without adding a history entry (refreshing then shows Home). */
 function clearShareHash() {

@@ -16,7 +16,7 @@ self.onmessage = (event: MessageEvent<JsToWorker>) => {
   if (msg.type === 'analyze') {
     self.postMessage({ type: 'analyze-result', result: analyzeJs(msg.source) } satisfies JsFromWorker);
   } else if (msg.type === 'run') {
-    const result = runJs(msg.source, { maxSteps: msg.maxSteps, maxSeconds: msg.maxSeconds, beforeRun: lockDown });
+    const result = runJs(msg.source, { maxSteps: msg.maxSteps, maxSeconds: msg.maxSeconds, beforeRun: lockDown }, msg.textSource);
     self.postMessage({ type: 'run-result', result } satisfies JsFromWorker);
   } else if (msg.type === 'check') {
     const result = checkJs(msg.source, JSON.parse(msg.spec), { maxSeconds: msg.maxSeconds, beforeRun: lockDown });

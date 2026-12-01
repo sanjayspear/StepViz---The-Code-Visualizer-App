@@ -816,6 +816,34 @@ Playwright tests. Static build for GitHub Pages.
   "7 is put in at position 1 of xs.", "1 is taken out of xs at position 0.",
   "xs is emptied: it has no items now." List methods (append, push, pop, sort...)
   count as changes (assign kind).
+- TypeScript (TS1, 2026-12-02; owner: "everywhere", "check types like tsc";
+  not in the spec). Visualiser: "TypeScript" in the language select (after
+  JavaScript), strip pill "TypeScript · exact trace", the four examples are
+  the JavaScript ones with types on the same lines (Factorial keeps the
+  JavaScript hand-written texts, "TypeScript reads the function ..."). The
+  real TypeScript compiler (typescript 5.9.3, Apache-2.0, now a dependency)
+  checks the program in its own worker (src/runner/ts.worker.ts, kept for the
+  visit, loaded only when TypeScript is used, about 1 MB compressed; it never
+  runs the program) with tsc --init's strict settings, the ES2023 library
+  and only console as a global (no window, fetch, document). The first error
+  stays on Home: plain words for common ones (src/runner/ts/compile.ts: "x is
+  a number box, so it can't hold "hi".", "TypeScript needs to know what kind
+  of value n is: write its type, like n: number.", "y is used but never
+  declared.", "a is a const, so it can't be given a new value (use let if it
+  changes).", "This value is a string, but the function expects a number
+  here.", "This function takes 1 value, not 2.", "s might be null here: check
+  it first, like if (s !== null).", "P has nothing called y." / "A number has
+  nothing called size.", "This function promises to give back a number, but
+  this gives back a string."), otherwise "TypeScript says: <its message>".
+  Then ts-blank-space (0.9.0, Apache-2.0) replaces the types with spaces, so
+  the JavaScript tracer runs it with every line and column kept; explanations
+  quote the TypeScript text (instrument's textSource). Unsupported: "Line 1:
+  StepViz can't run enums in TypeScript yet. Use an object or string values
+  instead." (also namespaces, constructor parameters with public / private,
+  <Type>x casts, import = require). Runtime errors read like JavaScript's.
+  Share links carry lang=typescript. Tests: tests/tstracer.spec.ts,
+  tests/typescript-app.spec.ts. Next: TS2 Practice content for all 320, TS3
+  worked answers.
 - Predict the next step quiz (Q1, 2026-12-02; spec Phase 3, only named there).
   Owner's choices: a "Quiz mode: off/on" button on the step screen (desktop:
   between Share link and Beginner mode; loops view and phones: in the ⋮ menu),

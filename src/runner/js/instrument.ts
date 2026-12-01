@@ -275,7 +275,7 @@ export function findBlocked(ast: N): JsSyntaxError | null {
   return found;
 }
 
-export function instrument(source: string): Instrumented | { error: JsSyntaxError } {
+export function instrument(source: string, textSource = source): Instrumented | { error: JsSyntaxError } {
   const parsed = parseProgram(source);
   if ('error' in parsed) return parsed;
   const ast = parsed.ast;
@@ -403,7 +403,8 @@ export function instrument(source: string): Instrumented | { error: JsSyntaxErro
   };
 
   // ---- step kinds (for the rule-based explainer) ---------------------------
-  const text = (n: N) => source.slice(n.start, n.end).trim();
+  // TypeScript: the student's own text (same positions as the blanked JavaScript), so types show.
+  const text = (n: N) => textSource.slice(n.start, n.end).trim();
   const rangeOf = (stmt: N): [number, number] | undefined => {
     if (!stmt) return undefined;
     const body = stmt.type === 'BlockStatement' ? stmt.body : [stmt];
