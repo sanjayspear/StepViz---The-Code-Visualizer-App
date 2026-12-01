@@ -7,6 +7,21 @@ import { parsePracticeHash, useHash } from './practice/route';
 import { pythonRunner } from './runner/pythonRunner';
 import { checkSource, getTrace } from './trace/getTrace';
 import type { Trace } from './trace/types';
+import { SHARE_BROKEN_MESSAGE, openShare, parseShareHash, type SharedRun } from './share/shareLink';
+
+const LANGUAGE_NAMES: Record<CodeLanguage, string> = { python: 'Python', javascript: 'JavaScript', java: 'Java', cpp: 'C++', c: 'C' };
+
+/** Leaves a #/share address without adding a history entry (refreshing then shows Home). */
+function clearShareHash() {
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
+/** Python: one line per input() call. The others: the whole text, read like Scanner / cin / scanf read it. */
+function inputsFor(language: CodeLanguage, inputCalls: number, text: string): string[] {
+  if (inputCalls === 0) return [];
+  return language === 'python' ? text.split('\n') : [text];
+}
 
 export default function App() {
   // #/practice...: the Practice section. Anything else: the visualiser (its state is kept meanwhile).
@@ -18,6 +33,11 @@ export default function App() {
   const [loadingPython, setLoadingPython] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [trace, setTrace] = useState<Trace | null>(null);
+  // What the step screen's Share link needs, and the step it opens at (a share link's step).
+  const [shown, setShown] = useState<{ share: Omit<SharedRun, 'step'>; startIndex: number }>({
+    share: { language: 'python', code: '', input: '' },
+    startIndex: 0,
+  });
   // input(): how many calls the checked code has, and the lines typed for them.
   const [inputCalls, setInputCalls] = useState<number | null>(null);
   const [inputText, setInputText] = useState('');
@@ -32,6 +52,64 @@ export default function App() {
   // Leaving the step screen with Back (the address changes) closes it.
   useEffect(() => setTrace(null), [hash]);
 
+  // A share link (#/share?...): fill in Home with the program, run it again here and open it at
+  // the step it was shared at. If it can't be run, Home shows why, with the code filled in.
+  useEffect(() => {
+    const route = parseShareHash(hash);
+    if (!route) return;
+    let cancelled = false;
+    void (async () => {
+      if (route === 'broken') {
+        setError(SHARE_BROKEN_MESSAGE);
+        clearShareHash();
+        return;
+      }
+      let run: SharedRun;
+      try {
+        run = await openShare(route);
+      } catch {
+        if (cancelled) return;
+        setError(SHARE_BROKEN_MESSAGE);
+        clearShareHash();
+        return;
+      }
+      if (cancelled) return;
+      setLanguage(run.language);
+      setCode(run.code);
+      setInputText(run.input);
+      setInputCalls(null);
+      setError(null);
+      setBusy(true);
+      if (run.language === 'python' && !pythonRunner.isReady) setLoadingPython(true);
+      try {
+        const check = await checkSource(run.code, run.language);
+        setLoadingPython(false);
+        if (cancelled) return;
+        if (!check.ok) {
+          setError(check.message);
+          return;
+        }
+        if (check.inputCalls > 0) setInputCalls(check.inputCalls);
+        const outcome = await getTrace(run.code, inputsFor(run.language, check.inputCalls, run.input), run.language);
+        if (cancelled) return;
+        if (outcome.kind === 'error') {
+          setError(outcome.message);
+          return;
+        }
+        setShown({ share: { language: run.language, code: run.code, input: check.inputCalls > 0 ? run.input : '' }, startIndex: run.step - 1 });
+        setTrace(outcome.trace);
+      } catch {
+        if (!cancelled) setError(`${LANGUAGE_NAMES[run.language]} could not start. Please reload the page and try again.`);
+      } finally {
+        setBusy(false);
+        setLoadingPython(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hash]);
+
   /** Practice: visualise a Python answer (it is not stored anywhere). Gives back a message when it can't. */
   const visualizeAnswer = async (source: string, answerLanguage: CodeLanguage): Promise<string | null> => {
     try {
@@ -40,6 +118,7 @@ export default function App() {
       if (check.inputCalls > 0) return 'This answer reads input, so it can\'t be visualised here. Call your function with values instead.';
       const outcome = await getTrace(source, [], answerLanguage);
       if (outcome.kind === 'error') return outcome.message;
+      setShown({ share: { language: answerLanguage, code: source, input: '' }, startIndex: 0 });
       setTrace(outcome.trace);
       return null;
     } catch {
@@ -81,17 +160,15 @@ export default function App() {
         setInputCalls(check.inputCalls);
         return;
       }
-      // Python: one line per input() call. Java: the whole text, read like Scanner reads it.
-      const inputs = check.inputCalls > 0 ? (codeLanguage === 'python' ? inputText.split('\n') : [inputText]) : [];
-      const outcome = await getTrace(code, inputs, codeLanguage);
+      const outcome = await getTrace(code, inputsFor(codeLanguage, check.inputCalls, inputText), codeLanguage);
       if (outcome.kind === 'error') {
         setError(outcome.message);
         return;
       }
+      setShown({ share: { language: codeLanguage, code, input: check.inputCalls > 0 ? inputText : '' }, startIndex: 0 });
       setTrace(outcome.trace);
     } catch {
-      const name = { python: 'Python', javascript: 'JavaScript', java: 'Java', cpp: 'C++', c: 'C' }[codeLanguage];
-      setError(`${name} could not start. Please reload the page and try again.`);
+      setError(`${LANGUAGE_NAMES[codeLanguage]} could not start. Please reload the page and try again.`);
     } finally {
       setBusy(false);
       setLoadingPython(false);
@@ -99,7 +176,11 @@ export default function App() {
   };
 
   if (trace) {
-    return <StepScreen trace={trace} title={titleForSource(trace.source)} onNewCode={() => setTrace(null)} />;
+    const newCode = () => {
+      setTrace(null);
+      if (parseShareHash(window.location.hash)) clearShareHash();
+    };
+    return <StepScreen trace={trace} title={titleForSource(trace.source)} onNewCode={newCode} share={shown.share} startIndex={shown.startIndex} />;
   }
 
   if (practiceRoute) return <Practice route={practiceRoute} onVisualize={visualizeAnswer} />;

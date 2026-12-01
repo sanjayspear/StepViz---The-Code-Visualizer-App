@@ -1,5 +1,5 @@
 // Step-through playback (spec section 3, Behavior).
-// - Steps 1..N; opens at step 1.
+// - Steps 1..N; opens at step 1 (a share link can open at another step).
 // - Play advances every 1.5 s at 1x, stops by itself on the last step.
 //   Play on the last step restarts from step 1.
 // - Back, Next or Restart while playing pause first. Restart stops playback.
@@ -10,8 +10,8 @@ export const STEP_INTERVAL_MS = 1500;
 export const SPEEDS = [0.5, 1, 2] as const;
 export type Speed = (typeof SPEEDS)[number];
 
-export function usePlayback(total: number) {
-  const [index, setIndex] = useState(0);
+export function usePlayback(total: number, start = 0) {
+  const [index, setIndex] = useState(() => Math.max(0, Math.min(start, total - 1)));
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
 

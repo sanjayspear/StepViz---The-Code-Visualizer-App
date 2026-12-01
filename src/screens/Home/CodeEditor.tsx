@@ -65,6 +65,9 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
   const langCompartment = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  // True while new text is pushed in from outside: that is not the student typing, so it does not
+  // call onChange (which would clear the input box, e.g. while a share link fills in Home).
+  const settingValue = useRef(false);
 
   useEffect(() => {
     const contentAttrs: Record<string, string> = { 'aria-label': ariaLabel };
@@ -83,7 +86,7 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of(contentAttrs),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) onChangeRef.current(u.state.doc.toString());
+            if (u.docChanged && !settingValue.current) onChangeRef.current(u.state.doc.toString());
           }),
           theme,
         ],
@@ -108,7 +111,12 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
     if (!v) return;
     const current = v.state.doc.toString();
     if (current !== value) {
-      v.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+      settingValue.current = true;
+      try {
+        v.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+      } finally {
+        settingValue.current = false;
+      }
     }
   }, [value]);
 

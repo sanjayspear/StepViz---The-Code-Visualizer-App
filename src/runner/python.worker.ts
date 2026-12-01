@@ -55,9 +55,11 @@ function lockDownNetwork() {
 async function init(indexURL: string) {
   try {
     const mod = (await import(/* @vite-ignore */ `${indexURL}pyodide.mjs`)) as {
-      loadPyodide: (opts: { indexURL: string; stdout?: (s: string) => void; stderr?: (s: string) => void }) => Promise<Pyodide>;
+      loadPyodide: (opts: { indexURL: string; env?: Record<string, string>; stdout?: (s: string) => void; stderr?: (s: string) => void }) => Promise<Pyodide>;
     };
-    const py = await mod.loadPyodide({ indexURL, stdout: () => {}, stderr: () => {} });
+    // A fixed hash seed: sets and dicts of text come out in the same order on every run (real Python
+    // picks a random order per run), so a share link shows the sender's run exactly.
+    const py = await mod.loadPyodide({ indexURL, env: { PYTHONHASHSEED: '0' }, stdout: () => {}, stderr: () => {} });
     py.runPython(tracerSource);
     py.runPython(harnessSource);
     py.runPython('lock_down()');

@@ -2,11 +2,12 @@
 // (spec section 5), below 900 px wide. Reads only the Trace JSON.
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { ComingSoonButton } from '../../components/ComingSoon';
+import { ShareButton } from '../../components/ShareButton';
 import { usePlayback } from '../../hooks/usePlayback';
 import { useBeginnerMode } from '../../hooks/useBeginnerMode';
 import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import type { Trace, TraceFrame } from '../../trace/types';
+import { shareUrl, type SharedRun } from '../../share/shareLink';
 import { rawErrorText } from '../../trace/explain';
 import { ListPanel, LoopVarCards, passStarts } from './ListPanel';
 import './StepScreen.css';
@@ -15,6 +16,10 @@ interface Props {
   trace: Trace;
   title: string;
   onNewCode: () => void;
+  /** What a share link needs to run the program again (the step is added when it is made). */
+  share: Omit<SharedRun, 'step'>;
+  /** The step to open at, from 0 (a share link's step). */
+  startIndex?: number;
 }
 
 /**
@@ -55,9 +60,9 @@ function isControl(target: EventTarget | null): boolean {
   return isTyping(target) || target.closest('button, a[href], [role="button"]') !== null;
 }
 
-export function StepScreen({ trace, title, onNewCode }: Props) {
+export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: Props) {
   const total = trace.steps.length;
-  const pb = usePlayback(total);
+  const pb = usePlayback(total, startIndex);
   const [beginner, toggleBeginner] = useBeginnerMode();
   const phone = useMediaQuery(PHONE_QUERY);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -133,6 +138,9 @@ export function StepScreen({ trace, title, onNewCode }: Props) {
       {beginner ? 'Beginner mode: on' : 'Beginner mode: off'}
     </button>
   );
+  const makeShareUrl = () => shareUrl({ ...share, step: pb.index + 1 });
+  const shareProps = { makeUrl: makeShareUrl, shareTitle: title, useShareMenu: phone };
+
   const badge = (
     <span className="step-badge">{LANGUAGE_LABELS[trace.language]} · exact trace</span>
   );
@@ -158,9 +166,9 @@ export function StepScreen({ trace, title, onNewCode }: Props) {
         <div className="step-topbar__right">
           {phone ? (
             <>
-              <ComingSoonButton className="icon-btn" aria-label="Share link" align="end">
+              <ShareButton {...shareProps} className="icon-btn" aria-label="Share link" align="end">
                 <Icon name="share" size={22} />
-              </ComingSoonButton>
+              </ShareButton>
               <div className="topbar-menu" ref={menuRef}>
                 <button
                   type="button"
@@ -184,7 +192,7 @@ export function StepScreen({ trace, title, onNewCode }: Props) {
           ) : listView ? (
             <>
               <p className="step-topbar__note">{listView.note ?? 'Loops view'}</p>
-              <ComingSoonButton className="outline-btn">Share link</ComingSoonButton>
+              <ShareButton {...shareProps} className="outline-btn">Share link</ShareButton>
               <div className="topbar-menu" ref={menuRef}>
                 <button
                   type="button"
@@ -205,7 +213,7 @@ export function StepScreen({ trace, title, onNewCode }: Props) {
             </>
           ) : (
             <>
-              <ComingSoonButton className="outline-btn">Share link</ComingSoonButton>
+              <ShareButton {...shareProps} className="outline-btn">Share link</ShareButton>
               {beginnerButton}
             </>
           )}
