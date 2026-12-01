@@ -62,6 +62,12 @@ for (const a of ANSWERS) {
   for (const language of LANGUAGES) {
     const content = contentFor(a.id, language);
     if (!content) continue;
+    if (a.languages && !a.languages.includes(language)) {
+      test(`Q${a.id} ${language}: no worked answer (not asked for in this language)`, () => {
+        expect(answerCode(a.id, language)).toBeNull();
+      });
+      continue;
+    }
     test(`Q${a.id} ${language}: the worked answer passes every test and runs in the visualiser`, () => {
       const source = answerCode(a.id, language);
       expect(source, `an answer in ${language} (the question has ${language} content)`).toBeTruthy();

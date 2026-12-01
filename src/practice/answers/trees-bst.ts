@@ -1,0 +1,246 @@
+// Worked answers (P3) for trees-bst. The code of each language comes from ./code/trees-bst.ts (generated
+// from the reference solutions); these are the explanations and the key-line comments. Each answer is
+// checked against the question's tests in tests/practice-answers.spec.ts. Python, JavaScript and Java
+// only (owner, 2026-12-02): C++ shows no worked answer for this topic.
+import type { CodeLanguage } from '../../examples';
+import type { WorkedAnswer } from './types';
+
+const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'java'];
+
+const ANSWERS: WorkedAnswer[] = [
+  {
+    id: 236,
+    idea: 'An empty tree gives an empty list. Otherwise each traversal joins three parts: the left subtree\'s list, the node\'s own value and the right subtree\'s list. Only the place of the node\'s value changes: in the middle (inorder), first (preorder) or last (postorder). Like reading out a family tree: you only choose whether to say the parent\'s name before, between or after the children\'s.',
+    steps: ['An empty tree gives an empty list.', 'Inorder: the left subtree\'s list, then the node\'s value, then the right subtree\'s list.', 'Preorder: the node\'s value first, then left, then right.', 'Postorder: left, then right, then the node\'s value last.'],
+    keyLines: [
+      { match: 'inorder\\(root.left\\)', say: 'left subtree, then this node, then the right subtree' },
+      { match: 'out.add\\(root.val\\);', say: 'this node\'s value goes between the two subtrees', langs: ['java'] },
+    ],
+    traps: ['An empty tree gives [] for all three.', 'A single node gives [its value] for all three.'],
+    speed: 'O(n²) in the worst case here, because the lists are copied at every level; O(n) if one list is filled as you go.',
+  },
+  {
+    id: 237,
+    idea: 'An empty tree has depth 0. Otherwise the depth is 1 (for this node) plus the bigger of the two subtrees\' depths. Like measuring the height of a family tree by asking each child how many generations hang below them.',
+    steps: ['An empty tree has depth 0.', 'Ask both subtrees for their depth (calling yourself).', 'Return 1 + the bigger of the two.'],
+    keyLines: [{ match: 'max\\(max_depth|Math.max\\(maxDepth', say: 'this node, plus the deeper of its two subtrees' }],
+    traps: ['An empty tree is 0, a single node is 1.', 'A tree leaning all to one side is as deep as it has nodes.'],
+    speed: 'O(n) time: each node is visited once.',
+  },
+  {
+    id: 238,
+    idea: 'A path must end at a leaf (a node with no children). When one subtree is empty it has no leaf, so the answer comes only from the other subtree. When both exist, take the shallower one. Like the shortest walk from a tree\'s trunk to a leaf: a bare branch is not a leaf.',
+    steps: ['An empty tree has depth 0.', 'No left child: return 1 + the right subtree\'s min depth.', 'No right child: return 1 + the left subtree\'s min depth.', 'Both children: return 1 + the smaller of the two.'],
+    keyLines: [{ match: 'root.left is None:|!root.left\\)|root.left == null\\)', say: 'no left subtree: the nearest leaf must be on the right' }],
+    traps: ['Taking 1 + min of both sides is wrong when one side is empty: that side has no leaf.', 'An empty tree is 0.'],
+    speed: 'O(n) time: each node is visited at most once.',
+  },
+  {
+    id: 239,
+    idea: 'Compare the two trees node by node, in the same places. Two empty trees are the same; if only one is empty or the values differ, they are not. Otherwise both left subtrees and both right subtrees must match. Like checking two copies of a family tree, person by person.',
+    steps: ['Both empty: the same.', 'Only one empty, or different values: not the same.', 'Otherwise the left subtrees and the right subtrees must both be the same (calling yourself).'],
+    keyLines: [{ match: 'p.val != q.val|p.val !== q.val', say: 'one is missing or the values differ: not the same tree' }],
+    traps: ['The same values in a different shape are not the same tree.', 'Two empty trees are the same.'],
+    speed: 'O(n) time, where n is the size of the smaller tree.',
+  },
+  {
+    id: 240,
+    idea: 'At each node, mirror both subtrees and swap them: the mirrored right subtree becomes the left one and the mirrored left becomes the right. Like looking at a family photo in a mirror: everyone swaps sides.',
+    steps: ['An empty tree stays empty.', 'Mirror the right subtree and the left subtree (calling yourself).', 'Put the mirrored right on the left and the mirrored left on the right.', 'Return the node.'],
+    keyLines: [
+      { match: 'root.left, root.right = |\\[root.left, root.right\\] =', say: 'swap the two sides, each one already mirrored', langs: ['python', 'javascript'] },
+      { match: 'TreeNode left = invertTree', say: 'keep the mirrored left side before root.left is changed', langs: ['java'] },
+    ],
+    traps: ['Keep the old left side before you overwrite it.', 'The tree is changed in place; the same root comes back.'],
+    speed: 'O(n) time: each node is visited once.',
+  },
+  {
+    id: 241,
+    idea: 'The tree is symmetric when its left side is a mirror image of its right side. Two subtrees mirror each other when their roots match, the outer pair (left of one, right of the other) mirror each other, and so do the inner pair. Like a butterfly: the left wing must match the right wing flipped over.',
+    steps: ['Write mirror(a, b): both empty is true; only one empty, or different values, is false.', 'Otherwise mirror(a.left, b.right) and mirror(a.right, b.left) must both be true.', 'The tree is symmetric when it is empty or mirror(root.left, root.right).'],
+    keyLines: [{ match: 'mirror\\(a.left, b.right\\)', say: 'outside with outside, inside with inside' }],
+    traps: ['Compare a.left with b.right, not a.left with b.left.', 'An empty tree is symmetric.'],
+    speed: 'O(n) time: each node is visited once.',
+  },
+  {
+    id: 242,
+    idea: 'Ask each subtree for its two counts and add them up. An empty tree has 0 nodes and 0 leaves; a leaf has 1 of each; any other node adds 1 node to its children\'s totals. Like counting the branches and leaves of a real tree, one branch at a time.',
+    steps: ['An empty tree: 0 nodes, 0 leaves.', 'A leaf (no children): 1 node, 1 leaf.', 'Otherwise count both subtrees (calling yourself).', 'Nodes: both node counts + 1; leaves: both leaf counts.'],
+    keyLines: [{ match: 'a\\[0\\] \\+ b\\[0\\] \\+ 1', say: 'this node counts as a node, but not as a leaf' }],
+    traps: ['A node with one child is not a leaf.', 'An empty tree is (0, 0).'],
+    speed: 'O(n) time: each node is visited once.',
+  },
+  {
+    id: 243,
+    idea: 'Take the node\'s value off the target and ask the same question of its children. When you reach a leaf, the path works only if what is left equals the leaf\'s value. Like spending a budget walking down a path: you must reach a leaf with exactly nothing left.',
+    steps: ['An empty tree has no path: false.', 'At a leaf: true only if the target equals its value.', 'Otherwise ask both children with target minus this node\'s value; one yes is enough.'],
+    keyLines: [{ match: 'return target == root.val|return target === root.val', say: 'a leaf: the path works only if exactly this much is left' }],
+    traps: ['The path must end at a leaf, not just anywhere on the way.', 'Values can be negative, so you can\'t stop early when the sum gets too big.', 'An empty tree is false, even for target 0.'],
+    speed: 'O(n) time: each node is visited at most once.',
+  },
+  {
+    id: 244,
+    idea: 'Walk down from the root carrying the path so far as text. Each node adds "->" and its value; at a leaf the path is complete, so write it down. Like noting the turns from the front door to every room at the end of a corridor.',
+    steps: ['Start at the root with an empty path.', 'Add this node\'s value to the path (with "->" unless the path is empty).', 'At a leaf, add the path to the answer.', 'Go on to both children with the longer path.'],
+    keyLines: [{ match: 'out.append\\(path\\)|out.push\\(path\\)|out.add\\(path\\)', say: 'a leaf: this path is complete' }],
+    traps: ['No "->" before the first value.', 'A single node gives one path: just its value.', 'An empty tree has no paths.'],
+    speed: 'O(n · h) time, where h is the height: each path text can be as long as the tree is tall.',
+  },
+  {
+    id: 245,
+    idea: 'The longest path that bends at a node goes down its left side and down its right side: left height + right height edges. Work out every height once, bottom up, and keep the biggest of those sums on the way. Like finding the two people furthest apart in a family tree.',
+    steps: ['Write height(node): 0 for an empty tree, else 1 + the taller side.', 'In it, after both sides are known, the path through this node is left + right edges.', 'Keep the biggest such path in best.', 'Call height(root) and return best.'],
+    keyLines: [{ match: 'best = max\\(best, a \\+ b\\)|best = Math.max\\(best, a \\+ b\\)', say: 'the longest path that bends at this node' }],
+    traps: ['The longest path need not pass through the root.', 'The answer counts edges, not nodes.', 'Reset best before each new tree.'],
+    speed: 'O(n) time: each node is visited once.',
+  },
+  {
+    id: 246,
+    idea: 'Work out each subtree\'s height bottom up, and use -1 to mean "already out of balance". A node is out of balance when a child said -1 or the two heights differ by more than 1. Like checking a mobile hanging from the ceiling: every bar must hang level enough.',
+    steps: ['Write height(node): 0 for an empty tree.', 'Get both children\'s heights.', 'If either is -1 or they differ by more than 1, return -1.', 'Otherwise return 1 + the taller one; the tree is balanced when height(root) is not -1.'],
+    keyLines: [{ match: 'return -1', say: 'out of balance here or below: pass the bad news up' }],
+    traps: ['Every node must be balanced, not just the root.', 'An empty tree is balanced.'],
+    speed: 'O(n) time: each node is visited once.',
+  },
+  {
+    id: 247,
+    idea: 'The middle number becomes the root, so both sides get the same number of values (give or take one). The numbers left of it build the left subtree and those right of it the right subtree, the same way. Like organising a knock-out bracket from the middle outwards so both halves are the same size.',
+    steps: ['Write build(lo, hi) for the part of the array from lo to hi.', 'An empty part gives no tree.', 'Make a node from the middle value.', 'Build its left subtree from lo to mid - 1 and its right from mid + 1 to hi.'],
+    keyLines: [{ match: 'mid = ', say: 'the middle value becomes the root of this part' }],
+    traps: ['An empty array gives an empty tree.', 'Values left of the middle are smaller, so the result is a BST.'],
+    speed: 'O(n) time: one node per value.',
+  },
+  {
+    id: 248,
+    idea: 'A stack takes the place of the waiting calls of recursion. Preorder: take a node, write it down, then push its right child and its left child (the left comes off first). Inorder: go left as far as you can, pushing each node; take one off, write it down, then go to its right child. Postorder: do "node, right, left" and turn the list round at the end. Like a pile of bookmarks for the places you still have to go back to.',
+    steps: ['Preorder: start with the root on the stack; take one off, write it down, push its right then its left child.', 'Inorder: push nodes while going left; when you can go no further, take one off, write it down, and go to its right child.', 'Postorder: take one off and write it down, push its left then its right child, and reverse the list at the end.', 'Stop when the stack is empty (and, for inorder, there is no current node).'],
+    keyLines: [
+      { match: 'node = node.left', say: 'keep going left, leaving each node on the stack for later' },
+      { match: 'stack.append\\(node.right\\)|if \\(node.right\\) stack.push|if \\(node.right != null\\) stack.push', say: 'right goes on first, so left comes off first' },
+      { match: 'return out\\[::-1\\]|return out.reverse\\(\\)|out.add\\(0, node.val\\)', say: 'node, right, left turned round is left, right, node' },
+    ],
+    traps: ['An empty tree gives [].', 'The order you push the children decides which comes off first.'],
+    speed: 'O(n) time; the stack holds at most the height of the tree (all of it in the worst case).',
+    notes: { java: 'out.add(0, ...) puts each value at the front, so the list comes out already turned round.' },
+  },
+  {
+    id: 249,
+    idea: 'Keep the nodes of one level in a list. Write down their values, then build the next level from their children, left to right. Stop when a level is empty. Like an announcer calling out the rows of a theatre, front row first.',
+    steps: ['The first level is just the root (none for an empty tree).', 'While the level is not empty: add its values to the answer.', 'The next level is every child of these nodes, left to right.'],
+    keyLines: [
+      { match: 'level = \\[c for n in level|level = level.flatMap', say: 'the next level: every child of this level, left to right', langs: ['python', 'javascript'] },
+      { match: 'if \\(n.left != null\\) next.add', say: 'the next level: every child of this level, left to right', langs: ['java'] },
+    ],
+    traps: ['An empty tree gives [].', 'Missing children are skipped, not added as empty places.'],
+    speed: 'O(n) time: each node is visited once.',
+    notes: { javascript: 'levels(root) gives the nodes of each level; Q250 and Q251 use the same helper.', java: 'levels(root) gives the nodes of each level; Q250 and Q251 use the same helper.' },
+  },
+  {
+    id: 250,
+    idea: 'Go level by level as in the level-order question, and turn the values of every second level round (the 2nd, 4th...). Like mowing a lawn: one row left to right, the next right to left.',
+    steps: ['Build the levels as in level-order.', 'For each level, take its values left to right.', 'If it is the 2nd, 4th... level, reverse them.', 'Add them to the answer.'],
+    keyLines: [
+      { match: 'if len\\(out\\) % 2 == 1|i % 2 === 1|out.size\\(\\) % 2 == 1', say: 'every second level reads right to left' },
+    ],
+    traps: ['The root\'s level reads left to right.', 'Only the order of the values changes, not the tree.'],
+    speed: 'O(n) time: each node is visited once.',
+  },
+  {
+    id: 251,
+    idea: 'From the right you see the last node of every level. Go level by level and keep each level\'s last node. Like looking at a block of flats from the side: on each floor you only see the end window.',
+    steps: ['Build the levels as in level-order.', 'From each level, take the last node\'s value.', 'Return those values from top to bottom.'],
+    keyLines: [{ match: 'level\\[-1\\]|level\\[level.length - 1\\]|level.get\\(level.size\\(\\) - 1\\)', say: 'the last node of the level is the one seen from the right' }],
+    traps: ['A node on the left can be seen when the right side is shorter.', 'An empty tree gives [].'],
+    speed: 'O(n) time: each node is visited once.',
+  },
+  {
+    id: 252,
+    idea: 'Search both subtrees for p and q. A node that is p or q answers for itself. If p turns up on one side and q on the other, this node is where their paths split: the answer. Otherwise pass up whatever one side found. Like two cousins tracing their family upwards to find the first grandparent they share.',
+    steps: ['An empty tree, or a node holding p or q: return that node.', 'Search the left and the right subtree (calling yourself).', 'Both found something: this node is the answer.', 'Otherwise return the side that found something.'],
+    keyLines: [{ match: 'if left is not None and right is not None|if \\(left && right\\)|if \\(left != null && right != null\\)', say: 'p on one side and q on the other: they split here' }],
+    traps: ['A node can be its own ancestor: if p is above q, the answer is p.', 'This is a plain tree, not a BST: the values are in no order.'],
+    speed: 'O(n) time: each node is visited at most once.',
+  },
+  {
+    id: 253,
+    idea: 'In a BST smaller values are on the left and bigger on the right. If p and q are both smaller than the node, their common ancestor is on the left; both bigger, on the right. Otherwise they go different ways here (or one of them is this node), so this is the answer. Like two addresses on a sorted street: walk until the house numbers send you different ways.',
+    steps: ['Start at the root.', 'Both values smaller: go left.', 'Both values bigger: go right.', 'Otherwise return this node.'],
+    keyLines: [{ match: 'p < node.val and q < node.val|p < node.val && q < node.val', say: 'both are smaller: their ancestor is on the left' }],
+    traps: ['If one value is the node itself, the node is the answer.', 'No need to look at the whole tree: one path down is enough.'],
+    speed: 'O(h) time, where h is the height of the tree.',
+  },
+  {
+    id: 254,
+    idea: 'Every node must fit between a lowest and a highest value set by the nodes above it, not just its parent. Going left, the node\'s value becomes the new highest; going right, the new lowest. Like a guessing game where every answer narrows the range that is still allowed.',
+    steps: ['Write ok(node, low, high): an empty tree is fine.', 'The node\'s value must be above low and below high.', 'Its left subtree must fit in (low, value) and its right in (value, high).', 'Start with no limits.'],
+    keyLines: [{ match: 'node.left, low, node.val', say: 'the left side must stay below this value, the right side above it' }],
+    traps: ['A node can fit its parent but break a rule set higher up ([5, 1, 4, None, None, 3, 6]: 3 is right of 5 but smaller).', 'Equal values are not allowed.'],
+    speed: 'O(n) time: each node is visited once.',
+    notes: { java: 'The limits are long numbers, so a node holding Integer.MAX_VALUE or MIN_VALUE still fits between them.' },
+  },
+  {
+    id: 255,
+    idea: 'Insert: compare and go left or right until you fall off the tree; the new node goes there. Delete: find the node. With no child or one child, its child takes its place. With two children, copy in the smallest value of its right subtree (the next value up) and delete that value from the right subtree instead. Like a sorted filing cabinet: a new folder slides into its gap, and a removed one is replaced by its nearest neighbour.',
+    steps: ['Insert: an empty tree becomes the new node; otherwise insert left or right, by comparing.', 'Delete: go left or right until you find the value.', 'Found, with at most one child: return that child (or nothing) in its place.', 'Found, with two children: copy in the smallest value on the right, then delete that value from the right subtree.'],
+    keyLines: [
+      { match: 'return root.right', say: 'no left child: the right child takes this node\'s place' },
+      { match: 'root.val = smallest.val', say: 'two children: the next value up takes this node\'s place' },
+    ],
+    traps: ['Deleting the root works the same way: use the tree that comes back.', 'Deleting a value that is not there changes nothing.'],
+    speed: 'O(h) time for each, where h is the height of the tree.',
+  },
+  {
+    id: 256,
+    idea: 'An inorder walk of a BST visits the values from smallest to largest. Walk it with a stack and count the nodes as you visit them: the kth one is the answer, and you can stop there. Like counting books along a sorted shelf from the left.',
+    steps: ['Go left as far as you can, pushing each node.', 'Take a node off the stack: it is the next smallest.', 'Count it; if it is the kth, return its value.', 'Go to its right child and repeat.'],
+    keyLines: [{ match: 'if k == 0|if \\(--k === 0\\)|if \\(k == 0\\)', say: 'this is the kth value visited, so the kth smallest' }],
+    traps: ['k starts at 1: k = 1 is the smallest.', 'Stop as soon as you reach it; there is no need to visit the rest.'],
+    speed: 'O(h + k) time, where h is the height of the tree.',
+  },
+  {
+    id: 257,
+    idea: 'Preorder lists each root before its subtrees, so its next value is always the root of the subtree being built. Find that value in inorder: the values to its left make the left subtree, those to its right the right subtree. Build the left one first, then the right, taking values from preorder in turn. Like rebuilding a family tree from a "parent first" list plus a list sorted left to right.',
+    steps: ['Note where each value is in inorder (a map).', 'build(lo, hi) builds the tree for the inorder part from lo to hi; an empty part gives nothing.', 'Take the next preorder value as the root, and find its place mid in inorder.', 'Build the left subtree from lo to mid - 1, then the right from mid + 1 to hi.'],
+    keyLines: [
+      { match: 'mid = where', say: 'values left of the root in inorder are its left subtree' },
+      { match: 'node.left = build', say: 'left first: preorder lists the whole left subtree before the right' },
+    ],
+    traps: ['Build the left subtree before the right one, as preorder does.', 'The values are all different, so each has one place in inorder.'],
+    speed: 'O(n) time with the map (O(n²) if you search inorder each time).',
+  },
+  {
+    id: 258,
+    idea: 'Preorder visits a node, then its whole left subtree, then its right subtree. So for each node with a left subtree: hang the right subtree after the last node of the left subtree, move the left subtree to the right, and clear left. Then go on down the right. Like folding a paper family tree into one long strip, in the order you would read the names.',
+    steps: ['Start at the root.', 'If the node has a left subtree, find that subtree\'s rightmost node.', 'Hang the node\'s right subtree on it, move the left subtree to the right, and set left to nothing.', 'Move to the right child and repeat.'],
+    keyLines: [
+      { match: 'last.right = node.right', say: 'the right subtree comes after the whole left subtree' },
+      { match: 'node.left = None|node.left = null', say: 'a list has no left links' },
+    ],
+    traps: ['Every left link must end up empty.', 'The tree is changed in place; nothing is returned.'],
+    speed: 'O(n) time and O(1) extra space: each node is passed at most twice.',
+  },
+  {
+    id: 259,
+    idea: 'Write the tree in preorder, with "#" for every missing child, separated by commas. The markers record the shape exactly, so reading the values back in the same order with the same recursion rebuilds the same tree. Like packing a tent with a list of every pole, including the gaps, so it can be put back exactly.',
+    steps: ['serialize: walk in preorder; write a node\'s value, or "#" for a missing child.', 'Join the parts with commas.', 'deserialize: split the text at the commas and read the parts in order.', 'Each call reads one part: "#" gives nothing; a number makes a node, then builds its left and its right subtree.'],
+    keyLines: [
+      { match: 'parts.append\\("#"\\)|parts.push\\("#"\\)|parts.add\\("#"\\)', say: 'mark the gap, so the shape can be rebuilt' },
+      { match: 'if v == "#"|if \\(v === "#"\\)|if \\(v.equals\\("#"\\)\\)', say: 'a gap: no node here' },
+    ],
+    traps: ['An empty tree is just "#" and must come back empty.', 'Values can be negative or have several digits: split at the commas.'],
+    speed: 'O(n) time for each.',
+  },
+  {
+    id: 260,
+    idea: 'A path climbs up to one highest node and goes down from it. For each node, work out the best sum going down from it (its value plus the better child\'s gain, dropping a negative gain). The best path bending at the node is its value plus both gains; keep the biggest of those. Like planning a hike over one summit: at each peak, take the best trail down either side, and skip a side that only loses height.',
+    steps: ['Write gain(node): 0 for an empty tree.', 'Get both children\'s gains, using 0 for a negative one.', 'The path bending here is value + left gain + right gain: keep the biggest in best.', 'Return value + the better gain (a path going up can use only one side).'],
+    keyLines: [
+      { match: 'a = max\\(gain|a = Math.max\\(gain', say: 'a negative side would only lower the sum: leave it out' },
+      { match: 'best = max\\(best, node.val|best = Math.max\\(best, node.val', say: 'the best path that bends at this node' },
+    ],
+    traps: ['All values can be negative: the answer is then the biggest single value, so best starts below every value.', 'A path going up to a parent can only use one child.'],
+    speed: 'O(n) time: each node is visited once.',
+  },
+];
+
+export const TREES_BST_ANSWERS: WorkedAnswer[] = ANSWERS.map((a) => ({ ...a, languages: LANGUAGES }));

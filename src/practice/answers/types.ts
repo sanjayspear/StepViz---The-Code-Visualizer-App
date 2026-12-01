@@ -29,6 +29,12 @@ export interface WorkedAnswer {
   speed: string;
   /** Why this answer can't be shown step by step (instead of the Visualize this answer button). */
   noVisualize?: string;
+  /**
+   * The languages this answer is written for (all of the question's languages when left out).
+   * The owner asked for Trees & BST, Graphs, Dynamic programming and Sorting in Python, JavaScript
+   * and Java only (2026-12-02); C++ and C show no worked answer there.
+   */
+  languages?: CodeLanguage[];
   /** Something that only applies to one language ("C has no built-in map, so ..."). */
   notes?: Partial<Record<CodeLanguage, string>>;
 }
