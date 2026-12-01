@@ -1,0 +1,240 @@
+// Worked answers (P3) for dynamic-programming. The code of each language comes from
+// ./code/dynamic-programming.ts (generated from the reference solutions); these are the explanations and
+// the key-line comments. Each answer is checked against the question's tests in
+// tests/practice-answers.spec.ts. Python, JavaScript and Java only (owner, 2026-12-02): C++ and C show no
+// worked answer for this topic.
+import type { CodeLanguage } from '../../examples';
+import type { WorkedAnswer } from './types';
+
+const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'java'];
+
+const ANSWERS: WorkedAnswer[] = [
+  {
+    id: 281,
+    idea: 'The last move onto stair n came either from stair n - 1 (one step) or from stair n - 2 (two steps). So ways(n) = ways(n - 1) + ways(n - 2): the Fibonacci numbers. Only the last two answers are needed, so keep just two numbers. Like counting routes up a staircase by asking how you could have arrived at each step.',
+    steps: ['There is 1 way to stand on stair 0 and 1 way to reach stair 1.', 'Keep a = ways to the stair below and b = ways to this stair.', 'Each step up: the new b is a + b, and a becomes the old b.', 'After reaching stair n, return b.'],
+    keyLines: [
+      { match: 'a, b = b, a \\+ b|\\[a, b\\] = \\[b, a \\+ b\\]|int next = a \\+ b', say: 'ways to the next stair = ways from one below + ways from two below' },
+    ],
+    traps: ['n = 1 has 1 way, n = 2 has 2.', 'Plain recursion without saving answers is far too slow for big n.'],
+    speed: 'O(n) time and O(1) extra space.',
+  },
+  {
+    id: 282,
+    idea: 'fib(n) = fib(n - 1) + fib(n - 2) asks for the same smaller answers again and again. Memoization saves each answer the first time it is worked out, so later calls just read it back. A table goes the other way: fill t[0], t[1], t[2]... in order up to n. Like writing answers on sticky notes so you never work the same sum out twice.',
+    steps: ['Memo: fib(0) = 0 and fib(1) = 1.', 'If fib(n) is not saved yet, work it out from fib(n - 1) + fib(n - 2) and save it.', 'Return the saved answer.', 'Table: t[0] = 0, t[1] = 1, then t[i] = t[i - 1] + t[i - 2] for i up to n.'],
+    keyLines: [
+      { match: 'if n not in memo|if \\(!memo.has\\(n\\)\\)|if \\(!memo.containsKey\\(n\\)\\)', say: 'work it out only the first time; afterwards read it back' },
+      { match: 't\\[i\\] = t\\[i - 1\\] \\+ t\\[i - 2\\]', say: 'the two answers it needs are already in the table' },
+    ],
+    traps: ['fib(0) is 0 and fib(1) is 1.', 'Without the memo, fib(40) makes hundreds of millions of calls.'],
+    speed: 'O(n) time for both; O(n) extra space for the memo or the table.',
+    notes: { java: 'The answers are long numbers, since fib(n) passes the int limit at n = 47.' },
+  },
+  {
+    id: 283,
+    idea: 'Let best[i] be the cheapest way to stand on stair i. You can start on stair 0 or 1 for free. To stand on stair i you came from i - 1 (paying its cost) or from i - 2 (paying its cost): take the cheaper. The top is just past the last stair. Like choosing stepping stones across a stream, each with a toll.',
+    steps: ['best[0] = best[1] = 0: you may start on either.', 'For each i from 2 to the top: best[i] = the cheaper of best[i - 1] + cost[i - 1] and best[i - 2] + cost[i - 2].', 'The top is stair len(cost); return best there.'],
+    keyLines: [{ match: 'best\\[i\\] = min|best\\[i\\] = Math.min', say: 'come from one stair below or two, whichever is cheaper' }],
+    traps: ['The top is past the last stair, not on it.', 'You pay for a stair when you step off it.'],
+    speed: 'O(n) time.',
+  },
+  {
+    id: 284,
+    idea: 'At each house you choose: skip it and keep the best so far, or rob it and add its money to the best from two houses back (the one just before must be left alone). Keep only those two running totals. Like picking seats in a cinema row where nobody may sit next to each other.',
+    steps: ['before = best up to two houses back, prev = best up to the last house (both 0 at first).', 'For each house x: the best now is the bigger of prev (skip it) and before + x (rob it).', 'Move both totals one house on.', 'Return prev.'],
+    keyLines: [{ match: 'max\\(prev, before \\+|Math.max\\(prev, before \\+', say: 'skip this house, or rob it on top of the best from two houses back' }],
+    traps: ['Taking every second house is not always best ([2, 1, 1, 2] gives 4).', 'No houses gives 0.'],
+    speed: 'O(n) time and O(1) extra space.',
+    notes: { javascript: 'robRow(houses) is the row solution; Q285 uses it too.', java: 'robRange(nums, from, to) is the row solution for part of the array; Q285 uses it too.' },
+  },
+  {
+    id: 285,
+    idea: 'In a circle the first and last houses are neighbours, so you never rob both. Solve the row problem twice, once leaving out the first house and once leaving out the last, and take the better. Like seating guests at a round table: the two ends of the row now touch.',
+    steps: ['One house: rob it.', 'Solve the row problem for houses 1 to the end (no first house).', 'Solve it for houses 0 to the second last (no last house).', 'Return the better of the two.'],
+    keyLines: [{ match: 'max\\(line\\(nums\\[1:\\]\\)|Math.max\\(robRow\\(nums.slice\\(1\\)\\)|Math.max\\(robRange\\(nums, 1', say: 'without the first house, or without the last: never both' }],
+    traps: ['One house alone is a special case: both rows would leave it out.', 'Two houses: take the richer one.'],
+    speed: 'O(n) time.',
+  },
+  {
+    id: 286,
+    idea: 'Let best[x] be the fewest coins that make the amount x. best[0] = 0. For any other x, the last coin used was some coin c, so best[x] = 1 + best[x - c] for the best choice of c. Fill the table from 1 up to the amount. Like working out change for every amount up to the one you need.',
+    steps: ['best[0] = 0; every other amount starts as "impossible" (a very big number).', 'For each amount x from 1 up: try every coin c that fits.', 'If best[x - c] + 1 is fewer, keep it.', 'Return best[amount], or -1 if it is still impossible.'],
+    keyLines: [{ match: 'best\\[x - c\\] \\+ 1', say: 'use coin c last: one coin plus the best way to make the rest' }],
+    traps: ['Always taking the biggest coin first can fail ([1, 3, 4] for 6: 3 + 3 beats 4 + 1 + 1).', 'Amount 0 needs 0 coins.', 'Return -1 when it can\'t be made.'],
+    speed: 'O(amount × coins) time.',
+    notes: { java: 'Integer.MAX_VALUE means "impossible", so an amount is only built on one that can be made (adding 1 to MAX_VALUE would wrap round).' },
+  },
+  {
+    id: 287,
+    idea: 'ways[x] is the number of ways to make x. Go coin by coin: once a coin is allowed, every amount x can also be made by adding that coin to a way of making x - coin. Because coins are taken in a fixed order, 1+2 and 2+1 count once. Like counting how many ways to fill a piggy bank, one kind of coin at a time.',
+    steps: ['ways[0] = 1 (use no coins); the rest start at 0.', 'For each coin (the outer loop): for each amount x from the coin up to the target, add ways[x - coin] to ways[x].', 'Return ways[amount].'],
+    keyLines: [{ match: 'ways\\[x\\] \\+= ways\\[x - c\\]', say: 'every way to make x - c, with one more coin c on top' }],
+    traps: ['Put the coins in the outer loop: with the amounts outside, 1+2 and 2+1 count twice.', 'Amount 0 has 1 way: no coins.'],
+    speed: 'O(amount × coins) time.',
+  },
+  {
+    id: 288,
+    idea: 'Let best[i] be the length of the longest increasing run that ends at position i. It is 1 (the number alone) or 1 more than best[j] for an earlier, smaller number at j. The answer is the biggest best[i]. Like climbing a mountain trail, only ever stepping onto higher stones.',
+    steps: ['Every best[i] starts at 1.', 'For each i, look at every earlier j.', 'If nums[j] < nums[i], best[i] can be best[j] + 1.', 'Return the biggest best[i] (0 for an empty list).'],
+    keyLines: [{ match: 'if nums\\[j\\] < nums\\[i\\]|if \\(nums\\[j\\] < nums\\[i\\]\\) best', say: 'a run ending at the smaller nums[j] can go on to nums[i]' }],
+    traps: ['The numbers need not be next to each other.', 'Equal numbers don\'t count as increasing.', 'The longest run may end anywhere, not only at the last number.'],
+    speed: 'O(n²) time (O(n log n) is possible with binary search).',
+  },
+  {
+    id: 289,
+    idea: 't[i][j] is the longest common subsequence of the first i letters of a and the first j letters of b. If those last letters match, they can end the subsequence: t[i - 1][j - 1] + 1. If not, one of them is not used: the better of dropping a\'s last letter or b\'s. Like comparing two shopping lists to find the longest set of items bought in the same order.',
+    steps: ['Make a table with a row of zeros and a column of zeros (an empty text shares nothing).', 'For each i and j: if a[i - 1] equals b[j - 1], t[i][j] = t[i - 1][j - 1] + 1.', 'Otherwise t[i][j] = the bigger of t[i - 1][j] and t[i][j - 1].', 'Return the bottom-right cell.'],
+    keyLines: [{ match: 't\\[i - 1\\]\\[j - 1\\] \\+ 1', say: 'the letters match: they end a common subsequence one longer' }],
+    traps: ['A subsequence keeps the order but can skip letters.', 'An empty text gives 0.'],
+    speed: 'O(len(a) × len(b)) time.',
+  },
+  {
+    id: 290,
+    idea: 't[i][j] is the fewest edits turning the first i letters of a into the first j letters of b. If the last letters match, no edit is needed for them. Otherwise one edit plus the cheapest of: delete a\'s letter, insert b\'s letter, or replace one by the other. Like a spell checker counting how many key presses separate two words.',
+    steps: ['t[i][0] = i (delete everything) and t[0][j] = j (insert everything).', 'For each i and j: matching last letters give t[i - 1][j - 1].', 'Otherwise 1 + the smallest of t[i - 1][j] (delete), t[i][j - 1] (insert) and t[i - 1][j - 1] (replace).', 'Return the bottom-right cell.'],
+    keyLines: [{ match: '1 \\+ min\\(t|1 \\+ Math.min\\(t', say: 'one edit: delete, insert or replace, whichever leaves the least work' }],
+    traps: ['Fill row 0 and column 0 first.', 'Turning a word into an empty one costs its length.'],
+    speed: 'O(len(a) × len(b)) time.',
+  },
+  {
+    id: 291,
+    idea: 'best[c] is the most value that fits in capacity c using the items seen so far. For each item, every capacity c can either leave it out or take it: best[c - weight] + value. Go through the capacities from the top down, so each item is only used once. Like packing a suitcase with a weight limit, deciding item by item.',
+    steps: ['best[c] = 0 for every capacity c.', 'For each item: go through the capacities from the top down to its weight.', 'best[c] = the bigger of best[c] (leave it) and best[c - weight] + value (take it).', 'Return best[capacity].'],
+    keyLines: [{ match: 'best\\[c - w\\] \\+ v|best\\[c - w\\] \\+ values\\[i\\]|best\\[c - weights\\[i\\]\\] \\+ values\\[i\\]', say: 'take this item: its value plus the best for the room left' }],
+    traps: ['Going up instead of down would let an item be packed twice.', 'Taking the most valuable items first is not always best.'],
+    speed: 'O(n × capacity) time and O(capacity) extra space.',
+  },
+  {
+    id: 292,
+    idea: 'Keep every sum you can make with the numbers seen so far, starting with 0 (take nothing). Each new number gives new sums: add it to every sum you already have. At the end, check whether the target is one of them. Like collecting all the totals you can pay with the notes in your wallet.',
+    steps: ['The sums you can make start as {0}.', 'For each number, add it to every sum you have, and keep the old ones too.', 'Return whether the target is a sum you can make.'],
+    keyLines: [
+      { match: 'sums = sums \\| |sums = new Set\\(\\[...sums', say: 'old sums, plus each old sum with x added', langs: ['python', 'javascript'] },
+      { match: 'if \\(can\\[s - x\\]\\) can\\[s\\] = true', say: 's - x could be made, so s can too (by adding x)', langs: ['java'] },
+    ],
+    traps: ['Target 0 is always possible: take nothing.', 'Each number can be used once.'],
+    speed: 'O(n × target) time with a table of true/false; the set can grow up to the sum of all numbers.',
+    notes: { java: 'This answer uses a table can[s] for the sums 0 to target, going from the top down like the knapsack, so each number is used once.' },
+  },
+  {
+    id: 293,
+    idea: 'Two equal halves each add up to half the total. So an odd total is impossible, and otherwise the question is: can some of the numbers make exactly total / 2? That is the subset sum question. Like sharing a bag of sweets fairly between two friends.',
+    steps: ['Add up all the numbers.', 'An odd total can\'t be split evenly: false.', 'Otherwise find every sum some of the numbers can make (as in subset sum).', 'Return whether total / 2 is one of them.'],
+    keyLines: [
+      { match: 'if total % 2:|total % 2 === 0 &&|total % 2 == 0 &&', say: 'an odd total can\'t be split into two equal halves' },
+    ],
+    traps: ['If one half makes total / 2, the rest makes the other half by itself.', 'An odd total is false at once.'],
+    speed: 'O(n × total) time.',
+    notes: { java: 'reachable(nums, target) is the subset sum table from Q292.' },
+  },
+  {
+    id: 294,
+    idea: 'You can only move right or down, so every way into a cell came from the cell above or the cell to the left. Its count is the sum of theirs. The top row and the left column have exactly one way each (a straight line). Like a city map where you write at each corner how many ways lead there.',
+    steps: ['Make an m × n table; the top row and left column are 1.', 'Every other cell = the cell above + the cell to the left.', 'Fill it row by row and return the bottom-right cell.'],
+    keyLines: [{ match: 't\\[r - 1\\]\\[c\\] \\+ t\\[r\\]\\[c - 1\\]', say: 'ways from above + ways from the left' }],
+    traps: ['A 1 × n or m × 1 grid has exactly 1 path.', 'Fill the table in order, so the cells above and to the left are ready.'],
+    speed: 'O(m × n) time.',
+  },
+  {
+    id: 295,
+    idea: 'The same table as plain grid paths, with one change: a blocked cell has 0 ways in and passes 0 on. The start has 1 way only if it is open. A cell on the top row or left column has only one neighbour to take its count from. Like counting routes through a city with some streets closed for roadworks.',
+    steps: ['Go through the cells row by row.', 'A blocked cell gets 0.', 'The start gets 1.', 'Any other cell gets the count above (if there is a row above) plus the count to its left (if there is a column to the left).'],
+    keyLines: [
+      { match: 'if grid\\[r\\]\\[c\\] == 1:|if \\(grid\\[r\\]\\[c\\] === 1\\) t|if \\(grid\\[r\\]\\[c\\] == 1\\) t', say: 'blocked: no path goes through here' },
+    ],
+    traps: ['A blocked start or end gives 0.', 'One block in the top row cuts off every cell after it in that row.'],
+    speed: 'O(rows × cols) time.',
+  },
+  {
+    id: 296,
+    idea: 'The cheapest way into a cell comes from the cheaper of the cell above and the cell to the left. So best[r][c] is the cell\'s own number plus the smaller of those two. Cells on the top row or left column have only one way in. Like finding the cheapest route across a toll-road grid.',
+    steps: ['The start costs its own number.', 'Top row: from the left only; left column: from above only.', 'Any other cell: its number + the smaller of above and left.', 'Return the bottom-right cell.'],
+    keyLines: [{ match: 'min\\(t\\[r - 1\\]\\[c\\], t\\[r\\]\\[c - 1\\]\\)|Math.min\\(t\\[r - 1\\]\\[c\\], t\\[r\\]\\[c - 1\\]\\)', say: 'come in from the cheaper side: above or left' }],
+    traps: ['The path counts the start and the end cells too.', 'A single cell costs just its own number.'],
+    speed: 'O(rows × cols) time.',
+  },
+  {
+    id: 297,
+    idea: 'ways[i] counts the readings of the first i digits. The last letter used either the last digit alone (any digit but 0) or the last two digits together (10 to 26). So ways[i] adds ways[i - 1] and/or ways[i - 2]. Like reading a secret message where some numbers could be one letter or two.',
+    steps: ['ways[0] = 1 (nothing to read).', 'For each i: if digit i - 1 is not "0", add ways[i - 1].', 'If the two digits ending at i make 10 to 26, add ways[i - 2].', 'Return ways[len(s)].'],
+    keyLines: [
+      { match: 'ways\\[i\\] \\+= ways\\[i - 1\\]', say: 'the last digit read as one letter (it can\'t be 0)' },
+      { match: 'ways\\[i\\] \\+= ways\\[i - 2\\]', say: 'the last two digits read as one letter, 10 to 26' },
+    ],
+    traps: ['A "0" can\'t stand alone: "06" has 0 readings.', 'A string starting with "0" gives 0.', '"27" is one reading, not two: 27 is not a letter.'],
+    speed: 'O(n) time.',
+  },
+  {
+    id: 298,
+    idea: 'ok[i] says whether the first i letters can be split into words. The last word ends at i and starts at some j; so ok[i] is true when ok[j] is true and the letters from j to i form a word. Like checking a text with no spaces by marking every point where a word could end.',
+    steps: ['Put the words in a set; ok[0] = true (an empty start).', 'For each end i, try every start j before it.', 'If ok[j] and s[j:i] is a word, ok[i] = true; stop trying.', 'Return ok[len(s)].'],
+    keyLines: [{ match: 'if ok\\[j\\] and|if \\(ok\\[j\\] &&', say: 'the text up to j splits, and j to i is one more word' }],
+    traps: ['A word can be used many times.', 'Taking the longest word first can fail: "aaaaaaa" with "aaaa" and "aaa" needs both.'],
+    speed: 'O(n²) checks of a piece of text, for a string of length n.',
+  },
+  {
+    id: 299,
+    idea: 'A negative number turns the smallest product into the biggest. So keep both the biggest and the smallest product of a run ending at the current number. The new values are the biggest and smallest of: the number alone, or the number times the old biggest or the old smallest. Like a temperature that flips sign: the coldest day can become the hottest.',
+    steps: ['big, small and best all start as the first number.', 'For each next number x: the candidates are x, x × big and x × small.', 'big becomes the biggest candidate and small the smallest (both from the old values).', 'best keeps the biggest big seen; return it.'],
+    keyLines: [
+      { match: 'x \\* small\\), min|x \\* small\\)\\];|int b = Math.min', say: 'a negative x turns the smallest product into the biggest, so keep both' },
+    ],
+    traps: ['Work out the new big and small from the old values at the same time.', 'A 0 resets the run: x alone is then the best start.', 'A single negative number is its own answer.'],
+    speed: 'O(n) time and O(1) extra space.',
+  },
+  {
+    id: 300,
+    idea: 't[i][j] is the longest palindromic subsequence inside s[i..j]. If the two end letters match, they wrap a palindrome from the inside: t[i + 1][j - 1] + 2. If not, drop one end: the better of t[i + 1][j] and t[i][j - 1]. One letter is a palindrome of length 1. Like crossing out letters from a word until it reads the same both ways.',
+    steps: ['Go i from the end of the text to the start, so the shorter pieces inside are ready.', 't[i][i] = 1.', 'For each j after i: matching ends give t[i + 1][j - 1] + 2; otherwise the better of the two pieces one letter shorter.', 'Return t[0][n - 1] (0 for an empty text).'],
+    keyLines: [{ match: 't\\[i \\+ 1\\]\\[j - 1\\] \\+ 2', say: 'the two ends match: they wrap the best palindrome inside' }],
+    traps: ['A subsequence can skip letters: "bbbab" gives 4.', 'An empty text gives 0.'],
+    speed: 'O(n²) time and space.',
+  },
+  {
+    id: 301,
+    idea: 'Keep the furthest position you can reach so far. Walk along the array: if you ever stand beyond it, you can\'t get here, so you are stuck. Otherwise this position may push the furthest point further: i + nums[i]. Like crossing a river on stepping stones while tracking the furthest stone in reach.',
+    steps: ['furthest = 0.', 'For each position i: if i is past furthest, return false.', 'Otherwise furthest = the bigger of furthest and i + nums[i].', 'If the loop ends, the last position was reached: true.'],
+    keyLines: [{ match: 'if i > furthest|if \\(i > furthest\\)', say: 'no earlier stone reaches this one: stuck' }],
+    traps: ['A 0 is only a problem if nothing jumps over it.', 'One position is already at the end: true.'],
+    speed: 'O(n) time and O(1) extra space.',
+  },
+  {
+    id: 302,
+    idea: 'Think in rounds: after j jumps you can stand anywhere up to some end. While walking through that range, note the furthest place one more jump could reach. When you reach the end of the range, you must jump: count it, and that furthest place becomes the new end. Like planning a journey by train: each change of train takes you as far as the best connection allows.',
+    steps: ['jumps = 0, end = 0, furthest = 0.', 'For each position before the last: furthest = the bigger of furthest and i + nums[i].', 'When i reaches end: take a jump, and end = furthest.', 'Return jumps.'],
+    keyLines: [{ match: 'if i == end|if \\(i === end\\)|if \\(i == end\\)', say: 'the end of what these jumps reach: one more jump is needed' }],
+    traps: ['Stop before the last position: standing on it needs no more jumps.', 'One position needs 0 jumps.'],
+    speed: 'O(n) time and O(1) extra space.',
+  },
+  {
+    id: 303,
+    idea: 'Each day you are in one of three states: holding a share, just sold one today, or resting without one. Work out the best money for each state from yesterday\'s: hold by keeping yesterday\'s share or buying after a rest; sell from holding; rest after resting or after yesterday\'s sale. Like a shop that must close for a day after every big sale.',
+    steps: ['Start: holding is impossible, sold and resting are 0.', 'Each day: holding = the better of keeping the share, or resting yesterday and buying today.', 'sold = yesterday\'s holding + today\'s price; resting = the better of yesterday\'s resting and sold.', 'Return the better of sold and resting.'],
+    keyLines: [{ match: 'resting - p', say: 'buy today only after a day of rest (not straight after a sale)' }],
+    traps: ['You can\'t buy the day after selling.', 'Work out all three from yesterday\'s values at the same time.', 'Prices that only fall give 0.'],
+    speed: 'O(n) time and O(1) extra space.',
+    notes: { java: 'Integer.MIN_VALUE / 2 means "impossible" without wrapping round when a price is added to it.' },
+  },
+  {
+    id: 304,
+    idea: 'm(i, j) asks whether the text from i matches the pattern from j. The first letters match if the pattern letter is "." or the same letter. A "*" after the pattern letter gives two choices: skip "x*" entirely, or use it for one letter and stay on it. Remember each answer so nothing is worked out twice. Like a card game where a wild card stands for any card and a star lets a card repeat.',
+    steps: ['The pattern is used up: it matches only if the text is too.', 'first = the text is not used up and the pattern letter is "." or the same letter.', 'Pattern letter followed by "*": skip both (j + 2), or, if first, use it once and stay (i + 1, j).', 'Otherwise first must hold and both move on; save the answer before returning it.'],
+    keyLines: [
+      { match: 'ans = m\\(i, j \\+ 2\\)|ans = m\\(s, p, i, j \\+ 2\\)', say: 'x* matches nothing, or eats one letter and may eat more' },
+    ],
+    traps: ['"a*" can match no letters at all.', '"." matches exactly one letter.', 'The whole text must match, not just its start.'],
+    speed: 'O(len(s) × len(p)) time with the saved answers.',
+    notes: { java: 'memo holds 0 for "not worked out yet", 1 for true and 2 for false.' },
+  },
+  {
+    id: 305,
+    idea: 'Put a 1 at both ends. Choosing which balloon to burst first is messy, because neighbours change; instead choose which balloon in a range bursts LAST. Then its neighbours are the range\'s two edges, and the parts on each side are separate smaller ranges. Like planning a demolition from the last building standing backwards.',
+    steps: ['Add a 1 at both ends.', 'best[l][r] is the most coins from bursting everything strictly between l and r.', 'For ranges from short to long: try each k between l and r as the last one: best[l][k] + a[l] × a[k] × a[r] + best[k][r].', 'Return best[0][n - 1].'],
+    keyLines: [{ match: 'a\\[l\\] \\* a\\[k\\] \\* a\\[r\\]', say: 'k bursts last in this range, so its neighbours are the edges l and r' }],
+    traps: ['Bursting the biggest first is not always best.', 'The extra 1s at both ends are never burst.'],
+    speed: 'O(n³) time.',
+  },
+];
+
+export const DYNAMIC_PROGRAMMING_ANSWERS: WorkedAnswer[] = ANSWERS.map((a) => ({ ...a, languages: LANGUAGES }));
