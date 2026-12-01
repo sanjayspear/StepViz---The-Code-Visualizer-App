@@ -34,7 +34,7 @@ const ANSWERS: WorkedAnswer[] = [
   {
     id: 283,
     idea: 'Let best[i] be the cheapest way to stand on stair i. You can start on stair 0 or 1 for free. To stand on stair i you came from i - 1 (paying its cost) or from i - 2 (paying its cost): take the cheaper. The top is just past the last stair. Like choosing stepping stones across a stream, each with a toll.',
-    steps: ['best[0] = best[1] = 0: you may start on either.', 'For each i from 2 to the top: best[i] = the cheaper of best[i - 1] + cost[i - 1] and best[i - 2] + cost[i - 2].', 'The top is stair len(cost); return best there.'],
+    steps: ['best[0] = best[1] = 0: you may start on either.', 'For each i from 2 to the top: best[i] = the cheaper of best[i - 1] + cost[i - 1] and best[i - 2] + cost[i - 2].', 'The top is one stair past the last one; return best there.'],
     keyLines: [{ match: 'best\\[i\\] = min|best\\[i\\] = Math.min', say: 'come from one stair below or two, whichever is cheaper' }],
     traps: ['The top is past the last stair, not on it.', 'You pay for a stair when you step off it.'],
     speed: 'O(n) time.',
@@ -87,7 +87,7 @@ const ANSWERS: WorkedAnswer[] = [
     steps: ['Make a table with a row of zeros and a column of zeros (an empty text shares nothing).', 'For each i and j: if a[i - 1] equals b[j - 1], t[i][j] = t[i - 1][j - 1] + 1.', 'Otherwise t[i][j] = the bigger of t[i - 1][j] and t[i][j - 1].', 'Return the bottom-right cell.'],
     keyLines: [{ match: 't\\[i - 1\\]\\[j - 1\\] \\+ 1', say: 'the letters match: they end a common subsequence one longer' }],
     traps: ['A subsequence keeps the order but can skip letters.', 'An empty text gives 0.'],
-    speed: 'O(len(a) × len(b)) time.',
+    speed: 'O(n × m) time, for texts of n and m letters.',
   },
   {
     id: 290,
@@ -95,7 +95,7 @@ const ANSWERS: WorkedAnswer[] = [
     steps: ['t[i][0] = i (delete everything) and t[0][j] = j (insert everything).', 'For each i and j: matching last letters give t[i - 1][j - 1].', 'Otherwise 1 + the smallest of t[i - 1][j] (delete), t[i][j - 1] (insert) and t[i - 1][j - 1] (replace).', 'Return the bottom-right cell.'],
     keyLines: [{ match: '1 \\+ min\\(t|1 \\+ Math.min\\(t', say: 'one edit: delete, insert or replace, whichever leaves the least work' }],
     traps: ['Fill row 0 and column 0 first.', 'Turning a word into an empty one costs its length.'],
-    speed: 'O(len(a) × len(b)) time.',
+    speed: 'O(n × m) time, for texts of n and m letters.',
   },
   {
     id: 291,
@@ -157,7 +157,7 @@ const ANSWERS: WorkedAnswer[] = [
   {
     id: 297,
     idea: 'ways[i] counts the readings of the first i digits. The last letter used either the last digit alone (any digit but 0) or the last two digits together (10 to 26). So ways[i] adds ways[i - 1] and/or ways[i - 2]. Like reading a secret message where some numbers could be one letter or two.',
-    steps: ['ways[0] = 1 (nothing to read).', 'For each i: if digit i - 1 is not "0", add ways[i - 1].', 'If the two digits ending at i make 10 to 26, add ways[i - 2].', 'Return ways[len(s)].'],
+    steps: ['ways[0] = 1 (nothing to read).', 'For each i: if digit i - 1 is not "0", add ways[i - 1].', 'If the two digits ending at i make 10 to 26, add ways[i - 2].', 'Return the count for the whole text.'],
     keyLines: [
       { match: 'ways\\[i\\] \\+= ways\\[i - 1\\]', say: 'the last digit read as one letter (it can\'t be 0)' },
       { match: 'ways\\[i\\] \\+= ways\\[i - 2\\]', say: 'the last two digits read as one letter, 10 to 26' },
@@ -168,7 +168,7 @@ const ANSWERS: WorkedAnswer[] = [
   {
     id: 298,
     idea: 'ok[i] says whether the first i letters can be split into words. The last word ends at i and starts at some j; so ok[i] is true when ok[j] is true and the letters from j to i form a word. Like checking a text with no spaces by marking every point where a word could end.',
-    steps: ['Put the words in a set; ok[0] = true (an empty start).', 'For each end i, try every start j before it.', 'If ok[j] and s[j:i] is a word, ok[i] = true; stop trying.', 'Return ok[len(s)].'],
+    steps: ['Put the words in a set; ok[0] = true (an empty start).', 'For each end i, try every start j before it.', 'If ok[j] and the letters from j up to i form a word, ok[i] = true; stop trying.', 'Return ok for the whole text.'],
     keyLines: [{ match: 'if ok\\[j\\] and|if \\(ok\\[j\\] &&', say: 'the text up to j splits, and j to i is one more word' }],
     traps: ['A word can be used many times.', 'Taking the longest word first can fail: "aaaaaaa" with "aaaa" and "aaa" needs both.'],
     speed: 'O(n²) checks of a piece of text, for a string of length n.',
@@ -224,7 +224,7 @@ const ANSWERS: WorkedAnswer[] = [
       { match: 'ans = m\\(i, j \\+ 2\\)|ans = m\\(s, p, i, j \\+ 2\\)', say: 'x* matches nothing, or eats one letter and may eat more' },
     ],
     traps: ['"a*" can match no letters at all.', '"." matches exactly one letter.', 'The whole text must match, not just its start.'],
-    speed: 'O(len(s) × len(p)) time with the saved answers.',
+    speed: 'O(t × p) time with the saved answers, for a text of t letters and a pattern of p.',
     notes: { java: 'memo holds 0 for "not worked out yet", 1 for true and 2 for false.' },
   },
   {

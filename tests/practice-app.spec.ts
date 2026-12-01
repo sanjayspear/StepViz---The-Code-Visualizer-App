@@ -113,14 +113,14 @@ test('previous / next follow the list the question was opened from', async ({ pa
   await page.goto('./#/practice/all?d=H');
   await page.getByRole('link', { name: /^Q25 / }).click();
   await expect(page.getByText('1 of 23 in All questions')).toBeVisible();
-  await expect(page.getByText('First')).toBeVisible();
+  await expect(page.getByText('First', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Q55' }).click();
   await expect(page.locator('h1')).toHaveText('Find the smallest window in s that contains all characters of t.');
   await page.getByRole('link', { name: 'Q85' }).click();
   await expect(page.getByText('3 of 23 in All questions')).toBeVisible();
   // In a topic list the neighbours are the topic's own.
   await page.goto('./#/practice/q/25?from=basics-math');
-  await expect(page.getByText('Last')).toBeVisible();
+  await expect(page.getByText('Last', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Q24' })).toBeVisible();
   // Back goes to the same list, filters kept.
   await page.goto('./#/practice/q/85?d=H');
@@ -325,7 +325,10 @@ test('worked answer: hidden until asked for, every part shown in the picked lang
   await page.getByRole('button', { name: /New code/ }).click();
   // Back on the question: looking at the answer did not tick it.
   await expect(page.locator('.practice-solved input')).not.toBeChecked();
-  // A question without a worked answer yet shows no panel.
-  await page.goto('./#/practice/q/9?from=basics-math');
+  // Trees & BST, Graphs, Dynamic programming and Sorting have worked answers in Python, JavaScript
+  // and Java only (owner, 2026-12-02): in C++ the question shows no panel.
+  await page.goto('./#/practice/q/237?from=trees-bst');
+  await expect(page.getByRole('heading', { name: 'Worked answer' })).toBeVisible();
+  await page.locator('.practice-question select').selectOption('cpp');
   await expect(page.getByRole('heading', { name: 'Worked answer' })).toHaveCount(0);
 });

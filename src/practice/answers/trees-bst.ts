@@ -174,7 +174,7 @@ const ANSWERS: WorkedAnswer[] = [
     idea: 'Every node must fit between a lowest and a highest value set by the nodes above it, not just its parent. Going left, the node\'s value becomes the new highest; going right, the new lowest. Like a guessing game where every answer narrows the range that is still allowed.',
     steps: ['Write ok(node, low, high): an empty tree is fine.', 'The node\'s value must be above low and below high.', 'Its left subtree must fit in (low, value) and its right in (value, high).', 'Start with no limits.'],
     keyLines: [{ match: 'node.left, low, node.val', say: 'the left side must stay below this value, the right side above it' }],
-    traps: ['A node can fit its parent but break a rule set higher up ([5, 1, 4, None, None, 3, 6]: 3 is right of 5 but smaller).', 'Equal values are not allowed.'],
+    traps: ['A node can fit its parent but break a rule set higher up: in a tree with 5 at the root, 4 as its right child and 3 as the left child of 4, the 3 is on the right of 5 but smaller.', 'Equal values are not allowed.'],
     speed: 'O(n) time: each node is visited once.',
     notes: { java: 'The limits are long numbers, so a node holding Integer.MAX_VALUE or MIN_VALUE still fits between them.' },
   },
