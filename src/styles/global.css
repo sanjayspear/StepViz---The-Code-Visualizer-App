@@ -48,6 +48,35 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/*
+ * Code text shows every character as typed: no ligatures, so beginners can tell =, == and ===
+ * apart (and !=, <=, >=, =>, ->, :: stay as two or three separate characters). One rule for
+ * every element that shows code in JetBrains Mono; the CodeMirror editor sets the same in its
+ * theme (src/screens/Home/CodeEditor.tsx).
+ */
+code,
+pre,
+kbd,
+samp,
+.cm-editor,
+.cm-scroller,
+.cm-content,
+.input-box__field,
+.code-line,
+.output-box__text,
+.frame__name,
+.frame__vars,
+.quiz-choice,
+.var-card__value,
+.list-col__value,
+.list-col__index,
+.history-chip,
+.practice-problem code,
+.practice-answer__code {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
+
 /* Visible focus ring for keyboard users (section 5: 2 px accent outline). */
 :focus-visible {
   outline: var(--focus-ring);

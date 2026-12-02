@@ -38,6 +38,9 @@ const theme = EditorView.theme(
     },
     '.cm-scroller': {
       fontFamily: 'var(--font-mono)',
+      // Every character as typed: no ligatures (== and === must not join into bars).
+      fontVariantLigatures: 'none',
+      fontFeatureSettings: '"liga" 0, "calt" 0',
       lineHeight: 'var(--line-height-code)',
       overflow: 'auto',
     },
