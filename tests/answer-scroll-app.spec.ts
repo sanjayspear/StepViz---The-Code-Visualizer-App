@@ -1,60 +1,60 @@
-// Long lines in code blocks (owner, 2026-12-02): never wrapped; the block scrolls sideways with a
-// visible scrollbar and a fade at the right edge; line numbers stay on the left; every character can
-// be reached. Long worked-answer comments are also cut over two lines (tests/answer-comments.spec.ts).
+// Long lines (owner, 2026-12-02). Worked answers are the shared editor, read-only: long lines wrap
+// under their own indent (no sideways scrolling), a wrapped line shows its number once, and the block
+// has the editors' full-screen and light / dark icons. The step view's code keeps sideways scrolling
+// with sticky numbers and a fade; the editor keeps its gutter.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
 test.use({ reducedMotion: 'reduce' });
 
 const SHOTS = 'test-results/answer-scroll';
 
-async function openQ2(page: Page) {
-  await page.goto('./#/practice/q/2');
+async function openAnswer(page: Page, id: number, language?: string) {
+  await page.goto(`./#/practice/q/${id}`);
+  if (language) await page.locator('.practice-question select').selectOption(language);
   await page.getByRole('button', { name: 'Show worked answer' }).click();
-  const pre = page.locator('.practice-answer__code');
-  await pre.scrollIntoViewIfNeeded();
-  return pre;
+  const block = page.getByTestId('answer-code');
+  await block.scrollIntoViewIfNeeded();
+  await expect(block.locator('.cm-line').first()).toBeVisible();
+  return block;
 }
 
-/** Scroll a code block to its right end; the text's right edge must then be inside it. */
-async function reachEnd(block: Locator, text: Locator) {
-  await block.evaluate((e) => (e.scrollLeft = e.scrollWidth));
-  const b = (await block.boundingBox())!;
-  const right = await text.evaluate((el) => {
-    const r = document.createRange();
-    r.selectNodeContents(el);
-    return r.getBoundingClientRect().right;
+async function noSidewaysOverflow(page: Page, block: Locator, width: number) {
+  const s = await block.locator('.cm-scroller').evaluate((e) => ({ cw: e.clientWidth, sw: e.scrollWidth }));
+  expect(s.sw).toBeLessThanOrEqual(s.cw);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
+
+/** Line numbers: one per source line, however many screen lines it wraps onto. */
+async function numbersOncePerLine(block: Locator) {
+  const lines = await block.locator('.cm-line').count();
+  const numbers = await block
+    .locator('.cm-lineNumbers .cm-gutterElement')
+    .evaluateAll((els) => els.filter((e) => (e as HTMLElement).style.visibility !== 'hidden').map((e) => e.textContent).filter((t) => /^\d+$/.test(t ?? '')));
+  expect(numbers.length).toBe(lines);
+  expect(numbers).toEqual(numbers.map((_, i) => String(i + 1)));
+}
+
+for (const width of [1280, 390]) {
+  test(`width ${width}: long-comment answers (Q55 JavaScript, Q2 Python) wrap, with no sideways overflow`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const q55 = await openAnswer(page, 55, 'javascript');
+    await expect(q55).toContainText('the window holds everything t needs: try to make it smaller');
+    await noSidewaysOverflow(page, q55, width);
+    await numbersOncePerLine(q55);
+    // The long comment line wraps: its line is taller than one row, and continues under its indent.
+    const line = q55.locator('.cm-line').filter({ hasText: 'the window holds everything' });
+    const h = (await line.boundingBox())!.height;
+    const row = (await q55.locator('.cm-line').first().boundingBox())!.height;
+    if (width === 390) expect(h).toBeGreaterThan(row * 1.5);
+    await expect(line).toHaveCSS('white-space', /pre-wrap|break-spaces/);
+    await page.screenshot({ path: `${SHOTS}/q55-${width}.png`, fullPage: width === 390 });
+
+    const q2 = await openAnswer(page, 2, 'python');
+    await expect(q2).toContainText('# n // 2 drops the remainder; doubling it gives n back only when nothing');
+    await noSidewaysOverflow(page, q2, width);
+    await numbersOncePerLine(q2);
   });
-  expect(right).toBeLessThanOrEqual(b.x + b.width);
 }
-
-test('Q2 in Python: the long comment is split over two lines and every line can be reached', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const pre = await openQ2(page);
-  await expect(pre).toContainText('# n // 2 drops the remainder; doubling it gives n back only when nothing');
-  await expect(pre).toContainText('# was dropped');
-  await expect(pre).toHaveCSS('overflow-x', 'auto');
-  await expect(pre).toHaveCSS('white-space', 'pre');
-  for (const row of await pre.locator('.code-row').all()) await reachEnd(pre, row);
-});
-
-test('phone: Q2\'s block scrolls sideways, the comment is reachable, numbers stay, a fade shows there is more', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const pre = await openQ2(page);
-  const sizes = await pre.evaluate((e) => ({ cw: e.clientWidth, sw: e.scrollWidth }));
-  expect(sizes.sw).toBeGreaterThan(sizes.cw); // horizontally scrollable
-  await expect(page.locator('.practice-answer .code-scroll')).toHaveClass(/code-scroll--more/);
-  await page.screenshot({ path: `${SHOTS}/phone-start.png` });
-  const comment = pre.locator('.code-row').filter({ hasText: 'drops the remainder' });
-  const num = comment.locator('.code-row__num');
-  const numX = (await num.boundingBox())!.x;
-  await reachEnd(pre, comment);
-  await expect(page.locator('.practice-answer .code-scroll')).not.toHaveClass(/code-scroll--more/);
-  // The line number stayed where it was (sticky), over an opaque background.
-  expect((await num.boundingBox())!.x).toBeCloseTo(numX, 0);
-  await expect(num).toHaveCSS('position', 'sticky');
-  await page.screenshot({ path: `${SHOTS}/phone-end.png` });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-});
 
 test('step view: a long pasted line scrolls sideways with the numbers kept and the running line highlighted all along', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -69,13 +69,18 @@ test('step view: a long pasted line scrolls sideways with the numbers kept and t
   const sizes = await lines.evaluate((e) => ({ cw: e.clientWidth, sw: e.scrollWidth }));
   expect(sizes.sw).toBeGreaterThan(sizes.cw);
   await expect(page.locator('.code-panel .code-scroll')).toHaveClass(/code-scroll--more/);
+  await lines.evaluate((e) => (e.scrollLeft = e.scrollWidth));
   const first = page.locator('.code-line').first();
-  await reachEnd(lines, first.locator('.code-line__text'));
+  const right = await first.locator('.code-line__text').evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return r.getBoundingClientRect().right;
+  });
+  const box = (await lines.boundingBox())!;
+  expect(right).toBeLessThanOrEqual(box.x + box.width);
   await expect(first.locator('.code-line__num')).toHaveCSS('position', 'sticky');
-  // The running-line highlight is as wide as the longest line.
-  const hl = (await page.locator('.code-lines__highlight').evaluate((e) => e.getBoundingClientRect().width));
+  const hl = await page.locator('.code-lines__highlight').evaluate((e) => e.getBoundingClientRect().width);
   expect(hl).toBeGreaterThanOrEqual(sizes.sw - 1);
-  await page.screenshot({ path: `${SHOTS}/step-scrolled.png` });
 });
 
 test('the editor scrolls long lines too, with its line numbers kept', async ({ page }) => {

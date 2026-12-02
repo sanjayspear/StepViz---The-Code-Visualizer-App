@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type PanelMode = 'normal' | 'max' | 'min';
-export type PanelScreen = 'home' | 'step' | 'practice';
+export type PanelScreen = 'home' | 'step' | 'practice' | 'answer';
 
 const key = (screen: PanelScreen) => `stepviz.panel.${screen}`;
 
@@ -27,20 +27,25 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * The panel's mode for one screen. overlay: full screen covers the page (Home, Practice), so the page
- * behind it does not scroll meanwhile.
+ * behind it does not scroll meanwhile. remember: false keeps it for this visit only (the worked
+ * answer opens normal each time). fKey: false leaves F to the page's main code panel (the Practice
+ * page's answer editor), so one key never toggles two panels.
  */
-export function usePanelMode(screen: PanelScreen, opts: { overlay?: boolean } = {}) {
-  const [mode, setModeState] = useState<PanelMode>(() => read(screen));
+export function usePanelMode(screen: PanelScreen, opts: { overlay?: boolean; remember?: boolean; fKey?: boolean } = {}) {
+  const remember = opts.remember !== false;
+  const fKey = opts.fKey !== false;
+  const [mode, setModeState] = useState<PanelMode>(() => (remember ? read(screen) : 'normal'));
   const setMode = useCallback(
     (next: PanelMode) => {
       setModeState(next);
+      if (!remember) return;
       try {
         window.localStorage.setItem(key(screen), next);
       } catch {
         // Not saved; it still applies for this visit.
       }
     },
-    [screen],
+    [screen, remember],
   );
   const toggleMax = useCallback(() => setMode(mode === 'max' ? 'normal' : 'max'), [mode, setMode]);
   const toggleMin = useCallback(() => setMode(mode === 'min' ? 'normal' : 'min'), [mode, setMode]);
@@ -51,14 +56,14 @@ export function usePanelMode(screen: PanelScreen, opts: { overlay?: boolean } = 
         setMode('normal');
         return;
       }
-      if ((e.key === 'f' || e.key === 'F') && !e.altKey && !e.ctrlKey && !e.metaKey && !isTyping(e.target)) {
+      if (fKey && (e.key === 'f' || e.key === 'F') && !e.altKey && !e.ctrlKey && !e.metaKey && !isTyping(e.target)) {
         e.preventDefault();
         toggleMax();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, setMode, toggleMax]);
+  }, [mode, setMode, toggleMax, fKey]);
 
   // Full screen over the page: the page behind stays still.
   useEffect(() => {

@@ -33,5 +33,5 @@ test('no ligatures in the Home editor, the step view (Screens 2 and 3) and the P
   await page.goto('./#/practice/q/3?from=basics-math');
   await ligaturesOff(page.locator('.practice-work .cm-content'));
   await page.getByRole('button', { name: 'Show worked answer' }).click();
-  await ligaturesOff(page.locator('.practice-answer__code'));
+  await ligaturesOff(page.locator('.practice-answer__code .cm-content'));
 });

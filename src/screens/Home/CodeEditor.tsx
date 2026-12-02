@@ -2,8 +2,8 @@
 // editor, dark theme: syntax colors (src/code/highlight.ts), a line-number gutter with the cursor's
 // line brighter, and a minimap on the right for long code (src/code/Minimap.tsx).
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Compartment, EditorState } from '@codemirror/state';
-import { EditorView, keymap, drawSelection, lineNumbers, highlightActiveLineGutter } from '@codemirror/view';
+import { Compartment, EditorState, RangeSetBuilder, type Extension } from '@codemirror/state';
+import { Decoration, EditorView, ViewPlugin, keymap, drawSelection, lineNumbers, highlightActiveLineGutter, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import type { CodeLanguage } from '../../examples';
@@ -22,7 +22,46 @@ interface Props {
   ariaDescribedBy?: string;
   /** Shown over the editor's bottom-right corner after the light / dark icon (the full-screen icon). */
   children?: ReactNode;
+  /** Read-only code (the worked answers): it can be read, selected and copied, not changed. */
+  readOnly?: boolean;
+  /** Long lines wrap inside the editor, continuing under the line's own indent (no sideways scrolling). */
+  wrap?: boolean;
+  /** false: no corner icons (the worked answer has them in its own bar). */
+  corner?: boolean;
+  className?: string;
 }
+
+/** Characters of indent at the start of a line (a tab counts as 4). */
+const indentOf = (text: string) => [.../^[ \t]*/.exec(text)![0]].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0);
+
+/**
+ * Wrapped lines continue under the line's own code, 2 characters in (a hanging indent), so a wrapped
+ * comment can't be mistaken for a line of its own; the line number shows once, on the first part.
+ */
+const hangingIndent = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = this.build(view);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.viewportChanged) this.decorations = this.build(u.view);
+    }
+    build(view: EditorView): DecorationSet {
+      const b = new RangeSetBuilder<Decoration>();
+      for (const { from, to } of view.visibleRanges) {
+        for (let pos = from; pos <= to; ) {
+          const line = view.state.doc.lineAt(pos);
+          const n = indentOf(line.text) + 2;
+          b.add(line.from, line.from, Decoration.line({ attributes: { style: `padding-left: calc(8px + ${n}ch); text-indent: -${n}ch` } }));
+          pos = line.to + 1;
+        }
+      }
+      return b.finish();
+    }
+  },
+  { decorations: (p) => p.decorations },
+);
 
 const theme = EditorView.theme(
   {
@@ -84,9 +123,9 @@ const theme = EditorView.theme(
   { dark: true },
 );
 
-export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python', children }: Props) {
+export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python', children, readOnly = false, wrap = false, corner = true, className = '' }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const wrap = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   // For the minimap: the editor's scroller, its colored lines and the cursor's line.
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const [mapLines, setMapLines] = useState<Token[][]>([]);
@@ -110,6 +149,10 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
   useEffect(() => {
     const contentAttrs: Record<string, string> = { 'aria-label': ariaLabel };
     if (ariaDescribedBy) contentAttrs['aria-describedby'] = ariaDescribedBy;
+    if (readOnly) contentAttrs['aria-readonly'] = 'true';
+    const extra: Extension[] = [];
+    if (readOnly) extra.push(EditorState.readOnly.of(true));
+    if (wrap) extra.push(EditorView.lineWrapping, hangingIndent);
 
     const v = new EditorView({
       parent: host.current!,
@@ -132,6 +175,7 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
             if (u.selectionSet || u.docChanged) setCursorLine(u.state.doc.lineAt(u.state.selection.main.head).number);
           }),
           theme,
+          ...extra,
         ],
       }),
     });
@@ -168,13 +212,15 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
   }, [value]);
 
   return (
-    <div ref={wrap} className={`code-editor code-area${mapShown ? ' code-editor--minimap' : ''}`}>
+    <div ref={wrapRef} className={`code-editor code-area${mapShown ? ' code-editor--minimap' : ''}${className ? ` ${className}` : ''}`}>
       <div ref={host} className="code-editor__cm" />
-      <Minimap scroller={scroller} area={wrap.current} lines={mapLines} markLine={cursorLine} onShowChange={setMapShown} />
-      <div className="code-editor__corner">
-        <CodeThemeIcon className="panel-icon--on-code" />
-        {children}
-      </div>
+      <Minimap scroller={scroller} area={wrapRef.current} lines={mapLines} markLine={cursorLine} onShowChange={setMapShown} />
+      {corner && (
+        <div className="code-editor__corner">
+          <CodeThemeIcon className="panel-icon--on-code" />
+          {children}
+        </div>
+      )}
     </div>
   );
 }

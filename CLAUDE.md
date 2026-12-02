@@ -833,6 +833,25 @@ Playwright tests. Static build for GitHub Pages.
   view gets a slim row with both icons (Screen 4 shows no CODE heading);
   full screen fits without overflow. The minimap and line numbers follow.
   Tests: tests/panel-app.spec.ts.
+- Worked answers in the shared editor (WA1, 2026-12-02, owner's brief; replaces
+  CL1's sideways scrolling for worked answers): the "The answer in <language>,
+  line by line" block is the same CodeEditor as Home / Practice (no second
+  copy), with new options readOnly (aria-readonly, typing changes nothing),
+  wrap (EditorView.lineWrapping + a hanging indent: a wrapped line continues 2
+  characters in from its own indent, and its number shows once) and corner
+  (false: no corner icons). A slim bar at the top right of the block has the
+  same CodeThemeIcon (one shared stepviz.codeTheme setting: switching in the
+  answer switches the editors, and back) and MaximizeIcon ("Full screen (f)" /
+  "Exit full screen (f)"). Full screen: the whole answer over the page, titled
+  "Worked answer in Python", scrolling up and down only; Esc closes it; it is
+  not remembered and F stays with "Your code" (usePanelMode('answer', {
+  remember: false, fKey: false })). No sideways scrolling in answers at any
+  width; CL1's 70-character comment split stays. The step view keeps CL1's
+  sideways scrolling, the editors their gutter. Known cost: like every
+  CodeMirror editor it puts only the lines near the screen into the page, so
+  the browser's own find (Ctrl+F) misses answer lines far off screen until
+  scrolled near (copying a selection still copies everything). Tests:
+  tests/answer-editor-app.spec.ts, tests/answer-scroll-app.spec.ts.
 - Long code lines (CL1, 2026-12-02, owner's report: Q2's worked-answer comment
   was cut off at "droppe"). The blocks already scrolled, but macOS hides
   scrollbars, so it looked clipped. Now: code lines are never wrapped;

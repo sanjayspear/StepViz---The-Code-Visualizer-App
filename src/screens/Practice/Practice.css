@@ -866,31 +866,57 @@
   margin-top: 4px;
 }
 
-.practice-answer .code-scroll {
-  margin-top: 8px;
-}
-
-.practice-answer .code-scroll::after {
-  border-top-right-radius: var(--radius-editor-card);
-}
-
-/* Side padding is on the line numbers (they stay put) and after the code (src/styles/code.css). */
+/* The worked answer's code: the shared editor, read-only, as tall as the answer (long lines wrap), with
+   a slim bar at the top right for the light / dark and full-screen icons. */
 .practice-answer__code {
-  margin: 0;
-  padding: 14px 0;
-  overflow-x: auto;
+  margin-top: 8px;
+  padding: 4px 0 6px;
   border-radius: var(--radius-editor-card);
   background: var(--color-code-bg);
   color: var(--color-code-text);
-  font-family: var(--font-mono);
-  font-size: 14px;
-  line-height: var(--line-height-code);
-  white-space: pre;
+  --editor-height: auto;
 }
 
-.practice-answer__code:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
+.practice-answer__codebar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 8px 0 18px;
+}
+
+.practice-answer__codebar-title {
+  margin-right: auto;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-code-muted);
+}
+
+.practice-answer__icons {
+  display: inline-flex;
+  gap: 2px;
+}
+
+/* Full screen: the whole answer over the page, scrolling up and down only. Esc closes it. */
+.practice-answer__code--max {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 8px var(--home-page-padding) 16px;
+  border-radius: 0;
+}
+
+.practice-answer__code--max .code-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  --editor-height: 100%;
+}
+
+.practice-answer__code--max .code-editor__cm {
+  height: 100%;
 }
 
 .practice-answer__note {

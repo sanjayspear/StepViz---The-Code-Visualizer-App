@@ -360,6 +360,8 @@ test('worked answer: hidden until asked for, every part shown in the picked lang
   await page.locator('.practice-question select').selectOption('typescript');
   await page.getByRole('button', { name: 'Show worked answer' }).click();
   await expect(page.getByRole('heading', { name: 'The answer in TypeScript, line by line' })).toBeVisible();
+  // The answer is the shared editor, which draws the lines near the screen: bring its end into view.
+  await page.getByTestId('answer-code').evaluate((e) => e.scrollIntoView({ block: 'end' }));
   await expect(page.locator('.practice-answer__code')).toContainText('function mergeKLists(lists: (ListNode | null)[]): ListNode | null {');
   await expect(page.locator('.practice-answer')).toContainText('This answer merges the lists in pairs');
   await expect(page.locator('.practice-answer')).not.toContainText('JavaScript');

@@ -150,14 +150,12 @@
 /* Long code lines (owner, 2026-12-02): never wrapped (that makes indentation misleading); the code
    scrolls sideways with an always-visible scrollbar, the line numbers stay on the left, and a fade
    at the right edge shows there is more (.code-scroll--more, src/hooks/useMoreRight.ts). */
-.practice-answer__code::-webkit-scrollbar,
 .code-lines::-webkit-scrollbar,
 .cm-scroller::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
-.practice-answer__code::-webkit-scrollbar-thumb,
 .code-lines::-webkit-scrollbar-thumb,
 .cm-scroller::-webkit-scrollbar-thumb {
   border: 2px solid var(--color-code-bg);
@@ -165,16 +163,13 @@
   background: var(--color-code-muted);
 }
 
-.practice-answer__code::-webkit-scrollbar-track,
 .code-lines::-webkit-scrollbar-track,
 .cm-scroller::-webkit-scrollbar-track,
-.practice-answer__code::-webkit-scrollbar-corner,
 .cm-scroller::-webkit-scrollbar-corner {
   background: transparent;
 }
 
 @supports not selector(::-webkit-scrollbar) {
-  .practice-answer__code,
   .code-lines,
   .cm-scroller {
     scrollbar-width: thin;
@@ -203,18 +198,7 @@
   opacity: 1;
 }
 
-/* Worked answers: numbers stay on the left while the code scrolls; room after the longest line. */
-.practice-answer__code code {
-  display: inline-block;
-  min-width: 100%;
-  padding-right: 24px;
-}
-
-.practice-answer__code .code-row__num {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  margin-right: 0;
-  padding: 0 14px 0 16px;
-  background: var(--color-code-bg);
+/* The worked answer's editor sits inside its own code block, which draws the edge. */
+.code-editor--answer.code-area::after {
+  display: none;
 }

@@ -109,8 +109,8 @@ test('line numbers agree with the line numbers in messages and steps, and are no
   await page.goto('./#/practice/q/3?from=basics-math');
   await expect(page.locator('.cm-gutters')).toHaveCSS('user-select', 'none');
   await page.getByRole('button', { name: 'Show worked answer' }).click();
-  await expect(page.locator('.code-row__num').first()).toHaveCSS('user-select', 'none');
-  await expect(page.locator('.code-row__num').first()).toHaveAttribute('aria-hidden', 'true');
+  // The worked answer is the same editor (read-only), with the same gutter.
+  await expect(page.locator('.practice-answer__code .cm-gutters')).toHaveCSS('user-select', 'none');
 });
 
 test('minimap: shown for long code on a wide editor, hidden for short code and on phones; click scrolls', async ({ page }) => {
