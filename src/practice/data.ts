@@ -66,17 +66,38 @@ export interface ListFilters {
   /** difficulties to show; empty means all */
   diff: Difficulty[];
   hideSolved: boolean;
+  /** only questions with starter code and tests in this language; '' for any */
+  lang: CodeLanguage | '';
+  bookmarked: boolean;
 }
 
-export const NO_FILTERS: ListFilters = { q: '', diff: [], hideSolved: false };
+export const NO_FILTERS: ListFilters = { q: '', diff: [], hideSolved: false, lang: '', bookmarked: false };
+
+/** The language filter of the question list (owner, 2026-12-02). C matches the 145 questions that fit C. */
+export const FILTER_LANGUAGES: { value: CodeLanguage; label: string }[] = [
+  { value: 'python', label: 'Python' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'java', label: 'Java' },
+  { value: 'cpp', label: 'C++' },
+  { value: 'c', label: 'C' },
+];
+
+export interface ListChecks {
+  isSolved: (id: number) => boolean;
+  isBookmarked: (id: number) => boolean;
+  /** the question has content in this language (content/index.ts) */
+  hasLanguage: (id: number, lang: CodeLanguage) => boolean;
+}
 
 /** The questions of a list: a topic (or 'all'), then the search and filters, in question order. */
-export function listQuestions(scope: string, filters: ListFilters, isSolved: (id: number) => boolean): Question[] {
+export function listQuestions(scope: string, filters: ListFilters, checks: ListChecks): Question[] {
   return QUESTIONS.filter(
     (q) =>
       (scope === 'all' || q.topic === scope) &&
       matchesSearch(q, filters.q) &&
       (filters.diff.length === 0 || filters.diff.includes(q.difficulty)) &&
-      !(filters.hideSolved && isSolved(q.id)),
+      !(filters.hideSolved && checks.isSolved(q.id)) &&
+      !(filters.bookmarked && !checks.isBookmarked(q.id)) &&
+      (filters.lang === '' || checks.hasLanguage(q.id, filters.lang)),
   );
 }

@@ -6,6 +6,7 @@ import { SiteHeader } from '../../components/SiteHeader';
 import {
   DIFFICULTIES,
   DIFFICULTY_LABEL,
+  FILTER_LANGUAGES,
   NO_FILTERS,
   PRACTICE_LANGUAGES,
   QUESTIONS,
@@ -16,10 +17,12 @@ import {
   searchNumber,
   topicById,
   type Difficulty,
+  type ListChecks,
   type ListFilters,
   type Question,
 } from '../../practice/data';
 import { DAILY_GOAL, usePracticeProgress, type Progress } from '../../practice/progress';
+import { BackupPanel } from './BackupPanel';
 import { go, listHref, practiceHomeHref, questionHref, toggleDifficulty, type PracticeRoute } from '../../practice/route';
 import type { CodeLanguage } from '../../examples';
 import { contentFor } from '../../practice/content';
@@ -56,13 +59,52 @@ export function Practice({ route, onVisualize }: { route: PracticeRoute; onVisua
       <main className="practice-main">
         {route.screen === 'home' && <PracticeHome progress={progress} />}
         {route.screen === 'list' && <QuestionList scope={route.scope} filters={route.filters} progress={progress} />}
-        {route.screen === 'question' && <QuestionPage id={route.id} scope={route.scope} filters={route.filters} progress={progress} onVisualize={onVisualize} />}
+        {route.screen === 'question' && (
+          <QuestionPage id={route.id} scope={route.scope} filters={route.filters} startLanguage={route.language} progress={progress} onVisualize={onVisualize} />
+        )}
       </main>
     </div>
   );
 }
 
 // ---- pieces -------------------------------------------------------------------
+
+/** What the list filters need to know about a question. */
+const checksOf = (p: Progress): ListChecks => ({
+  isSolved: p.isSolved,
+  isBookmarked: p.isBookmarked,
+  hasLanguage: (id, lang) => contentFor(id, lang) !== undefined,
+});
+
+function Star({ on }: { on: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 3.2l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.8l-5.4 3 1.2-6.1-4.5-4.2 6.1-.7z"
+        fill={on ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** The star at the end of a question row: bookmark it (kept in this browser). */
+function BookmarkButton({ id, progress }: { id: number; progress: Progress }) {
+  const on = progress.isBookmarked(id);
+  return (
+    <button
+      type="button"
+      className={`practice-star${on ? ' practice-star--on' : ''}`}
+      aria-label={on ? `Remove bookmark Q${id}` : `Bookmark Q${id}`}
+      title={on ? 'Remove bookmark' : 'Bookmark'}
+      onClick={() => progress.setBookmarked(id, !on)}
+    >
+      <Star on={on} />
+    </button>
+  );
+}
 
 function DifficultyPill({ d }: { d: Difficulty }) {
   return <span className={`practice-pill practice-pill--${d}`}>{DIFFICULTY_LABEL[d]}</span>;
@@ -139,17 +181,23 @@ function PracticeHome({ progress }: { progress: Progress }) {
 
   return (
     <>
-      <section className="practice-card practice-summary" aria-labelledby="practice-summary-title">
-        <Ring done={progress.solvedCount} total={TOTAL} />
-        <div>
-          <Heading>
-            <span id="practice-summary-title">
-              {progress.solvedCount} of {TOTAL} solved
-            </span>
-          </Heading>
-          <p className="practice-muted">{todayText(progress.solvedToday)}</p>
-        </div>
-      </section>
+      <div className="practice-top">
+        <section className="practice-card" aria-labelledby="practice-summary-title">
+          <div className="practice-summary">
+            <Ring done={progress.solvedCount} total={TOTAL} />
+            <div>
+              <Heading>
+                <span id="practice-summary-title">
+                  {progress.solvedCount} of {TOTAL} solved
+                </span>
+              </Heading>
+              <p className="practice-muted">{todayText(progress.solvedToday)}</p>
+            </div>
+          </div>
+          <BackupPanel progress={progress} />
+        </section>
+        <ContinueCard progress={progress} />
+      </div>
 
       <section className="practice-card" aria-label="Find a question">
         <form
@@ -213,14 +261,48 @@ function PracticeHome({ progress }: { progress: Progress }) {
   );
 }
 
+/** "Continue where you left off": the last question opened, in its last language. */
+function ContinueCard({ progress }: { progress: Progress }) {
+  const q = progress.last ? questionById(progress.last.id) : undefined;
+  if (!q || !progress.last) {
+    return (
+      <section className="practice-card practice-continue practice-continue--empty" aria-labelledby="practice-continue-title">
+        <h2 id="practice-continue-title" className="visually-hidden">
+          Continue where you left off
+        </h2>
+        <p className="practice-muted">Pick a topic to start.</p>
+      </section>
+    );
+  }
+  const language = progress.last.language;
+  const langName = PRACTICE_LANGUAGES.find((l) => l.value === language)!.label;
+  return (
+    <section className="practice-card practice-continue" aria-labelledby="practice-continue-title">
+      <h2 id="practice-continue-title" className="visually-hidden">
+        Continue where you left off
+      </h2>
+      <p className="practice-meta practice-continue__meta">
+        {topicById(q.topic)!.name} · Q{q.id} · {DIFFICULTY_LABEL[q.difficulty]}
+      </p>
+      <p className="practice-continue__title">
+        {q.title}
+      </p>
+      <p className="practice-muted">Last used language: {langName}</p>
+      <a className="practice-btn practice-btn--primary practice-continue__resume" href={questionHref(q.id, 'all', NO_FILTERS, language)}>
+        Resume Q{q.id} <Icon name="arrow-right" size={18} />
+      </a>
+    </section>
+  );
+}
+
 // ---- screen 2: question list -------------------------------------------------------------------
 
 function QuestionList({ scope, filters, progress }: { scope: string; filters: ListFilters; progress: Progress }) {
   const topic = scope === 'all' ? null : topicById(scope)!;
   const inScope = QUESTIONS.filter((q) => scope === 'all' || q.topic === scope);
   const done = inScope.filter((q) => progress.isSolved(q.id)).length;
-  const shown = listQuestions(scope, filters, progress.isSolved);
-  const filtered = filters.q.trim() !== '' || filters.diff.length > 0 || filters.hideSolved;
+  const shown = listQuestions(scope, filters, checksOf(progress));
+  const filtered = filters.q.trim() !== '' || filters.diff.length > 0 || filters.hideSolved || filters.lang !== '' || filters.bookmarked;
   // Typing and filter changes update the address in place (Back leaves the list, not each letter).
   const update = (next: Partial<ListFilters>, nextScope = scope) => go(listHref(nextScope, { ...filters, ...next }), true);
 
@@ -264,6 +346,20 @@ function QuestionList({ scope, filters, progress }: { scope: string; filters: Li
               <Icon name="chevron-down" size={14} className="select-wrap__chevron" />
             </span>
           </label>
+          <label className="practice-select">
+            <span className="visually-hidden">Language</span>
+            <span className="select-wrap">
+              <select value={filters.lang} onChange={(e) => update({ lang: e.target.value as ListFilters['lang'] })}>
+                <option value="">Any language</option>
+                {FILTER_LANGUAGES.map((l) => (
+                  <option key={l.value} value={l.value}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+              <Icon name="chevron-down" size={14} className="select-wrap__chevron" />
+            </span>
+          </label>
         </div>
         <div className="practice-controls">
           <div className="practice-chips" role="group" aria-label="Difficulty">
@@ -276,6 +372,10 @@ function QuestionList({ scope, filters, progress }: { scope: string; filters: Li
           <label className="practice-check">
             <input type="checkbox" checked={filters.hideSolved} onChange={(e) => update({ hideSolved: e.target.checked })} />
             Hide solved
+          </label>
+          <label className="practice-check">
+            <input type="checkbox" checked={filters.bookmarked} onChange={(e) => update({ bookmarked: e.target.checked })} />
+            Bookmarked only
           </label>
           <SurpriseButton questions={shown} progress={progress} scope={scope} filters={filters} />
         </div>
@@ -301,9 +401,13 @@ function QuestionList({ scope, filters, progress }: { scope: string; filters: Li
               </label>
               <a className="practice-item__link" href={questionHref(q.id, scope, filters)}>
                 <span className="practice-item__num">Q{q.id}</span>
-                <span className="practice-item__title">{q.title}</span>
+                <span className="practice-item__title">
+                  {q.title}
+                  {progress.inProgress(q.id) && <span className="practice-item__progress"> In progress</span>}
+                </span>
                 <DifficultyPill d={q.difficulty} />
               </a>
+              <BookmarkButton id={q.id} progress={progress} />
             </li>
           ))}
         </ol>
@@ -320,8 +424,26 @@ const answers = new Map<string, string>();
 
 type Busy = null | 'tests' | 'visualize';
 
-function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: number; scope: string; filters: ListFilters; progress: Progress; onVisualize: Visualize }) {
-  const [language, setLanguage] = useState<CodeLanguage>('python');
+function QuestionPage({
+  id,
+  scope,
+  filters,
+  startLanguage,
+  progress,
+  onVisualize,
+}: {
+  id: number;
+  scope: string;
+  filters: ListFilters;
+  /** from the address (Resume opens the last question in its last language) */
+  startLanguage?: CodeLanguage;
+  progress: Progress;
+  onVisualize: Visualize;
+}) {
+  const [language, setLanguage] = useState<CodeLanguage>(startLanguage ?? 'python');
+  useEffect(() => {
+    if (startLanguage) setLanguage(startLanguage);
+  }, [id, startLanguage]);
   const [showHint, setShowHint] = useState(false);
   // The answer editor: full screen (over the page) or just its header bar; remembered on this device.
   const panel = usePanelMode('practice', { overlay: true });
@@ -332,6 +454,11 @@ function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: numbe
   const [promptOpen, setPromptOpen] = useState(false);
   const q = questionById(id);
   const content = q ? contentFor(q.id, language) : undefined;
+  // The last question and its language (for "Continue where you left off"), and "In progress".
+  const { markOpened } = progress;
+  useEffect(() => {
+    if (q) markOpened(q.id, language);
+  }, [q, language, markOpened]);
   const key = `${id}:${language}`;
   const [code, setCode] = useState(() => answers.get(key) ?? content?.starter ?? '');
   // Another question or language: its own answer, and a clean page.
@@ -358,7 +485,7 @@ function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: numbe
   const topic = topicById(q.topic)!;
   // Previous / next follow the list this question was opened from (it stays in it even when
   // "Hide solved" would now leave it out).
-  const list = listQuestions(scope, filters, progress.isSolved);
+  const list = listQuestions(scope, filters, checksOf(progress));
   const prev = [...list].reverse().find((x) => x.id < q.id);
   const next = list.find((x) => x.id > q.id);
   const at = list.findIndex((x) => x.id === q.id);

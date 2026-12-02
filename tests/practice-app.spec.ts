@@ -38,7 +38,7 @@ test('ticks: kept in localStorage with the day; counts on every screen; untick r
   await page.getByLabel('Mark Q7 as solved').check();
   await page.getByLabel('Mark Q3 as solved').check();
   await expect(page.getByText('2 of 25 solved')).toBeVisible();
-  expect(await saved(page)).toEqual({ version: 1, solved: { 3: today(), 7: today() } });
+  expect(await saved(page)).toEqual({ version: 1, solved: { 3: today(), 7: today() }, bookmarks: {}, opened: {}, last: null });
   // A tick from an earlier day counts as solved but not for today.
   await page.evaluate((k) => {
     const s = JSON.parse(localStorage.getItem(k)!);
@@ -86,7 +86,7 @@ test('search by number opens the question; by title filters the list; filters li
   await expect(page.locator('.practice-item')).toHaveCount(23);
   await page.getByRole('button', { name: 'Medium' }).click();
   await expect(page.locator('.practice-item')).toHaveCount(185);
-  await page.getByRole('combobox').selectOption('two-pointers');
+  await page.getByRole('combobox').first().selectOption('two-pointers');
   await expect(page).toHaveURL(/#\/practice\/topic\/two-pointers\?d=MH/);
   await expect(page.locator('.practice-item')).toHaveCount(11);
   await page.getByRole('searchbox').fill('zzzz');

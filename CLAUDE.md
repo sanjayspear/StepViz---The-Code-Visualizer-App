@@ -109,7 +109,7 @@ Playwright tests. Static build for GitHub Pages.
 - Touch targets at least 44 px. Visible 2 px accent focus ring. Frame status always has
   a text label, never color alone.
 - Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices, the code
-  panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme) and the Practice ticks, stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
+  panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme) and the Practice progress (ticks, bookmarks, opened questions, the last question and its language), stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
   score are never stored.)
 
 ## Decisions agreed with the product owner
@@ -833,6 +833,34 @@ Playwright tests. Static build for GitHub Pages.
   view gets a slim row with both icons (Screen 4 shows no CODE heading);
   full screen fits without overflow. The minimap and line numbers follow.
   Tests: tests/panel-app.spec.ts.
+- Practice progress (PP1, 2026-12-02, owner's brief from docs/new-mockups/"Practice
+  continue, backup, filters@1x.png"; "NEW" pills not built). stepviz.practice.v1
+  now also holds bookmarks, opened questions and the last question + language
+  (src/practice/progress.ts; old data with only ticks still loads). Answer code
+  is still never stored (it never was), so the continue card says "Last used
+  language: Java" without the mockup's "your code is saved". Practice home: a
+  top row of the progress card and "Continue where you left off" (accent
+  border: "Basics & math · Q3 · Easy", the title, "Last used language: Java",
+  "Resume Q3 →" opening #/practice/q/3?lang=java; before any question is
+  opened, "Pick a topic to start."). The progress card has the backup part
+  (src/screens/Practice/BackupPanel.tsx, src/practice/backup.ts): "Export
+  progress" saves stepviz-progress-YYYY-MM-DD.json ({app: "StepViz", kind:
+  "practice-progress", version: 1, exported, solved {id: day}, bookmarks {id:
+  true}, opened {id: true}, lastQuestion, lastLanguage}); "Import progress"
+  checks the file (100 kB at most, valid JSON, app / kind / version 1, no other
+  keys, ids 1-320 only, days as YYYY-MM-DD, true only, a known language) and
+  shows "This file has 12 solved, 3 bookmarks: replace or merge?" with Replace
+  / Merge / Cancel (merge keeps everything from both; a tick keeps this
+  device's day; the last question stays this device's). A bad file: "This file
+  is not a StepViz progress backup, or it is damaged. Nothing was changed."
+  (also "... too big ..." and "... made by a newer StepViz ..."). Question
+  lists: a Language select (Any language, Python, JavaScript, Java, C++, C, as
+  the owner listed: C shows the 145 questions with C content; the others have
+  all 320; TypeScript is not in the owner's list), "Bookmarked only" next to
+  Hide solved (URL in=c / bm=1), a star at the end of each row ("Bookmark Q4" /
+  "Remove bookmark Q4", outline off / filled on in #7A5B00, 44 x 44), and "In
+  progress" after the title of a question opened but not ticked. Tests:
+  tests/practice-progress-app.spec.ts.
 - Shared header (HD1, 2026-12-02, owner's brief from docs/new-mockups/"Practice
   continue, backup, filters@1x.png"; its "NEW ·" pills are mockup notes, not
   built): one component, src/components/SiteHeader.tsx, on Home, How it works
