@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon';
 import { ShareButton } from '../../components/ShareButton';
 import { CodeThemeIcon, MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
 import { usePanelMode } from '../../hooks/usePanelMode';
+import { useMoreRight } from '../../hooks/useMoreRight';
 import { usePlayback } from '../../hooks/usePlayback';
 import { useBeginnerMode } from '../../hooks/useBeginnerMode';
 import { useQuizMode } from '../../hooks/useQuizMode';
@@ -85,6 +86,9 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   const titleRef = useRef<HTMLHeadingElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const quizRef = useRef<HTMLElement>(null);
+  // Long lines scroll sideways; a fade at the right edge while there is more.
+  const codeLinesRef = useRef<HTMLDivElement>(null);
+  const moreRight = useMoreRight(codeLinesRef, [trace, panel.mode]);
 
   const step = trace.steps[pb.index];
   const listView = trace.listView;
@@ -315,10 +319,14 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
               </span>
             </div>
             <div className="code-panel__body">
+            <div className={`code-scroll${moreRight ? ' code-scroll--more' : ''}`}>
             <div
+              ref={codeLinesRef}
               className={`code-lines${question?.kind === 'line' ? ' code-lines--pick' : ''}`}
               style={{ ['--active-index' as string]: step.line - 1 }}
             >
+              {/* Long lines scroll sideways: the highlight spans the widest line, numbers stay put. */}
+              <div className="code-lines__inner">
               <div className="code-lines__highlight" aria-hidden="true" />
               <ol className="code-lines__list">
                 {lines.map((text, i) => (
@@ -342,6 +350,8 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                   </li>
                 ))}
               </ol>
+              </div>
+            </div>
             </div>
             {listView && <LoopVarCards view={listView} step={step} />}
             {/* On phone and in the loops view the output box appears once something is printed. */}

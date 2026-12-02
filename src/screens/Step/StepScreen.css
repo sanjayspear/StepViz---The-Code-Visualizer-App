@@ -141,6 +141,13 @@
   transition: transform var(--motion-base) ease-out;
 }
 
+/* As wide as the longest line (at least the panel), so the running-line highlight spans it all. */
+.code-lines__inner {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+}
+
 .code-lines__list {
   position: relative;
   margin: 0;
@@ -160,6 +167,15 @@
 }
 
 .code-line__num {
+  /* Stays on the left while a long line scrolls sideways (src/styles/code.css). */
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  background: var(--color-code-bg);
   flex: none;
   width: 44px;
   padding-right: 0;
@@ -170,6 +186,9 @@
 
 /* The running line's number is brighter (VS Code style); the others stay muted. */
 .code-line--active .code-line__num {
+  /* Over the highlight: the running-line color and its 4 px bar, also while scrolled sideways. */
+  background: var(--color-active-line);
+  box-shadow: inset 4px 0 0 var(--color-highlight);
   color: var(--color-code-text);
 }
 

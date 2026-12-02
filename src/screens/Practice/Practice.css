@@ -866,9 +866,18 @@
   margin-top: 4px;
 }
 
-.practice-answer__code {
+.practice-answer .code-scroll {
   margin-top: 8px;
-  padding: 14px 16px;
+}
+
+.practice-answer .code-scroll::after {
+  border-top-right-radius: var(--radius-editor-card);
+}
+
+/* Side padding is on the line numbers (they stay put) and after the code (src/styles/code.css). */
+.practice-answer__code {
+  margin: 0;
+  padding: 14px 0;
   overflow-x: auto;
   border-radius: var(--radius-editor-card);
   background: var(--color-code-bg);

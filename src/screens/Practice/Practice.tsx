@@ -1,6 +1,7 @@
 // The Practice section: practice home, a question list (one topic or all), a question.
 // Every question is open at any time; ticks are manual and kept in this browser only.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useMoreRight } from '../../hooks/useMoreRight';
 import { Icon } from '../../components/Icon';
 import { SiteHeader } from '../../components/SiteHeader';
 import {
@@ -677,6 +678,32 @@ function QuestionPage({
  * The worked answer (P3): hidden until asked for ("Try it yourself first."). Opening it never ticks
  * the question. The code is the starter with the answer's functions in place, so it can be visualised.
  */
+/**
+ * The worked answer's code: long lines scroll sideways (never wrapped), the line numbers stay on the
+ * left, the scrollbar is always visible, and a fade at the right edge shows there is more.
+ */
+function AnswerCode({ code, language, langName }: { code: string; language: CodeLanguage; langName: string }) {
+  const ref = useRef<HTMLPreElement>(null);
+  const more = useMoreRight(ref, [code]);
+  return (
+    <div className={`code-scroll code-area${more ? ' code-scroll--more' : ''}`}>
+      <pre ref={ref} className="practice-answer__code code-area" tabIndex={0} aria-label={`Worked answer in ${langName}`}>
+        <code>
+          {highlightLines(code.replace(/\n+$/, ''), language).map((line, i) => (
+            <span key={i} className="code-row">
+              <span className="code-row__num" aria-hidden="true">
+                {i + 1}
+              </span>
+              {colored(line)}
+              {'\n'}
+            </span>
+          ))}
+        </code>
+      </pre>
+    </div>
+  );
+}
+
 function WorkedAnswerPanel(props: {
   answer: WorkedAnswer;
   code: string;
@@ -712,19 +739,7 @@ function WorkedAnswerPanel(props: {
           </ol>
           <h3>The answer in {langName}, line by line</h3>
           <p className="practice-muted">The comments explain the key lines.</p>
-          <pre className="practice-answer__code code-area" tabIndex={0} aria-label={`Worked answer in ${langName}`}>
-            <code>
-              {highlightLines(code.replace(/\n+$/, ''), language).map((line, i) => (
-                <span key={i} className="code-row">
-                  <span className="code-row__num" aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  {colored(line)}
-                  {'\n'}
-                </span>
-              ))}
-            </code>
-          </pre>
+          <AnswerCode code={code} language={language} langName={langName} />
           {note && <p className="practice-answer__note">{note}</p>}
           {answer.noVisualize ? (
             <p className="practice-muted">{answer.noVisualize}</p>

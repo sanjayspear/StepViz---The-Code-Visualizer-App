@@ -34,6 +34,7 @@ import { ARRAYS_MATRICES_ANSWERS } from './arrays-matrices';
 import { CODE as ARRAYS_MATRICES_CODE } from './code/arrays-matrices';
 import { STRINGS_ANSWERS } from './strings';
 import { CODE as STRINGS_CODE } from './code/strings';
+import { splitLongComments } from './comments';
 
 export const ANSWERS: WorkedAnswer[] = [...BASICS_MATH_ANSWERS, ...TREES_BST_ANSWERS, ...GRAPHS_ANSWERS, ...DYNAMIC_PROGRAMMING_ANSWERS, ...SORTING_GREEDY_INTERVALS_ANSWERS, ...LINKED_LISTS_ANSWERS, ...RECURSION_BACKTRACKING_ANSWERS, ...BINARY_SEARCH_ANSWERS, ...STACKS_QUEUES_ANSWERS, ...SLIDING_WINDOW_ANSWERS, ...TWO_POINTERS_ANSWERS, ...HASH_MAPS_SETS_ANSWERS, ...ARRAYS_MATRICES_ANSWERS, ...STRINGS_ANSWERS];
 const BY_ID = new Map(ANSWERS.map((a) => [a.id, a]));
@@ -76,10 +77,13 @@ export function answerSource(a: WorkedAnswer, language: CodeLanguage): { code: s
 }
 
 /** The worked answer's whole program in one language, or null when that language has none yet. */
-export function answerCode(id: number, language: CodeLanguage): string | null {
+export function answerCode(id: number, language: CodeLanguage, opts: { splitComments?: boolean } = {}): string | null {
   const a = BY_ID.get(id);
   const content = contentFor(id, language);
   if (!a || !content) return null;
   const source = answerSource(a, language);
-  return source ? answerProgram(content.starter, language, source.code, source.includes) : null;
+  // Comments over about 70 characters go on lines of their own (only comments move; the code is the same).
+  if (!source) return null;
+  const program = answerProgram(content.starter, language, source.code, source.includes);
+  return opts.splitComments === false ? program : splitLongComments(program, language);
 }

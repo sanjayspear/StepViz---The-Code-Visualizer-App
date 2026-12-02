@@ -833,6 +833,26 @@ Playwright tests. Static build for GitHub Pages.
   view gets a slim row with both icons (Screen 4 shows no CODE heading);
   full screen fits without overflow. The minimap and line numbers follow.
   Tests: tests/panel-app.spec.ts.
+- Long code lines (CL1, 2026-12-02, owner's report: Q2's worked-answer comment
+  was cut off at "droppe"). The blocks already scrolled, but macOS hides
+  scrollbars, so it looked clipped. Now: code lines are never wrapped;
+  worked answers and the step view's code scroll sideways with an
+  always-visible thin scrollbar (::-webkit-scrollbar, scrollbar-color in
+  Firefox; also on the editor's .cm-scroller), a fade at the right edge
+  while there is more (.code-scroll--more, src/hooks/useMoreRight.ts), room
+  after the longest line, and line numbers that stay on the left (sticky;
+  in the step view the running line's number keeps the highlight color and
+  its 4 px bar, and the highlight spans the widest line). The editor already
+  kept its gutter. Worked-answer comments longer than 70 characters
+  (MAX_COMMENT) are cut over comment lines of their own at the same indent,
+  above the code they explain (src/practice/answers/comments.ts, applied in
+  answerCode; a finder that skips strings, template text and block
+  comments): 123 of 1,633 answer programs. Only comments move: tests/
+  answer-comments.spec.ts checks every program without comments is
+  unchanged and every comment is at most 70 characters; the answers' own
+  tests still run in tests/practice-answers.spec.ts. Tests:
+  tests/answer-scroll-app.spec.ts (Q2 at desktop and phone width, the step
+  view, the editor).
 - Home live preview: TRIED AND REJECTED (2026-12-02). A small interactive
   Factorial preview (docs/new-mockups/"Home live preview@1x.png") replaced the
   three "What you will see" cards in e7796a9; the owner tested it and decided
