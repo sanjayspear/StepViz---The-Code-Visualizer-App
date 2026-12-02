@@ -95,7 +95,7 @@ function plainMessage(d: ts.Diagnostic, sf: ts.SourceFile): string {
     case 7006:
     case 7031:
       m = text.match(/'(.+?)' implicitly has an 'any' type/);
-      if (m) return `TypeScript needs to know what kind of value ${m[1]} is: write its type, like ${m[1]}: number.`;
+      if (m) return `TypeScript needs to know what kind of value ${m[1]} is: write its type after the name, like ${m[1]}: number or ${m[1]}: string.`;
       break;
     case 2588:
       m = text.match(/^Cannot assign to '(.+)' because it is a constant\.$/);
@@ -118,6 +118,11 @@ function plainMessage(d: ts.Diagnostic, sf: ts.SourceFile): string {
     case 18048:
       m = text.match(/^'(.+)' is possibly '(null|undefined)'\.$/);
       if (m) return `${m[1]} might be ${m[2]} here: check it first, like if (${m[1]} !== ${m[2]}).`;
+      break;
+    case 7034:
+    case 7005:
+      m = text.match(/^Variable '(.+?)' implicitly has (?:an )?type '(.+?)'/);
+      if (m) return `TypeScript can't tell what ${m[1]} holds: write its type, like ${m[2] === 'any[]' ? `const ${m[1]}: number[] = []` : `let ${m[1]}: number`}.`;
       break;
     case 2366:
       return 'This function promises to give back a value, but some ways through it end without return.';

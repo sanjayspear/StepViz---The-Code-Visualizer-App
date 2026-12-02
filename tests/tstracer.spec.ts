@@ -49,7 +49,7 @@ test('the TypeScript Factorial fixture still matches the live tracer, and names 
 
 test('type mistakes stay on Home with their line, in plain words', () => {
   expect(problem('let x: number = "hi";')).toEqual({ line: 1, message: 'Line 1: x is a number box, so it can\'t hold "hi".' });
-  expect(problem('function f(n) {\n  return n;\n}')).toEqual({ line: 1, message: 'Line 1: TypeScript needs to know what kind of value n is: write its type, like n: number.' });
+  expect(problem('function f(n) {\n  return n;\n}')).toEqual({ line: 1, message: 'Line 1: TypeScript needs to know what kind of value n is: write its type after the name, like n: number or n: string.' });
   expect(problem('console.log(y);')?.message).toBe('Line 1: y is used but never declared.');
   expect(problem('const a = 1;\na = 2;')?.message).toBe('Line 2: a is a const, so it can\'t be given a new value (use let if it changes).');
   expect(problem('function f(a: number) {}\nf("x");')?.message).toBe('Line 2: This value is a string, but the function expects a number here.');

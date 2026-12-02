@@ -1,7 +1,8 @@
 // Main-thread side of the TypeScript worker (src/runner/ts.worker.ts). One worker for the visit: it
 // is started the first time TypeScript is used. It only checks and converts code; the program then
 // runs in the JavaScript worker, like JavaScript.
-import type { SyntaxErrorInfo, TsFromWorker, TsToWorker } from './protocol';
+import type { CheckResult, SyntaxErrorInfo, TsFromWorker, TsToWorker } from './protocol';
+import { checkJavaScript } from './jsRunner';
 
 let worker: Worker | null = null;
 let nextId = 1;
@@ -39,4 +40,11 @@ export function compileTypeScript(source: string): Promise<TsCompileReply> {
     waiting.set(id, { resolve, reject });
     w.postMessage({ type: 'compile', id, source } satisfies TsToWorker);
   });
+}
+
+/** Practice: type-check the answer (a type mistake is shown like a syntax error), then run its tests as JavaScript. */
+export async function checkTypeScript(source: string, spec: string): Promise<CheckResult> {
+  const compiled = await compileTypeScript(source);
+  if (!compiled.ok) return { status: 'syntax-error', results: [], error: compiled.error };
+  return checkJavaScript(compiled.js, spec);
 }

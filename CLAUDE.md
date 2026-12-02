@@ -842,8 +842,19 @@ Playwright tests. Static build for GitHub Pages.
   instead." (also namespaces, constructor parameters with public / private,
   <Type>x casts, import = require). Runtime errors read like JavaScript's.
   Share links carry lang=typescript. Tests: tests/tstracer.spec.ts,
-  tests/typescript-app.spec.ts. Next: TS2 Practice content for all 320, TS3
-  worked answers.
+  tests/typescript-app.spec.ts.
+  TS2 (Practice, all 320): content/typescript/<topic>.ts = the JavaScript
+  content (same tests, hints, rules; "JavaScript" in a hint reads
+  "TypeScript") with a typed starter (types from the Java signatures, nodes
+  as ListNode | null, a placeholder return like Java's so it type-checks
+  and runs; class questions add "Declare each field you use, with its type
+  (TypeScript needs this), like: items: number[] = [];"). Typed reference
+  solutions in tests/practice/ts/ pass the strict check and every test
+  (tests/practice-ts.spec.ts); a non-null ! carries a comment saying why.
+  In the app, Run tests type-checks first (a type mistake shows like a
+  syntax error), then runs the JavaScript harness on the blanked code.
+  Q177's parameter is isBad (the JavaScript starter says is_bad); Q29
+  returns a Map. Next: TS3 worked answers.
 - Predict the next step quiz (Q1, 2026-12-02; spec Phase 3, only named there).
   Owner's choices: a "Quiz mode: off/on" button on the step screen (desktop:
   between Share link and Beginner mode; loops view and phones: in the ⋮ menu),

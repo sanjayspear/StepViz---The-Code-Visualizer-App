@@ -137,6 +137,7 @@ test('language picker: languages without starter code say "coming soon"; unknown
   await expect(page.locator('.practice-question select option')).toHaveText([
     'Python',
     'JavaScript',
+    'TypeScript',
     'Java',
     'C++',
     'C (coming soon)',
@@ -230,6 +231,35 @@ test('JavaScript: the starter, Run tests in the JavaScript worker, a rule, and V
   await page.getByRole('button', { name: 'Visualize my code' }).click();
   await expect(page.getByRole('button', { name: /New code/ })).toBeVisible();
   await expect(page.locator('body')).toContainText('digitSum(42)');
+});
+
+test('TypeScript: the typed starter, a type mistake, Run tests, a rule, and Visualize my code', async ({ page }) => {
+  await page.goto('./#/practice/q/3?from=basics-math');
+  await page.locator('.practice-question select').selectOption('typescript');
+  await expect(page.getByText('Example: digitSum(1234) returns 10.')).toBeVisible();
+  await expect(answer(page)).toContainText('function digitSum(n: number): number {');
+  // The starter type-checks and runs (its placeholder return 0 only passes digitSum(0)).
+  await page.getByRole('button', { name: 'Run tests' }).click();
+  await expect(page.getByText('1 of 5 tests passed')).toBeVisible({ timeout: 30_000 });
+  // A type mistake is shown before any test runs.
+  await typeAnswer(page, 'function digitSum(n: number): number {\n  return "x";\n}\n');
+  await page.getByRole('button', { name: 'Run tests' }).click();
+  await expect(page.getByText('Line 2: This function promises to give back a number, but this gives back a string.')).toBeVisible();
+  await typeAnswer(page, 'function digitSum(n: number): number {\n  let t = 0;\n  while (n > 0) {\n    t += n % 10;\n    n = Math.floor(n / 10);\n  }\n  return t;\n}\nconsole.log(digitSum(42));\n');
+  await page.getByRole('button', { name: 'Run tests' }).click();
+  await expect(page.getByText('5 of 5 tests passed')).toBeVisible();
+  // Q2 forbids %, in TypeScript too.
+  await page.goto('./#/practice/q/2?from=basics-math');
+  await page.locator('.practice-question select').selectOption('typescript');
+  await typeAnswer(page, 'function isEven(n: number): boolean {\n  return n % 2 === 0;\n}\n');
+  await page.getByRole('button', { name: 'Run tests' }).click();
+  await expect(page.getByText('Line 2: This question asks you to find the answer without %. Your code uses %.')).toBeVisible();
+  // The visualiser runs the TypeScript answer.
+  await page.goto('./#/practice/q/3?from=basics-math');
+  await page.locator('.practice-question select').selectOption('typescript');
+  await typeAnswer(page, 'function digitSum(n: number): number {\n  let t = 0;\n  while (n > 0) {\n    t += n % 10;\n    n = Math.floor(n / 10);\n  }\n  return t;\n}\nconsole.log(digitSum(42));\n');
+  await page.getByRole('button', { name: 'Visualize my code' }).click();
+  await expect(page.locator('.step-badge')).toHaveText('TypeScript · exact trace');
 });
 
 test('Java: the starter, Run tests in the Java worker, a rule, and Visualize my code', async ({ page }) => {

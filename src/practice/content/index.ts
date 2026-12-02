@@ -68,6 +68,20 @@ import { HASH_MAPS_SETS_JS } from './javascript/hash-maps-sets';
 import { ARRAYS_MATRICES_JS } from './javascript/arrays-matrices';
 import { STRINGS_JS } from './javascript/strings';
 import { BASICS_MATH_JS } from './javascript/basics-math';
+import { BASICS_MATH_TS } from './typescript/basics-math';
+import { STRINGS_TS } from './typescript/strings';
+import { ARRAYS_MATRICES_TS } from './typescript/arrays-matrices';
+import { HASH_MAPS_SETS_TS } from './typescript/hash-maps-sets';
+import { TWO_POINTERS_TS } from './typescript/two-pointers';
+import { SLIDING_WINDOW_TS } from './typescript/sliding-window';
+import { STACKS_QUEUES_TS } from './typescript/stacks-queues';
+import { BINARY_SEARCH_TS } from './typescript/binary-search';
+import { RECURSION_BACKTRACKING_TS } from './typescript/recursion-backtracking';
+import { LINKED_LISTS_TS } from './typescript/linked-lists';
+import { TREES_BST_TS } from './typescript/trees-bst';
+import { GRAPHS_TS } from './typescript/graphs';
+import { DYNAMIC_PROGRAMMING_TS } from './typescript/dynamic-programming';
+import { SORTING_GREEDY_INTERVALS_TS } from './typescript/sorting-greedy-intervals';
 
 /** Python content by topic id (questions.json). */
 export const PYTHON_TOPICS: Record<string, PracticeContent[]> = {
@@ -103,6 +117,24 @@ export const JS_TOPICS: Record<string, PracticeContent[]> = {
   'arrays-matrices': ARRAYS_MATRICES_JS,
   strings: STRINGS_JS,
   'basics-math': BASICS_MATH_JS,
+};
+
+/** TypeScript content by topic id: the JavaScript content with a typed starter (typescript/shared.ts). */
+export const TS_TOPICS: Record<string, PracticeContent[]> = {
+  'basics-math': BASICS_MATH_TS,
+  'strings': STRINGS_TS,
+  'arrays-matrices': ARRAYS_MATRICES_TS,
+  'hash-maps-sets': HASH_MAPS_SETS_TS,
+  'two-pointers': TWO_POINTERS_TS,
+  'sliding-window': SLIDING_WINDOW_TS,
+  'stacks-queues': STACKS_QUEUES_TS,
+  'binary-search': BINARY_SEARCH_TS,
+  'recursion-backtracking': RECURSION_BACKTRACKING_TS,
+  'linked-lists': LINKED_LISTS_TS,
+  'trees-bst': TREES_BST_TS,
+  'graphs': GRAPHS_TS,
+  'dynamic-programming': DYNAMIC_PROGRAMMING_TS,
+  'sorting-greedy-intervals': SORTING_GREEDY_INTERVALS_TS,
 };
 
 const byId = (topics: Record<string, PracticeContent[]>) => new Map(Object.values(topics).flatMap((list) => list.map((c) => [c.id, c] as const)));
@@ -160,6 +192,7 @@ export const C_TOPICS: Record<string, PracticeContent[]> = {
 const BY_LANGUAGE: Partial<Record<CodeLanguage, Map<number, PracticeContent>>> = {
   python: byId(PYTHON_TOPICS),
   javascript: byId(JS_TOPICS),
+  typescript: byId(TS_TOPICS),
   java: byId(JAVA_TOPICS),
   cpp: byId(CPP_TOPICS),
   c: byId(C_TOPICS),

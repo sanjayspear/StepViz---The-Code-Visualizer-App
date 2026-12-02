@@ -26,6 +26,7 @@ import { answerCode, answerFor } from '../../practice/answers';
 import type { WorkedAnswer } from '../../practice/answers/types';
 import { pythonRunner } from '../../runner/pythonRunner';
 import { checkJavaScript } from '../../runner/jsRunner';
+import { checkTypeScript } from '../../runner/tsRunner';
 import { checkJavaProgram } from '../../runner/javaRunner';
 import { checkCppProgram } from '../../runner/cppRunner';
 import type { CheckResult, CheckTestResult } from '../../runner/protocol';
@@ -391,6 +392,7 @@ function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: numbe
       const spec = JSON.stringify({ tests: content.tests, forbid: content.forbid });
       const r =
         language === 'javascript' ? await checkJavaScript(code, spec)
+        : language === 'typescript' ? await checkTypeScript(code, spec)
         : language === 'java' ? await checkJavaProgram(code, spec)
         : language === 'cpp' || language === 'c' ? await checkCppProgram(code, spec, language)
         : await pythonRunner.check(code, spec);
