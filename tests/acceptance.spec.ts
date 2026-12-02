@@ -482,17 +482,8 @@ test.describe('16. Colors, fonts and copy match sections 2 to 6', () => {
 
     // Right column and language strip
     await expect(page.locator('.features__title')).toHaveText('What you will see');
-    await expect(page.locator('.feature-card__title')).toHaveText([
-      'The running line, highlighted',
-      'Variables and calls as boxes',
-      'Explained like you are new',
-    ]);
-    await expect(page.locator('.feature-card__text')).toHaveText([
-      'A marker walks through your code exactly like the computer does.',
-      'Watch values change, arrays swap, and function calls stack up and unwind.',
-      'Each step has a plain-English reason and an everyday real-life comparison.',
-    ]);
-    for (const tile of await page.locator('.feature-card__icon').all()) expect(await style(tile, 'width')).toBe('44px');
+    // The spec's three text cards were replaced by a live Factorial preview (owner, 2026-12-02; tests/preview-app.spec.ts).
+    await expect(page.getByTestId('live-preview')).toBeVisible();
     await expect(page.locator('.lang-strip__label')).toHaveText('Language support');
     await expect(page.locator('.pill')).toHaveText([
       'Python · exact trace',
