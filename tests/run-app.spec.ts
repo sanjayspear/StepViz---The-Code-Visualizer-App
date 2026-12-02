@@ -156,3 +156,33 @@ test('the Output panel is a code area (light / dark) and fits a phone', async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: `${SHOTS}/phone.png`, fullPage: true });
 });
+
+test('slow phone connection: the first Python run says Python is loading (with seconds), then runs', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Pyodide's big files arrive slowly, like on a phone (the 1.5 s background preload is slowed too).
+  await page.route(/pyodide\/(pyodide\.asm\.wasm|python_stdlib\.zip)$/, async (route) => {
+    await new Promise((r) => setTimeout(r, 4000));
+    await route.continue();
+  });
+  await page.goto('./');
+  await setCode(page, 'python', 'print("ready")');
+  await run(page).click();
+  const status = page.getByTestId('run-status');
+  await expect(status).toContainText('Loading Python… This happens once per visit; on a phone it can take up to a minute.');
+  await expect(status).toContainText(/\(\d+ s\)/);
+  await expect(page.locator('.home-actions').getByRole('button', { name: 'Stop' })).toBeVisible();
+  await expect(page.getByTestId('run-text')).toHaveText('ready', { timeout: 60_000 });
+  // Loaded now: the next run is quick and just says Running… if anything.
+  await setCode(page, 'python', 'print("again")');
+  await run(page).click();
+  await expect(page.getByTestId('run-text')).toHaveText('again', { timeout: 10_000 });
+});
+
+test('Python that can\'t load shows a message instead of waiting for ever', async ({ page }) => {
+  await page.route(/pyodide\//, (route) => route.abort());
+  await page.goto('./');
+  await setCode(page, 'python', 'print("x")');
+  await run(page).click();
+  await expect(page.getByTestId('run-error')).toContainText(/could not (start|load)/, { timeout: 30_000 });
+  await expect(run(page)).toBeVisible();
+});

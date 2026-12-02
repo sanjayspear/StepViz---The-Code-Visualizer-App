@@ -856,7 +856,16 @@ Playwright tests. Static build for GitHub Pages.
   "Line N: <the visualiser's plain-English sentence>" and the raw message;
   "Stopped after 5 seconds. Your program may be in an endless loop."; "Stopped:
   a function kept calling itself too many times. ..."; "Stopped." after Stop.
-  Nothing stored or sent. No "Visualize this" link in the panel (optional in
+  Phones (owner's report: Run "keeps showing Running" on mobile): the first
+  Python run waits for Pyodide (about 6.4 MB compressed: 15 s on an emulated
+  phone, 4x slower CPU and 4 Mbit/s; then 0.07 s per run). While it loads the
+  panel says "Loading Python… This happens once per visit; on a phone it can
+  take up to a minute." with a seconds counter from 2 s ("Running… (3 s)"
+  otherwise), Stop works, and waiting for the load has its own limit
+  (MAX_LOAD_SECONDS = 120): "Python could not load on this device. Check the
+  internet connection, then press Run again." (before, a load that never
+  finished left Run waiting for ever). JavaScript 0.8 s, Java / C++ 1.8 s on
+  the same emulated phone. Nothing stored or sent. No "Visualize this" link in the panel (optional in
   the brief; Visualize is right beside Run). Tests: tests/run-app.spec.ts (each
   of the six languages: print, syntax error with its line, endless loop; Run
   this answer in each; input, no step cap, crash text, Clear, Stop,

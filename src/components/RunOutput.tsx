@@ -2,14 +2,29 @@
 // What the program printed; an error in its own box marked with an icon and the word "Error" (not
 // color alone), with the line and the plain-English sentence the visualiser uses. It is a code area,
 // so it follows the light / dark code choice.
+import { useEffect, useState } from 'react';
 import type { RunView } from '../hooks/useRun';
-import { MAX_SECONDS } from '../runner/pythonRunner';
+import { MAX_SECONDS, pythonRunner } from '../runner/pythonRunner';
 import { errorSentence, rawErrorText } from '../trace/explain';
 import './RunOutput.css';
 
 export const TIMEOUT_MESSAGE = `Stopped after ${MAX_SECONDS} seconds. Your program may be in an endless loop.`;
 export const TOO_DEEP_MESSAGE = 'Stopped: a function kept calling itself too many times. Check that it has a case where it stops.';
 export const EMPTY_MESSAGE = 'The program finished and printed nothing.';
+export const LOADING_PYTHON = 'Loading Python… This happens once per visit; on a phone it can take up to a minute.';
+
+/** Seconds since a run started (shown after a couple of seconds, so a slow phone never looks stuck). */
+function useSeconds(active: boolean): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    setSeconds(0);
+    const started = Date.now();
+    const t = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(t);
+  }, [active]);
+  return active ? seconds : 0;
+}
 
 function ErrorIcon() {
   return (
@@ -36,9 +51,18 @@ function ErrorBox({ lines }: { lines: string[] }) {
 }
 
 export function RunOutput({ view, onClear, inputHint }: { view: RunView; onClear: () => void; inputHint?: string }) {
+  const seconds = useSeconds(view.state === 'running');
   let body: React.ReactNode;
   if (view.state === 'running') {
-    body = <p className="run-output__note">Running…</p>;
+    // Python's first run waits for Pyodide (about 6 MB) to download and start: say so.
+    const loading = view.language === 'python' && !pythonRunner.isReady;
+    const counter = seconds >= 2 ? ` (${seconds} s)` : '';
+    body = (
+      <p className="run-output__note" data-testid="run-status">
+        {loading ? LOADING_PYTHON : 'Running…'}
+        {counter}
+      </p>
+    );
   } else if (view.state === 'needs-input') {
     body = <p className="run-output__note">{inputHint ?? 'Your program reads input: type it in the box, then press Run again.'}</p>;
   } else {

@@ -5,6 +5,9 @@ import type { AnalyzeResult, CheckResult, ExecResult, FromWorker, RawRunResult, 
 
 export const MAX_STEPS = 2000;
 export const MAX_SECONDS = 5;
+/** Longest wait for Pyodide to download and start (a slow phone connection) before Run gives up. */
+export const MAX_LOAD_SECONDS = 120;
+export const LOAD_FAILED_MESSAGE = 'Python could not load on this device. Check the internet connection, then press Run again.';
 /** Extra time before the watchdog kills the worker. */
 const WATCHDOG_GRACE_MS = 1500;
 
@@ -118,22 +121,30 @@ export class PythonRunner {
       this.reset();
       void this.load().catch(() => {});
     };
-    const done = new Promise<ExecResult | { status: 'stopped'; output: '' }>((resolve, reject) => {
+    const done = new Promise<ExecResult | { status: 'stopped'; output: '' }>((resolve) => {
       finish = (r) => {
         if (settled) return;
         settled = true;
         window.clearTimeout(timer);
         resolve(r);
       };
+      // Waiting for Pyodide has its own limit, so a load that never finishes can't leave Run waiting.
+      const loadTimer = window.setTimeout(() => {
+        if (settled || this.isReady) return;
+        finish({ status: 'runtime-error', output: '', error: { line: null, message: LOAD_FAILED_MESSAGE } });
+        this.reset();
+      }, MAX_LOAD_SECONDS * 1000);
       this.load().then(() => {
+        window.clearTimeout(loadTimer);
         if (settled) return;
         timer = window.setTimeout(() => {
           finish({ status: 'timeout', output: '' });
           restart();
         }, MAX_SECONDS * 1000 + WATCHDOG_GRACE_MS);
         this.request<ExecResult>((id) => ({ type: 'exec', id, source, inputs, maxSeconds: MAX_SECONDS })).then(finish, () => {});
-      }, (e) => {
-        if (!settled) reject(e);
+      }, () => {
+        window.clearTimeout(loadTimer);
+        finish({ status: 'runtime-error', output: '', error: { line: null, message: LOAD_FAILED_MESSAGE } });
       });
     });
     return {

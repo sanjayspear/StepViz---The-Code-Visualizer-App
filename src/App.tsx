@@ -5,7 +5,7 @@ import { StepScreen } from './screens/Step/StepScreen';
 import { Practice } from './screens/Practice/Practice';
 import { HowItWorks } from './screens/HowItWorks/HowItWorks';
 import { parsePracticeHash, useHash } from './practice/route';
-import { pythonRunner } from './runner/pythonRunner';
+import { LOAD_FAILED_MESSAGE, MAX_LOAD_SECONDS, pythonRunner } from './runner/pythonRunner';
 import { useRun } from './hooks/useRun';
 import { checkSource, getTrace } from './trace/getTrace';
 import type { Trace } from './trace/types';
@@ -185,7 +185,14 @@ export default function App() {
     const language = codeLanguage;
     const t = runner.begin(language);
     try {
-      const check = await checkSource(code, language);
+      const check = await Promise.race([
+        checkSource(code, language),
+        new Promise<'slow'>((resolve) => window.setTimeout(() => resolve('slow'), MAX_LOAD_SECONDS * 1000)),
+      ]);
+      if (check === 'slow') {
+        runner.show(t, language, { status: 'runtime-error', output: '', error: { line: null, message: LOAD_FAILED_MESSAGE } });
+        return;
+      }
       if (!check.ok) {
         runner.show(t, language, { status: 'syntax-error', output: '', error: { line: check.line, message: check.message } });
         return;
