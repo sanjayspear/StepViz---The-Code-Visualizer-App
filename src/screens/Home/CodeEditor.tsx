@@ -1,22 +1,20 @@
-// CodeMirror 6 editor for the Home screen. Plain text look (no syntax colors),
-// as in the Screen 1 screenshot; Python indentation rules for typing.
-import { useEffect, useRef } from 'react';
+// CodeMirror 6 editor (Home and the Practice question page). Owner, 2026-12-02: VS Code-like
+// editor, dark theme: syntax colors (src/code/highlight.ts), a line-number gutter with the cursor's
+// line brighter, and a minimap on the right for long code (src/code/Minimap.tsx).
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Compartment, EditorState } from '@codemirror/state';
-import { EditorView, keymap, drawSelection } from '@codemirror/view';
+import { EditorView, keymap, drawSelection, lineNumbers, highlightActiveLineGutter } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { indentOnInput } from '@codemirror/language';
-import { python } from '@codemirror/lang-python';
-import { javascript } from '@codemirror/lang-javascript';
-import { java } from '@codemirror/lang-java';
-import { cpp } from '@codemirror/lang-cpp';
+import { indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import type { CodeLanguage } from '../../examples';
+import { codeHighlighter, highlightLines, languageSupport, type Token } from '../../code/highlight';
+import { Minimap } from '../../code/Minimap';
 
-const languageFor = (lang: CodeLanguage) =>
-  lang === 'javascript' ? javascript() : lang === 'typescript' ? javascript({ typescript: true }) : lang === 'java' ? java() : lang === 'cpp' || lang === 'c' ? cpp() : python();
+const languageFor = languageSupport;
 
 interface Props {
   value: string;
-  /** Indentation rules for typing; no syntax colors either way. */
+  /** Syntax colors and indentation rules for typing. */
   language?: CodeLanguage;
   onChange: (value: string) => void;
   ariaLabel: string;
@@ -32,9 +30,9 @@ const theme = EditorView.theme(
       borderRadius: '12px',
       fontSize: '15px',
     },
+    // The focus ring goes round the whole editor box, minimap included (src/styles/code.css).
     '&.cm-focused': {
-      outline: 'var(--focus-ring)',
-      outlineOffset: '2px',
+      outline: 'none',
     },
     '.cm-scroller': {
       fontFamily: 'var(--font-mono)',
@@ -44,12 +42,32 @@ const theme = EditorView.theme(
       lineHeight: 'var(--line-height-code)',
       overflow: 'auto',
     },
+    '.cm-gutters': {
+      backgroundColor: 'var(--color-code-bg)',
+      color: 'var(--color-code-muted)',
+      border: 'none',
+      borderRadius: '12px 0 0 12px',
+    },
+    '.cm-lineNumbers .cm-gutterElement': {
+      padding: '0 8px 0 14px',
+      minWidth: '40px',
+    },
+    // Phones: a narrower gutter, so a line keeps its room.
+    '@media (max-width: 899px)': {
+      '.cm-lineNumbers .cm-gutterElement': { padding: '0 4px 0 8px', minWidth: '24px' },
+      '.cm-line': { padding: '0 10px 0 4px' },
+    },
+    // The line the cursor is on: its number brighter (VS Code style).
+    '.cm-activeLineGutter': {
+      backgroundColor: 'transparent',
+      color: 'var(--color-code-text)',
+    },
     '.cm-content': {
       padding: '16px 0',
       caretColor: 'var(--color-code-text)',
     },
     '.cm-line': {
-      padding: '0 18px',
+      padding: '0 18px 0 8px',
     },
     '.cm-cursor, .cm-dropCursor': {
       borderLeftColor: 'var(--color-code-text)',
@@ -64,6 +82,19 @@ const theme = EditorView.theme(
 
 export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python' }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  // For the minimap: the editor's scroller, its colored lines and the cursor's line.
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const [mapLines, setMapLines] = useState<Token[][]>([]);
+  const [cursorLine, setCursorLine] = useState(1);
+  const [mapShown, setMapShown] = useState(false);
+  const languageRef = useRef(language);
+  languageRef.current = language;
+  const mapTimer = useRef<number | undefined>(undefined);
+  const refreshMap = useCallback((doc: string) => {
+    window.clearTimeout(mapTimer.current);
+    mapTimer.current = window.setTimeout(() => setMapLines(highlightLines(doc, languageRef.current)), 120);
+  }, []);
   const view = useRef<EditorView | null>(null);
   const langCompartment = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
@@ -85,18 +116,26 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
           drawSelection(),
           indentOnInput(),
           langCompartment.current.of(languageFor(language)),
+          syntaxHighlighting(codeHighlighter),
+          lineNumbers(),
+          highlightActiveLineGutter(),
           EditorState.tabSize.of(4),
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of(contentAttrs),
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !settingValue.current) onChangeRef.current(u.state.doc.toString());
+            if (u.docChanged) refreshMap(u.state.doc.toString());
+            if (u.selectionSet || u.docChanged) setCursorLine(u.state.doc.lineAt(u.state.selection.main.head).number);
           }),
           theme,
         ],
       }),
     });
     view.current = v;
+    setScroller(v.scrollDOM);
+    setMapLines(highlightLines(value, language));
     return () => {
+      window.clearTimeout(mapTimer.current);
       v.destroy();
       view.current = null;
     };
@@ -106,6 +145,7 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
 
   useEffect(() => {
     view.current?.dispatch({ effects: langCompartment.current.reconfigure(languageFor(language)) });
+    if (view.current) setMapLines(highlightLines(view.current.state.doc.toString(), language));
   }, [language]);
 
   // Replace the text when it changes from outside (an example chip was clicked).
@@ -123,5 +163,10 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
     }
   }, [value]);
 
-  return <div ref={host} className="code-editor" />;
+  return (
+    <div ref={wrap} className={`code-editor${mapShown ? ' code-editor--minimap' : ''}`}>
+      <div ref={host} className="code-editor__cm" />
+      <Minimap scroller={scroller} area={wrap.current} lines={mapLines} markLine={cursorLine} onShowChange={setMapShown} />
+    </div>
+  );
 }

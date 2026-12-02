@@ -31,6 +31,8 @@ import { checkJavaProgram } from '../../runner/javaRunner';
 import { checkCppProgram } from '../../runner/cppRunner';
 import type { CheckResult, CheckTestResult } from '../../runner/protocol';
 import { CodeEditor } from '../Home/CodeEditor';
+import { highlightLines } from '../../code/highlight';
+import { colored } from '../../code/Colored';
 import './Practice.css';
 
 /** Show a Python answer in the visualiser; gives back a message when it can't. */
@@ -592,7 +594,17 @@ function WorkedAnswerPanel(props: {
           <h3>The answer in {langName}, line by line</h3>
           <p className="practice-muted">The comments explain the key lines.</p>
           <pre className="practice-answer__code" tabIndex={0} aria-label={`Worked answer in ${langName}`}>
-            <code>{code}</code>
+            <code>
+              {highlightLines(code.replace(/\n+$/, ''), language).map((line, i) => (
+                <span key={i} className="code-row">
+                  <span className="code-row__num" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  {colored(line)}
+                  {'\n'}
+                </span>
+              ))}
+            </code>
           </pre>
           {note && <p className="practice-answer__note">{note}</p>}
           {answer.noVisualize ? (

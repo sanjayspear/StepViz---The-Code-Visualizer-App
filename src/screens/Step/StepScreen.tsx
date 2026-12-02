@@ -1,12 +1,14 @@
 // Screen 2: Step-through (spec section 3), and its phone layout, Screen 4
 // (spec section 5), below 900 px wide. Reads only the Trace JSON.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { ShareButton } from '../../components/ShareButton';
 import { usePlayback } from '../../hooks/usePlayback';
 import { useBeginnerMode } from '../../hooks/useBeginnerMode';
 import { useQuizMode } from '../../hooks/useQuizMode';
 import { questionFor, type Question } from '../../quiz/questions';
+import { highlightLines } from '../../code/highlight';
+import { colored } from '../../code/Colored';
 import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import type { Trace, TraceFrame } from '../../trace/types';
 import { shareUrl, type SharedRun } from '../../share/shareLink';
@@ -83,6 +85,8 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   const listView = trace.listView;
   const nextPass = passStarts(trace).find((k) => k > pb.index);
   const lines = trace.source.split('\n');
+  // Syntax colors, worked out once per program (the same colors as the editor).
+  const tokens = useMemo(() => highlightLines(trace.source, trace.language), [trace.source, trace.language]);
   const output = step.output.replace(/\n$/, '');
   const errorText = step.error ? rawErrorText(step.error) : '';
   const showLife = beginner && step.explain.life !== '';
@@ -308,12 +312,12 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                     {question?.kind === 'line' ? (
                       <button type="button" className="code-line__pick" onClick={() => answer(i + 1)} aria-label={`Line ${i + 1}: ${text.trim() || 'blank'}`}>
                         <span className="code-line__num">{i + 1}</span>
-                        <span className="code-line__text">{text}</span>
+                        <span className="code-line__text">{colored(tokens[i])}</span>
                       </button>
                     ) : (
                       <>
                         <span className="code-line__num">{i + 1}</span>
-                        <span className="code-line__text">{text}</span>
+                        <span className="code-line__text">{colored(tokens[i])}</span>
                       </>
                     )}
                   </li>

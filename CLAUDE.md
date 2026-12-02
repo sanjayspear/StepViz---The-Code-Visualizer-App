@@ -816,6 +816,28 @@ Playwright tests. Static build for GitHub Pages.
   "7 is put in at position 1 of xs.", "1 is taken out of xs at position 0.",
   "xs is emptied: it has no items now." List methods (append, push, pop, sort...)
   count as changes (assign kind).
+- VS Code-like code areas (ED1, 2026-12-02, owner's brief; a change from the
+  spec's plain-text code look). Syntax colors in every language (Python,
+  JavaScript, TypeScript, Java, C++, C) from CodeMirror's own parsers:
+  src/code/highlight.ts maps lezer tags to classes tok-keyword / string /
+  number / comment (italic) / function / type / operator / punctuation /
+  property, colors in tokens.css (--tok-*) and src/styles/code.css, each AA
+  on #17172B and on the running line #34347A. The editor (Home, Practice)
+  uses them through syntaxHighlighting; the step view (Screens 2-3) and
+  worked answers tokenise once per program (highlightLines) and keep the
+  running-line overlay. Line numbers: a CodeMirror gutter in the editor
+  (cursor's line brighter; narrower on phones), the step view's numbers
+  (running line #E8E8F4, others #9A9AB8), worked answers gain numbers; none
+  can be selected or copied. Minimap (src/code/Minimap.tsx, a canvas, no
+  library): editor only (the step view's code does not scroll on its own),
+  72 px on the right, colored lines, the cursor's line marked, a shaded box
+  for the part in view, click or drag to scroll; only when the code is
+  longer than the editor, the editor is 560 px wide or more, and not on
+  phones. The focus ring goes round the editor and its minimap. No new
+  download: @lezer/highlight 1.2.5 (MIT) was already bundled by CodeMirror
+  and is now listed. Main bundle 2,900.8 -> 2,917.2 kB (784.0 -> 788.9 kB
+  gzip), CSS 38.6 -> 39.9 kB; a 1,283-step program opens in the same time.
+  Tests: tests/editor-app.spec.ts (and ligatures-app.spec.ts).
 - TypeScript (TS1, 2026-12-02; owner: "everywhere", "check types like tsc";
   not in the spec). Visualiser: "TypeScript" in the language select (after
   JavaScript), strip pill "TypeScript · exact trace", the four examples are

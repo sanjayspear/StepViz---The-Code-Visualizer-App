@@ -168,6 +168,11 @@
   color: var(--color-code-muted);
 }
 
+/* The running line's number is brighter (VS Code style); the others stay muted. */
+.code-line--active .code-line__num {
+  color: var(--color-code-text);
+}
+
 .code-line__text {
   padding: 0 18px 0 16px;
   color: var(--color-code-text);

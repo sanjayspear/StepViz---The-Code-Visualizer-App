@@ -31,6 +31,18 @@
   --color-error-text: #8a1c12;       /* Error text */
   --color-bar: #a5a0e8;              /* List bars not being compared (Screen 3 screenshot) */
 
+  /* Syntax colors, VS Code style (owner, 2026-12-02; src/code/highlight.ts). Each passes WCAG AA
+     on the code panel #17172B and on the running-line color #34347A. */
+  --tok-keyword: #e19be0;
+  --tok-string: #f0a884;
+  --tok-number: #f2cf7a;
+  --tok-comment: #a3a8c3;
+  --tok-function: #82bfff;
+  --tok-type: #5fd8bc;
+  --tok-operator: #8bddf5;
+  --tok-punctuation: #c3c6de;
+  --tok-property: #a8dcff;
+
   /* Fonts */
   --font-heading: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;

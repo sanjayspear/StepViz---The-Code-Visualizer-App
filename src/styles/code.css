@@ -1,0 +1,85 @@
+/* Syntax colors for code (src/code/highlight.ts gives each token one of these classes), the same in
+   the editor, the step view and the worked answers. Plain names (variables) keep the code text color. */
+.tok-keyword {
+  color: var(--tok-keyword);
+}
+
+.tok-string {
+  color: var(--tok-string);
+}
+
+.tok-number {
+  color: var(--tok-number);
+}
+
+.tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+
+.tok-function {
+  color: var(--tok-function);
+}
+
+.tok-type {
+  color: var(--tok-type);
+}
+
+.tok-operator {
+  color: var(--tok-operator);
+}
+
+.tok-punctuation {
+  color: var(--tok-punctuation);
+}
+
+.tok-property {
+  color: var(--tok-property);
+}
+
+/* Line numbers are not part of the code: selecting and copying code leaves them out. */
+.code-line__num,
+.code-row__num,
+.cm-gutters {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The editor with its minimap: the minimap sits on the right edge, inside the dark editor box. */
+.code-editor {
+  position: relative;
+  border-radius: 12px;
+}
+
+/* Visible 2 px accent focus ring (section 5) round the editor and its minimap. */
+.code-editor:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.code-editor--minimap .cm-editor {
+  margin-right: 72px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.minimap {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: block;
+  border-left: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 0 12px 12px 0;
+  background: var(--color-code-bg);
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* Line numbers in read-only code blocks (worked answers): muted, not copied. */
+.code-row__num {
+  display: inline-block;
+  min-width: 2ch;
+  margin-right: 14px;
+  text-align: right;
+  color: var(--color-code-muted);
+}

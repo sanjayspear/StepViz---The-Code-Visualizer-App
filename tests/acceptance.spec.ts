@@ -533,7 +533,9 @@ test.describe('16. Colors, fonts and copy match sections 2 to 6', () => {
     expect(await style(page.locator('.code-line').first(), 'height')).toBe('40px');
     expect(await style(page.locator('.code-line__text').first(), 'font-family')).toContain('JetBrains Mono');
     expect(await style(page.locator('.code-line').first(), 'font-size')).toBe('16px');
-    expect(await style(page.locator('.code-line__num').first(), 'color')).toBe('rgb(154, 154, 184)');
+    // Line numbers #9A9AB8; the running line's number is brighter (owner, 2026-12-02: VS Code style).
+    expect(await style(page.locator('.code-line__num').nth(1), 'color')).toBe('rgb(154, 154, 184)');
+    expect(await style(page.locator('.code-line--active .code-line__num'), 'color')).toBe('rgb(232, 232, 244)');
     const hl = page.locator('.code-lines__highlight');
     expect(await style(hl, 'background-color')).toBe('rgb(52, 52, 122)');
     expect(await style(hl, 'border-left')).toBe('4px solid rgb(255, 216, 77)');
