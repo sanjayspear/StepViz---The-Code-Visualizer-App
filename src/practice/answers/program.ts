@@ -28,7 +28,7 @@ function header(line: string, language: CodeLanguage): { name: string; kind: 'fu
   }
   const c = CLASS.exec(t);
   if (c) return { name: c[1], kind: 'class' };
-  const f = (language === 'javascript' ? JS_FN : C_FN).exec(t);
+  const f = (language === 'javascript' || language === 'typescript' ? JS_FN : C_FN).exec(t);
   return f && !/^(if|for|while|switch|return)\b/.test(t) ? { name: f[1], kind: 'function' } : null;
 }
 

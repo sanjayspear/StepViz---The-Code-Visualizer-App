@@ -22,7 +22,7 @@ import { DAILY_GOAL, usePracticeProgress, type Progress } from '../../practice/p
 import { go, listHref, practiceHomeHref, questionHref, toggleDifficulty, type PracticeRoute } from '../../practice/route';
 import type { CodeLanguage } from '../../examples';
 import { contentFor } from '../../practice/content';
-import { answerCode, answerFor } from '../../practice/answers';
+import { answerCode, answerFor, noteFor } from '../../practice/answers';
 import type { WorkedAnswer } from '../../practice/answers/types';
 import { pythonRunner } from '../../runner/pythonRunner';
 import { checkJavaScript } from '../../runner/jsRunner';
@@ -567,7 +567,7 @@ function WorkedAnswerPanel(props: {
   onVisualize: () => void;
 }) {
   const { answer, code, language, langName, open, onToggle, busy, onVisualize } = props;
-  const note = answer.notes?.[language];
+  const note = noteFor(answer, language);
   return (
     <section className="practice-answer" aria-labelledby="practice-answer-title">
       <div className="practice-answer__bar">

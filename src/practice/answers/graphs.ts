@@ -1,11 +1,11 @@
 // Worked answers (P3) for graphs. The code of each language comes from ./code/graphs.ts (generated from
 // the reference solutions); these are the explanations and the key-line comments. Each answer is checked
-// against the question's tests in tests/practice-answers.spec.ts. Python, JavaScript and Java only
-// (owner, 2026-12-02): C++ shows no worked answer for this topic.
+// against the question's tests in tests/practice-answers.spec.ts. Python, JavaScript, TypeScript and
+// Java only (owner, 2026-12-02): C++ shows no worked answer for this topic.
 import type { CodeLanguage } from '../../examples';
 import type { WorkedAnswer } from './types';
 
-const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'java'];
+const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'typescript', 'java'];
 
 const ANSWERS: WorkedAnswer[] = [
   {
@@ -153,7 +153,7 @@ const ANSWERS: WorkedAnswer[] = [
     idea: 'Colour a node 0, then give each of its neighbours the other colour, and spread out from there. If two neighbours ever end up with the same colour, two colours are not enough. The graph can be in pieces, so start again from every node not coloured yet. Like seating guests at two tables so no two who argue sit at the same one.',
     steps: ['Go through every node; skip those already coloured.', 'Colour it 0 and spread out with a stack.', 'An uncoloured neighbour gets the other colour; a neighbour with the same colour means false.', 'If nothing clashes, return true.'],
     keyLines: [
-      { match: 'colour\\[v\\] = 1 - colour\\[u\\]|colour.set\\(v, 1 - colour.get\\(u\\)\\)', say: 'a neighbour gets the other colour' },
+      { match: 'colour\\[v\\] = 1 - colour\\[u\\]|colour.set\\(v, 1 - colour.get\\(u\\)!?\\)', say: 'a neighbour gets the other colour' },
       { match: 'elif colour\\[v\\] == colour\\[u\\]|else if \\(colour.get\\(v\\) === colour.get\\(u\\)\\)|else if \\(colour\\[v\\] == colour\\[u\\]\\)', say: 'two neighbours with the same colour: it can\'t be done' },
     ],
     traps: ['The graph can be in several pieces: check every one.', 'A loop with an odd number of nodes can\'t be coloured with two colours.'],

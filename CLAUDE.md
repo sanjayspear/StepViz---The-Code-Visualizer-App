@@ -87,8 +87,8 @@ Phase 2 so far:
   Same trace shape, caps, crash and list rules as Python. JavaScript versions of the
   four examples; only Factorial has hand-written explanations (section 6 texts
   adapted).
-- Language select: Python, JavaScript, Java, C++, C — all exact traces; the strip
-  shows a green "· exact trace" pill for each (no yellow pill left).
+- Language select: Python, JavaScript, TypeScript, Java, C++, C — all exact traces; the
+  strip shows a green "· exact trace" pill for each (no yellow pill left).
 
 Not built: the items above, accounts ("Sign in" shows "Coming soon").
 The UI reads only the trace JSON (section 7, `src/trace/types.ts`) so those can be added later.
@@ -854,7 +854,15 @@ Playwright tests. Static build for GitHub Pages.
   In the app, Run tests type-checks first (a type mistake shows like a
   syntax error), then runs the JavaScript harness on the blanked code.
   Q177's parameter is isBad (the JavaScript starter says is_bad); Q29
-  returns a Map. Next: TS3 worked answers.
+  returns a Map.
+  TS3 (worked answers, all 320): the TypeScript code is the typed reference
+  solution without the node class the starter has (src/practice/answers/
+  code/typescript.ts, generated from tests/practice/ts/); the explanations
+  are the shared ones; a key-line comment for JavaScript is for TypeScript
+  too; a JavaScript note is shown for TypeScript with "JavaScript" read as
+  "TypeScript" (noteFor). Q236-320 now list Python, JavaScript, TypeScript
+  and Java. tests/practice-answers.spec.ts type-checks each whole answer
+  program (starter + answer) and runs its tests.
 - Predict the next step quiz (Q1, 2026-12-02; spec Phase 3, only named there).
   Owner's choices: a "Quiz mode: off/on" button on the step screen (desktop:
   between Share link and Beginner mode; loops view and phones: in the ⋮ menu),

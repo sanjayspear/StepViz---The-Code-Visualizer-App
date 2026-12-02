@@ -4,6 +4,7 @@
 import type { CodeLanguage } from '../../examples';
 import { contentFor } from '../content';
 import { answerProgram } from './program';
+import { TS_CODE } from './code/typescript';
 import type { AnswerCode, WorkedAnswer } from './types';
 import { BASICS_MATH_ANSWERS } from './basics-math';
 import { CODE as BASICS_MATH_CODE } from './code/basics-math';
@@ -42,6 +43,11 @@ export function answerFor(id: number): WorkedAnswer | undefined {
   return BY_ID.get(id);
 }
 
+/** The answer's note for one language; TypeScript reads the JavaScript note (same code, with types). */
+export function noteFor(a: WorkedAnswer, language: CodeLanguage): string | undefined {
+  return a.notes?.[language] ?? (language === 'typescript' ? a.notes?.javascript?.replace(/\bJavaScript\b/g, 'TypeScript') : undefined);
+}
+
 /** A comment at the end of a line, in the language's own way. */
 function withComment(line: string, say: string, language: CodeLanguage): string {
   return language === 'python' ? `${line}  # ${say}` : `${line} // ${say}`;
@@ -52,12 +58,14 @@ export function answerSource(a: WorkedAnswer, language: CodeLanguage): { code: s
   if (a.languages && !a.languages.includes(language)) return null;
   const own = a.code?.[language];
   const generated = CODE[a.id];
-  const code = own ?? generated?.code[language];
+  // TypeScript: the typed reference solution (code/typescript.ts); it is the JavaScript answer with types.
+  const code = own ?? (language === 'typescript' ? TS_CODE[a.id] : generated?.code[language]);
   if (!code) return null;
   const lines = code.split('\n');
   const missed: string[] = [];
   for (const k of a.keyLines ?? []) {
-    if (k.langs && !k.langs.includes(language)) continue;
+    // A comment for JavaScript is for TypeScript too: the same code, with types.
+    if (k.langs && !k.langs.includes(language) && !(language === 'typescript' && k.langs.includes('javascript'))) continue;
     const re = new RegExp(k.match);
     const comment = language === 'python' ? /#/ : /\/\//;
     const i = lines.findIndex((l) => re.test(l) && !comment.test(l.replace(/"[^"]*"|'[^']*'/g, '')));

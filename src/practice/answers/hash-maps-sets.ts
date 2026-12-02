@@ -158,7 +158,7 @@ export const HASH_MAPS_SETS_ANSWERS: WorkedAnswer[] = [
     idea: 'If the running total is the same at two positions, the numbers in between add up to 0. Remember the first position where each running total appeared (total 0 at position -1); when a total comes again, the run in between is a zero-sum run. Like a walk that returns to the same height: the path in between went up and down by the same amount.',
     steps: ['Remember that a total of 0 happened at position -1.', 'For each position: add the number to the running total.', 'If this total was seen, the run since its first position adds up to 0: compare its length with the best.', 'Otherwise remember this position as its first.'],
     keyLines: [
-      { match: 'in first|first.has|containsKey|first.count', say: 'the same total again: everything in between adds up to 0', langs: ['python', 'javascript', 'java', 'cpp'] },
+      { match: 'in first|first.has|containsKey|first.count|at !== undefined', say: 'the same total again: everything in between adds up to 0', langs: ['python', 'javascript', 'java', 'cpp'] },
       { match: 'total == 0', say: 'the run from i to j adds up to 0', langs: ['c'] },
     ],
     traps: ['Keep the first position of each total, not the last: that gives the longest run.', 'No zero-sum run gives 0.'],

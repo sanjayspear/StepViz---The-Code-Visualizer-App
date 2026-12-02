@@ -16,9 +16,15 @@ import { checkCppAnswer } from '../src/practice/cppHarness';
 import { runJava } from '../src/runner/java/interpreter';
 import { runCpp } from '../src/runner/cpp/interpreter';
 import { createParser } from '../src/runner/treeSitter';
+import { compileTs, type TsLibFiles } from '../src/runner/ts/compile';
+import { readdirSync } from 'node:fs';
 import type { CheckResult } from '../src/runner/protocol';
 
-const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'java', 'cpp', 'c'];
+const tsLibDir = join(import.meta.dirname, '../node_modules/typescript/lib');
+const TS_LIBS: TsLibFiles = {};
+for (const f of readdirSync(tsLibDir)) if (/^lib\.(es5|es20\d\d|decorators)[\w.]*\.d\.ts$/.test(f) && !f.includes('.full.')) TS_LIBS[f] = readFileSync(join(tsLibDir, f), 'utf8');
+
+const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'typescript', 'java', 'cpp', 'c'];
 const engine = 'node_modules/web-tree-sitter/web-tree-sitter.wasm';
 let java: Parser;
 let cpp: Parser;
@@ -39,6 +45,12 @@ function check(language: CodeLanguage, source: string, content: PracticeContent)
   const spec = { tests: content.tests, forbid: content.forbid as JsForbid | undefined };
   if (language === 'python') return JSON.parse(checkPy(source, JSON.stringify(spec), 5));
   if (language === 'javascript') return checkJs(source, spec, { maxSeconds: 5 });
+  if (language === 'typescript') {
+    // The whole answer program (starter + answer) passes TypeScript's strict check, then the tests.
+    const compiled = compileTs(source, TS_LIBS);
+    if (!compiled.ok) return { status: 'syntax-error', results: [], error: compiled.error };
+    return checkJs(compiled.js, spec, { maxSeconds: 5 });
+  }
   if (language === 'java') return checkJavaAnswer(java, source, spec, { maxSeconds: 10 });
   return checkCppAnswer(language === 'c' ? c : cpp, source, spec, { maxSeconds: 10, dialect: language === 'c' ? 'c' : 'cpp' });
 }
@@ -78,7 +90,7 @@ for (const a of ANSWERS) {
       for (const t of r.results) expect(t.passed, `${t.call}: expected ${t.expected}, got ${t.got} ${t.problem ?? ''} ${t.message ?? ''}`).toBe(true);
       // Only the language's own words in the code.
       if (language !== 'python') expect(source!.replace(/\/\/.*$/gm, '')).not.toMatch(/\bdef \w+\(|\bself\b|\bTrue\b|\bFalse\b|\bNone\b/);
-      if (language === 'javascript' || language === 'python' || a.noVisualize) return; // their visualisers are checked in the app's own tests
+      if (language === 'javascript' || language === 'typescript' || language === 'python' || a.noVisualize) return; // their visualisers are checked in the app's own tests
       const shown =
         language === 'java' ? runJava(java.parse(source!)!, { maxSteps: 2000, maxSeconds: 5 }) : runCpp((language === 'c' ? c : cpp).parse(source!)!, { maxSteps: 2000, maxSeconds: 5, dialect: language === 'c' ? 'c' : 'cpp' });
       expect(shown.status, JSON.stringify(shown.error)).toBe('ok');

@@ -1,11 +1,11 @@
 // Worked answers (P3) for trees-bst. The code of each language comes from ./code/trees-bst.ts (generated
 // from the reference solutions); these are the explanations and the key-line comments. Each answer is
-// checked against the question's tests in tests/practice-answers.spec.ts. Python, JavaScript and Java
-// only (owner, 2026-12-02): C++ shows no worked answer for this topic.
+// checked against the question's tests in tests/practice-answers.spec.ts. Python, JavaScript, TypeScript
+// and Java only (owner, 2026-12-02): C++ shows no worked answer for this topic.
 import type { CodeLanguage } from '../../examples';
 import type { WorkedAnswer } from './types';
 
-const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'java'];
+const LANGUAGES: CodeLanguage[] = ['python', 'javascript', 'typescript', 'java'];
 
 const ANSWERS: WorkedAnswer[] = [
   {

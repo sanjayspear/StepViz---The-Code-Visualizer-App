@@ -82,7 +82,7 @@ export const LINKED_LISTS_ANSWERS: WorkedAnswer[] = [
     id: 225,
     idea: 'Move a front pointer n + 1 steps ahead of a back pointer (both starting at a dummy node before the head). Then move both until the front falls off the end: the back pointer is just before the node to remove. Like two people holding a rope of fixed length walking along a line: when the front one reaches the end, the back one is a fixed distance from it.',
     steps: ['Put a dummy node before the head; front and back start there.', 'Move front n + 1 steps.', 'Move both until front is past the end.', 'Skip the node after back; return dummy.next.'],
-    keyLines: [{ match: 'back.next = back.next.next|slow.next = slow.next.next|slow->next = slow->next->next|back->next = back->next->next', say: 'this pointer is just before the node to remove: skip over it' }],
+    keyLines: [{ match: 'back.next = back.next!?.next|slow.next = slow.next.next|slow->next = slow->next->next|back->next = back->next->next', say: 'this pointer is just before the node to remove: skip over it' }],
     traps: ['Removing the head (n = length) works thanks to the dummy node.', 'One pass only: the gap between the pointers does the counting.'],
     speed: 'O(n) time and O(1) extra space.',
   },

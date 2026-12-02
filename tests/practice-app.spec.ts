@@ -355,8 +355,16 @@ test('worked answer: hidden until asked for, every part shown in the picked lang
   await page.getByRole('button', { name: /New code/ }).click();
   // Back on the question: looking at the answer did not tick it.
   await expect(page.locator('.practice-solved input')).not.toBeChecked();
-  // Trees & BST, Graphs, Dynamic programming and Sorting have worked answers in Python, JavaScript
-  // and Java only (owner, 2026-12-02): in C++ the question shows no panel.
+  // TypeScript: the typed answer, and a JavaScript note read for TypeScript (Q235).
+  await page.goto('./#/practice/q/235?from=linked-lists');
+  await page.locator('.practice-question select').selectOption('typescript');
+  await page.getByRole('button', { name: 'Show worked answer' }).click();
+  await expect(page.getByRole('heading', { name: 'The answer in TypeScript, line by line' })).toBeVisible();
+  await expect(page.locator('.practice-answer__code')).toContainText('function mergeKLists(lists: (ListNode | null)[]): ListNode | null {');
+  await expect(page.locator('.practice-answer')).toContainText('This answer merges the lists in pairs');
+  await expect(page.locator('.practice-answer')).not.toContainText('JavaScript');
+  // Trees & BST, Graphs, Dynamic programming and Sorting have worked answers in Python, JavaScript,
+  // TypeScript and Java only (owner, 2026-12-02): in C++ the question shows no panel.
   await page.goto('./#/practice/q/237?from=trees-bst');
   await expect(page.getByRole('heading', { name: 'Worked answer' })).toBeVisible();
   await page.locator('.practice-question select').selectOption('cpp');

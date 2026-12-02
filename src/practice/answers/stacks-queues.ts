@@ -16,7 +16,7 @@ export const STACKS_QUEUES_ANSWERS: WorkedAnswer[] = [
     id: 152,
     idea: 'A list where you only touch the end is a stack: push adds at the end, pop removes from the end, peek looks at the end. Like a stack of plates: you only touch the top one.',
     steps: ['Keep the items in a list.', 'push: add at the end.', 'pop: remove and return the last item (nothing if empty).', 'peek: return the last item; is_empty: check the length.'],
-    keyLines: [{ match: 'def pop|pop\\(\\) \\{|int pop\\(\\)|Integer pop\\(\\)', say: 'the last item pushed is the first one out' }],
+    keyLines: [{ match: 'def pop|pop\\(\\)(: number \\| null)? \\{|int pop\\(\\)|Integer pop\\(\\)', say: 'the last item pushed is the first one out' }],
     traps: ['pop and peek on an empty stack must not crash.', 'The newest item is at the end of the list.'],
     speed: 'O(1) for every operation.',
     notes: { java: 'java.util already has a Stack class, so this one is called ArrayStack.', cpp: 'This C++ stack holds int values; pop and peek give -1 when it is empty.' },
