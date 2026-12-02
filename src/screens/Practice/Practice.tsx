@@ -603,7 +603,7 @@ function WorkedAnswerPanel(props: {
           </ol>
           <h3>The answer in {langName}, line by line</h3>
           <p className="practice-muted">The comments explain the key lines.</p>
-          <pre className="practice-answer__code" tabIndex={0} aria-label={`Worked answer in ${langName}`}>
+          <pre className="practice-answer__code code-area" tabIndex={0} aria-label={`Worked answer in ${langName}`}>
             <code>
               {highlightLines(code.replace(/\n+$/, ''), language).map((line, i) => (
                 <span key={i} className="code-row">

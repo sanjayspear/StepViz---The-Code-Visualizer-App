@@ -43,6 +43,16 @@
   --tok-punctuation: #c3c6de;
   --tok-property: #a8dcff;
 
+  /* Code areas: hover wash, edge, icon strength and the minimap's view box (dark, as before). The
+     light code theme redefines these and the code colors above on .code-area only (src/styles/code.css). */
+  --code-hover: rgb(255 255 255 / 0.08);
+  --code-icon-hover: rgb(255 255 255 / 0.14);
+  --code-icon-opacity: 0.55;
+  --code-edge: transparent;
+  --code-divider: rgb(255 255 255 / 0.08);
+  --code-view-fill: rgb(255 255 255 / 0.12);
+  --code-view-stroke: rgb(255 255 255 / 0.35);
+
   /* Fonts */
   --font-heading: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;

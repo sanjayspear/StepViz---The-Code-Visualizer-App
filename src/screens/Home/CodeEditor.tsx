@@ -9,6 +9,7 @@ import { indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import type { CodeLanguage } from '../../examples';
 import { codeHighlighter, highlightLines, languageSupport, type Token } from '../../code/highlight';
 import { Minimap } from '../../code/Minimap';
+import { CodeThemeIcon } from '../../components/PanelIcons';
 
 const languageFor = languageSupport;
 
@@ -19,7 +20,7 @@ interface Props {
   onChange: (value: string) => void;
   ariaLabel: string;
   ariaDescribedBy?: string;
-  /** Shown over the editor's bottom-right corner (the full-screen icon). */
+  /** Shown over the editor's bottom-right corner after the light / dark icon (the full-screen icon). */
   children?: ReactNode;
 }
 
@@ -167,10 +168,13 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
   }, [value]);
 
   return (
-    <div ref={wrap} className={`code-editor${mapShown ? ' code-editor--minimap' : ''}`}>
+    <div ref={wrap} className={`code-editor code-area${mapShown ? ' code-editor--minimap' : ''}`}>
       <div ref={host} className="code-editor__cm" />
       <Minimap scroller={scroller} area={wrap.current} lines={mapLines} markLine={cursorLine} onShowChange={setMapShown} />
-      {children && <div className="code-editor__corner">{children}</div>}
+      <div className="code-editor__corner">
+        <CodeThemeIcon className="panel-icon--on-code" />
+        {children}
+      </div>
     </div>
   );
 }

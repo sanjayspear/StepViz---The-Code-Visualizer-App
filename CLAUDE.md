@@ -109,7 +109,7 @@ Playwright tests. Static build for GitHub Pages.
 - Touch targets at least 44 px. Visible 2 px accent focus ring. Frame status always has
   a text label, never color alone.
 - Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices, the code
-  panel layout (stepviz.panel.*) and the Practice ticks, stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
+  panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme) and the Practice ticks, stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
   score are never stored.)
 
 ## Decisions agreed with the product owner
@@ -833,6 +833,35 @@ Playwright tests. Static build for GitHub Pages.
   view gets a slim row with both icons (Screen 4 shows no CODE heading);
   full screen fits without overflow. The minimap and line numbers follow.
   Tests: tests/panel-app.spec.ts.
+- Light / dark code areas (CT1, 2026-12-02, owner's brief, narrowed by the owner to
+  the code areas only): the page (top bar, cards, backgrounds, buttons, Practice
+  text) keeps today's cream look and never changes; no top-bar toggle. A sun /
+  moon icon (CodeThemeIcon in src/components/PanelIcons.tsx, 44 x 44, aria-label
+  and tooltip "Switch editor to light theme" / "Switch editor to dark theme") sits
+  in each code panel: the editor's bottom-right corner next to full screen (Home,
+  Practice) and the step view's icon row next to minimize (also on phones).
+  One choice for every code area: editors, the step-view code panel (Screens
+  2-4) with its output box and loop cards, worked-answer code, the minimap.
+  Default dark (today's look, exactly as before), whatever the system's
+  prefers-color-scheme (the owner's "the default is today's dark editor" over
+  the first brief's "follow prefers-color-scheme"). Stored as stepviz.codeTheme
+  and put on <html data-code-theme="light"> before the first paint by
+  public/code-theme.js (a plain script from our site, allowed by the CSP);
+  src/hooks/useCodeTheme.ts keeps every icon in step. The light values are
+  set in src/styles/code.css only under :root[data-code-theme='light']
+  .code-area (class on .code-editor, .code-panel, .practice-answer__code),
+  so nothing outside them can change. Owner accepted leaving the PDF's
+  #17172B in the light theme only: background #F8F8FC (with a #C9C9DE edge),
+  output box #ECECF6, text #1F1F33, line numbers #5F5F7A, running line
+  #DCDCF5 with an #8A5A00 bar (still the 4 px bar shape plus aria-current),
+  syntax keyword #8B1FA9, string #A31515, number #0F6B47, comment #4A5C4A,
+  function #7A5A10, type #0B6A6A, operator #34548A, punctuation #4A4A63,
+  property #0B5394: every text color AA on the background, the running line
+  and the output box. The minimap reads its colors from itself and redraws
+  on a switch (view box an accent tint in light). Tests:
+  tests/code-theme-app.spec.ts (switching, remembered, both system
+  schemes, token colors differ, the page and top bar unchanged, minimap,
+  phone, screenshots of Home / step view / Practice in both themes).
 - VS Code-like code areas (ED1, 2026-12-02, owner's brief; a change from the
   spec's plain-text code look). Syntax colors in every language (Python,
   JavaScript, TypeScript, Java, C++, C) from CodeMirror's own parsers:

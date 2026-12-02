@@ -2,6 +2,7 @@
 // out to enter and in to exit) and a chevron that minimizes the panel to its header bar. Each has an
 // aria-label and a small tooltip; the hit area is 44 x 44 px (the spec's touch-target minimum). Inline SVG in currentColor.
 import './PanelIcons.css';
+import { useCodeTheme } from '../hooks/useCodeTheme';
 
 function Corners({ inward }: { inward: boolean }) {
   // Four corner brackets: pointing out (enter full screen) or in (exit).
@@ -46,6 +47,46 @@ export function MinimizeIcon({ min, onToggle, className = '', tip = 'below' }: P
   return (
     <button type="button" className={`panel-icon panel-icon--tip-${tip} ${className}`} aria-label={text} aria-expanded={!min} onClick={onToggle}>
       <Chevron down={min} />
+      <span className="panel-icon__tip" aria-hidden="true">
+        {text}
+      </span>
+    </button>
+  );
+}
+
+function Sun() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="4.2" fill="currentColor" />
+      <path
+        d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </svg>
+  );
+}
+
+function Moon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M20.2 14.6A8.5 8.5 0 0 1 9.4 3.8a8.5 8.5 0 1 0 10.8 10.8z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * Light / dark code areas (owner, 2026-12-02): a sun while the code is dark (switches to light), a
+ * moon while it is light. One choice for every code area (src/hooks/useCodeTheme.ts).
+ */
+export function CodeThemeIcon({ className = '', tip = 'above' }: Props) {
+  const [theme, toggle] = useCodeTheme();
+  const text = theme === 'dark' ? 'Switch editor to light theme' : 'Switch editor to dark theme';
+  return (
+    <button type="button" className={`panel-icon panel-icon--tip-${tip} ${className}`} aria-label={text} data-testid="code-theme" onClick={toggle}>
+      {theme === 'dark' ? <Sun /> : <Moon />}
       <span className="panel-icon__tip" aria-hidden="true">
         {text}
       </span>

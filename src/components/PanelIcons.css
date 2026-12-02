@@ -28,12 +28,12 @@
 /* Over the dark code area. */
 .panel-icon--on-code {
   color: var(--color-code-text);
-  opacity: 0.55;
+  opacity: var(--code-icon-opacity);
 }
 
 .panel-icon--on-code:hover,
 .panel-icon--on-code:focus-visible {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--code-icon-hover);
 }
 
 .panel-icon__tip {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { ShareButton } from '../../components/ShareButton';
-import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
+import { CodeThemeIcon, MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
 import { usePanelMode } from '../../hooks/usePanelMode';
 import { usePlayback } from '../../hooks/usePlayback';
 import { useBeginnerMode } from '../../hooks/useBeginnerMode';
@@ -302,12 +302,13 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
 
       <main className="step-main">
         <div className={`step-grid${listView ? ' step-grid--list' : ''} step-grid--${panel.mode}`}>
-          <section className={`code-panel code-panel--${panel.mode}`} aria-labelledby="code-heading">
+          <section className={`code-panel code-area code-panel--${panel.mode}`} aria-labelledby="code-heading">
             <div className="code-panel__bar">
               <h2 id="code-heading" className={phone ? 'visually-hidden' : 'code-panel__heading'}>
                 Code
               </h2>
               <span className="code-panel__icons">
+                <CodeThemeIcon className="panel-icon--on-code" tip="below" />
                 {/* Phones: a slim row with both icons (the spec's Screen 4 shows no CODE heading). */}
                 {phone && <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" tip="below" />}
                 <MinimizeIcon min={panel.mode === 'min'} onToggle={panel.toggleMin} className="panel-icon--on-code" />

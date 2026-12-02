@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import type { Token } from './highlight';
+import { useCodeTheme } from '../hooks/useCodeTheme';
 
 export const MINIMAP_WIDTH = 72;
 /** The code area must be at least this wide (px) for the minimap to show. */
@@ -43,6 +44,8 @@ export function Minimap({ scroller, area, lines, markLine, onShowChange }: Props
   const phone = useMediaQuery(PHONE_QUERY);
   const [box, setBox] = useState({ long: false, wide: false, height: 0 });
   const [, setScrollTick] = useState(0);
+  // Redraw in the other colors when the code areas switch between light and dark.
+  useCodeTheme();
   const show = !phone && box.long && box.wide;
 
   // Long and wide enough? Watch the scroller's size and content.
@@ -79,7 +82,8 @@ export function Minimap({ scroller, area, lines, markLine, onShowChange }: Props
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, MINIMAP_WIDTH, box.height);
-    const css = getComputedStyle(document.documentElement);
+    // Read the colors from the minimap itself: inside a light code area they are the light ones.
+    const css = getComputedStyle(c);
     const color = (cls: string) => css.getPropertyValue(COLOR_VARS[cls] ?? '--color-code-text').trim() || '#e8e8f4';
     if (markLine) {
       g.fillStyle = css.getPropertyValue('--color-active-line').trim() || '#34347a';
@@ -102,9 +106,9 @@ export function Minimap({ scroller, area, lines, markLine, onShowChange }: Props
     const mapH = lines.length * lineH;
     const top = PAD + (scroller.scrollTop / scroller.scrollHeight) * mapH;
     const h = Math.max(8, (scroller.clientHeight / scroller.scrollHeight) * mapH);
-    g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    g.fillStyle = css.getPropertyValue('--code-view-fill').trim() || 'rgba(255, 255, 255, 0.12)';
     g.fillRect(0, top, MINIMAP_WIDTH, h);
-    g.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    g.strokeStyle = css.getPropertyValue('--code-view-stroke').trim() || 'rgba(255, 255, 255, 0.35)';
     g.strokeRect(0.5, top + 0.5, MINIMAP_WIDTH - 1, h - 1);
   });
 

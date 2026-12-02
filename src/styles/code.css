@@ -37,6 +37,55 @@
   color: var(--tok-property);
 }
 
+/* Light code theme (owner, 2026-12-02): the sun / moon icon in a code panel switches every code area
+   (editors, the step view's code panel with its output box, worked answers, the minimap) between
+   today's dark look and this light one. Only elements with .code-area get these values, so the page
+   around them never changes. Each text color passes WCAG AA on the light code background #F8F8FC, on
+   the running line #DCDCF5 and on the output box #ECECF6; the running-line bar #8A5A00 is 4.4:1
+   against the running line. */
+:root[data-code-theme='light'] .code-area {
+  --color-code-bg: #f8f8fc;
+  --color-code-card: #ececf6;
+  --color-code-text: #1f1f33;
+  --color-code-muted: #5f5f7a;
+  --color-active-line: #dcdcf5;
+  --color-highlight: #8a5a00;
+  --tok-keyword: #8b1fa9;
+  --tok-string: #a31515;
+  --tok-number: #0f6b47;
+  --tok-comment: #4a5c4a;
+  --tok-function: #7a5a10;
+  --tok-type: #0b6a6a;
+  --tok-operator: #34548a;
+  --tok-punctuation: #4a4a63;
+  --tok-property: #0b5394;
+  --code-hover: rgb(31 31 51 / 0.06);
+  --code-icon-hover: rgb(31 31 51 / 0.1);
+  --code-icon-opacity: 0.75;
+  --code-edge: #c9c9de;
+  --code-divider: #dedeec;
+  --code-view-fill: rgb(67 56 202 / 0.1);
+  --code-view-stroke: rgb(67 56 202 / 0.45);
+  color-scheme: light;
+}
+
+/* A thin edge so a light code area stands out from the white card around it (none in dark). */
+.code-panel.code-area,
+.practice-answer__code.code-area {
+  box-shadow: inset 0 0 0 1px var(--code-edge);
+}
+
+/* The editor's gutter and lines paint over an inset shadow, so its edge is drawn on top. */
+.code-editor.code-area::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--code-edge);
+  pointer-events: none;
+}
+
 /* Line numbers are not part of the code: selecting and copying code leaves them out. */
 .code-line__num,
 .code-row__num,
@@ -68,7 +117,7 @@
   top: 0;
   right: 0;
   display: block;
-  border-left: 1px solid rgb(255 255 255 / 0.08);
+  border-left: 1px solid var(--code-divider);
   border-radius: 0 12px 12px 0;
   background: var(--color-code-bg);
   cursor: pointer;
@@ -87,6 +136,8 @@
 /* The full-screen icon, over the editor's bottom-right corner (left of the minimap when it shows). */
 .code-editor__corner {
   position: absolute;
+  display: flex;
+  gap: 2px;
   right: 6px;
   bottom: 6px;
   z-index: 3;
