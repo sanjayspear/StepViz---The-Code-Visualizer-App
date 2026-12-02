@@ -458,3 +458,45 @@
     margin-top: 28px;
   }
 }
+
+/* Maximize / minimize (owner, 2026-12-02). The chevron sits at the end of the card's header. */
+.editor-card__min {
+  margin-left: -6px;
+}
+
+/* Minimized: the header bar, the example chips and "Visualize my code" stay; the editor hides. */
+.editor-card--min .code-editor {
+  display: none;
+}
+
+/* Maximized: the whole editor card fills the screen; the editor takes the free height, and the
+   examples and "Visualize my code" stay at the bottom, always in view. */
+.editor-card--max {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.editor-card--max .code-editor {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 160px;
+  --editor-height: 100%;
+}
+
+.editor-card--max .code-editor__cm {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The language picker stays at the right, next to the chevron. */
+.editor-card__head .editor-card__lang {
+  margin-left: auto;
+}

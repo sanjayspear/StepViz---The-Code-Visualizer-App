@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { ShareButton } from '../../components/ShareButton';
+import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
+import { usePanelMode } from '../../hooks/usePanelMode';
 import { usePlayback } from '../../hooks/usePlayback';
 import { useBeginnerMode } from '../../hooks/useBeginnerMode';
 import { useQuizMode } from '../../hooks/useQuizMode';
@@ -70,6 +72,9 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   const pb = usePlayback(total, startIndex);
   const [beginner, toggleBeginner] = useBeginnerMode();
   const [quizOn, toggleQuiz] = useQuizMode();
+  // The code panel: full width (call stack / list hidden; explanation and controls stay) or just its
+  // header bar (more room for the call stack / list). Remembered on this device.
+  const panel = usePanelMode('step');
   // Quiz: the question waiting for an answer (for the step it was asked on), the feedback shown on
   // the step after it, and this run's score (never stored).
   const [asking, setAsking] = useState<{ index: number; q: Question } | null>(null);
@@ -131,6 +136,11 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   useEffect(() => {
     if (question && phone) quizRef.current?.scrollIntoView({ block: 'center' });
   }, [question, phone]);
+
+  // "Which line runs next?" needs the lines: a minimized code panel opens again.
+  useEffect(() => {
+    if (question?.kind === 'line' && panel.mode === 'min') panel.setMode('normal');
+  }, [question, panel]);
 
   // Play in Quiz mode stops at the next question.
   useEffect(() => {
@@ -291,11 +301,19 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
       </header>
 
       <main className="step-main">
-        <div className={`step-grid${listView ? ' step-grid--list' : ''}`}>
-          <section className="code-panel" aria-labelledby="code-heading">
-            <h2 id="code-heading" className={phone ? 'visually-hidden' : 'code-panel__heading'}>
-              Code
-            </h2>
+        <div className={`step-grid${listView ? ' step-grid--list' : ''} step-grid--${panel.mode}`}>
+          <section className={`code-panel code-panel--${panel.mode}`} aria-labelledby="code-heading">
+            <div className="code-panel__bar">
+              <h2 id="code-heading" className={phone ? 'visually-hidden' : 'code-panel__heading'}>
+                Code
+              </h2>
+              <span className="code-panel__icons">
+                {/* Phones: a slim row with both icons (the spec's Screen 4 shows no CODE heading). */}
+                {phone && <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" tip="below" />}
+                <MinimizeIcon min={panel.mode === 'min'} onToggle={panel.toggleMin} className="panel-icon--on-code" />
+              </span>
+            </div>
+            <div className="code-panel__body">
             <div
               className={`code-lines${question?.kind === 'line' ? ' code-lines--pick' : ''}`}
               style={{ ['--active-index' as string]: step.line - 1 }}
@@ -337,6 +355,12 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                     {errorText}
                   </pre>
                 )}
+              </div>
+            )}
+            </div>
+            {!phone && panel.mode !== 'min' && (
+              <div className="code-panel__corner">
+                <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" />
               </div>
             )}
           </section>

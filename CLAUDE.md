@@ -108,8 +108,8 @@ Playwright tests. Static build for GitHub Pages.
   "Your program ran for a very long time, so we stopped it. Check that every loop can end."
 - Touch targets at least 44 px. Visible 2 px accent focus ring. Frame status always has
   a text label, never color alone.
-- Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices and the
-  Practice ticks, stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
+- Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices, the code
+  panel layout (stepviz.panel.*) and the Practice ticks, stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
   score are never stored.)
 
 ## Decisions agreed with the product owner
@@ -816,6 +816,23 @@ Playwright tests. Static build for GitHub Pages.
   "7 is put in at position 1 of xs.", "1 is taken out of xs at position 0.",
   "xs is emptied: it has no items now." List methods (append, push, pop, sort...)
   count as changes (assign kind).
+- Maximize / minimize the code panel (PM1, 2026-12-02, owner's brief):
+  icon-only controls (src/components/PanelIcons.tsx, inline SVG in
+  currentColor): full screen (corner arrows out / in, bottom-right of the
+  code area, see-through until hover or focus, tooltip "Full screen (f)" /
+  "Exit full screen (f)") and a chevron in the panel header ("Minimize the
+  code" / "Show the code"). 44 x 44 px (the spec's touch minimum, above the
+  brief's 40). F toggles full screen when not typing (editor, fields), Esc
+  exits. Remembered per screen (stepviz.panel.home / step / practice).
+  Owner's choices: Home full screen = the whole editor card over the page
+  (examples and Visualize my code stay at its bottom); Practice = the editor
+  with Run tests, Visualize, hint and results; step view = code at full
+  width, call stack / list hidden, explanation and controls stay; minimized
+  = header bar only (step view: the call stack / list gets the full width;
+  a quiz "Which line runs next?" opens the panel again). Phones: the step
+  view gets a slim row with both icons (Screen 4 shows no CODE heading);
+  full screen fits without overflow. The minimap and line numbers follow.
+  Tests: tests/panel-app.spec.ts.
 - VS Code-like code areas (ED1, 2026-12-02, owner's brief; a change from the
   spec's plain-text code look). Syntax colors in every language (Python,
   JavaScript, TypeScript, Java, C++, C) from CodeMirror's own parsers:

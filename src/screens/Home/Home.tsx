@@ -4,6 +4,8 @@ import { Icon, type IconName } from '../../components/Icon';
 import { ComingSoonButton } from '../../components/ComingSoon';
 import { EXAMPLES, exampleForSource, sourceOf, type CodeLanguage } from '../../examples';
 import { CodeEditor } from './CodeEditor';
+import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
+import { usePanelMode } from '../../hooks/usePanelMode';
 import './Home.css';
 
 export type Language = CodeLanguage;
@@ -71,6 +73,8 @@ export function Home({
   onInputChange,
 }: Props) {
   const chipsRef = useRef<HTMLDivElement>(null);
+  // The editor card: full screen (over the page) or just its header bar; remembered on this device.
+  const panel = usePanelMode('home', { overlay: true });
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // When the input box first appears, put the cursor in it.
@@ -132,7 +136,7 @@ export function Home({
         </section>
 
         <div className="home-grid">
-          <section className="editor-card" aria-labelledby="your-code-label">
+          <section className={`editor-card editor-card--${panel.mode}`} aria-labelledby="your-code-label">
             <div className="editor-card__head">
               <h2 id="your-code-label" className="editor-card__label">
                 Your code
@@ -150,6 +154,7 @@ export function Home({
                   <Icon name="chevron-down" size={14} className="select-wrap__chevron" />
                 </span>
               </label>
+              <MinimizeIcon min={panel.mode === 'min'} onToggle={panel.toggleMin} className="editor-card__min" />
             </div>
 
             <CodeEditor
@@ -158,7 +163,9 @@ export function Home({
               language={codeLanguage}
               ariaLabel="Your code"
               ariaDescribedBy={helper || error ? 'editor-message' : undefined}
-            />
+            >
+              <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" />
+            </CodeEditor>
 
             {showInput && (
               <div className="input-box">

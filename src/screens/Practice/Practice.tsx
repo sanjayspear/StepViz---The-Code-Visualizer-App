@@ -31,6 +31,8 @@ import { checkJavaProgram } from '../../runner/javaRunner';
 import { checkCppProgram } from '../../runner/cppRunner';
 import type { CheckResult, CheckTestResult } from '../../runner/protocol';
 import { CodeEditor } from '../Home/CodeEditor';
+import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
+import { usePanelMode } from '../../hooks/usePanelMode';
 import { highlightLines } from '../../code/highlight';
 import { colored } from '../../code/Colored';
 import './Practice.css';
@@ -339,6 +341,8 @@ type Busy = null | 'tests' | 'visualize';
 function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: number; scope: string; filters: ListFilters; progress: Progress; onVisualize: Visualize }) {
   const [language, setLanguage] = useState<CodeLanguage>('python');
   const [showHint, setShowHint] = useState(false);
+  // The answer editor: full screen (over the page) or just its header bar; remembered on this device.
+  const panel = usePanelMode('practice', { overlay: true });
   const [showAnswer, setShowAnswer] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
@@ -458,8 +462,14 @@ function QuestionPage({ id, scope, filters, progress, onVisualize }: { id: numbe
         </div>
 
         {content && (
-          <div className="practice-work">
-            <CodeEditor value={code} onChange={changeCode} language={language} ariaLabel={`Your answer to Q${q.id}`} />
+          <div className={`practice-work practice-work--${panel.mode}`}>
+            <div className="practice-work__head">
+              <h2 className="practice-work__title">Your code</h2>
+              <MinimizeIcon min={panel.mode === 'min'} onToggle={panel.toggleMin} />
+            </div>
+            <CodeEditor value={code} onChange={changeCode} language={language} ariaLabel={`Your answer to Q${q.id}`}>
+              <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" />
+            </CodeEditor>
             <div className="practice-actions">
               <button type="button" className="practice-btn practice-btn--primary" onClick={() => void runTests()} disabled={busy !== null}>
                 {busy === 'tests' ? (language !== 'python' || pythonRunner.isReady ? 'Running tests…' : 'Loading Python…') : 'Run tests'}

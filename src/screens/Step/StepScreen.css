@@ -115,7 +115,7 @@
 }
 
 .code-panel__heading {
-  margin: 0 18px 8px;
+  margin: 0 18px;
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 500;
@@ -1082,5 +1082,71 @@
     width: 100%;
     margin-top: 10px;
     border-radius: var(--radius-button-lg);
+  }
+}
+
+/* Maximize / minimize the code panel (owner, 2026-12-02) ------------------ */
+
+.code-panel {
+  position: relative;
+}
+
+.code-panel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin: -8px 6px 0 0;
+}
+
+.code-panel__icons {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.code-panel__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The full-screen icon at the panel's bottom-right corner, over the code. */
+.code-panel__corner {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+}
+
+/* Minimized: just the header bar; the call stack / list gets the whole width. */
+.code-panel--min {
+  padding-bottom: 4px;
+}
+
+.code-panel--min .code-panel__body {
+  display: none;
+}
+
+.code-panel--min .code-panel__bar {
+  margin-bottom: -2px;
+}
+
+.step-grid--min,
+.step-grid--max {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Maximized: the code takes the full width; the call stack / list hides (the explanation and
+   the controls below stay). */
+.step-grid--max .stack-card,
+.step-grid--max .list-column {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .code-panel__bar {
+    min-height: 44px;
+    margin: -8px 4px -4px 0;
   }
 }

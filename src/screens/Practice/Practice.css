@@ -514,8 +514,8 @@
 }
 
 /* Starter code is 6-12 lines: a taller editor than Home's 250 px, so none of it is cut off. */
-.practice-work .cm-editor {
-  height: 360px;
+.practice-work {
+  --editor-height: 360px;
 }
 
 .practice-actions {
@@ -821,4 +821,49 @@
 
 .practice-answer__actions {
   margin-top: 10px;
+}
+
+/* Maximize / minimize the answer editor (owner, 2026-12-02). */
+.practice-work__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+  margin-bottom: 8px;
+}
+
+.practice-work__title {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.practice-work--min .code-editor {
+  display: none;
+}
+
+/* Full screen: the editor with Run tests, Visualize my code, the hint and the results. */
+.practice-work--max {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--gap-md) var(--home-page-padding);
+  overflow-y: auto;
+  background: var(--color-page-bg);
+}
+
+.practice-work--max .code-editor {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: 60vh;
+  --editor-height: 100%;
+}
+
+.practice-work--max .code-editor__cm {
+  flex: 1 1 auto;
+  min-height: 0;
 }

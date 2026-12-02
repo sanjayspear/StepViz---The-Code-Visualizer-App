@@ -1,7 +1,7 @@
 // CodeMirror 6 editor (Home and the Practice question page). Owner, 2026-12-02: VS Code-like
 // editor, dark theme: syntax colors (src/code/highlight.ts), a line-number gutter with the cursor's
 // line brighter, and a minimap on the right for long code (src/code/Minimap.tsx).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap, drawSelection, lineNumbers, highlightActiveLineGutter } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
@@ -19,12 +19,15 @@ interface Props {
   onChange: (value: string) => void;
   ariaLabel: string;
   ariaDescribedBy?: string;
+  /** Shown over the editor's bottom-right corner (the full-screen icon). */
+  children?: ReactNode;
 }
 
 const theme = EditorView.theme(
   {
     '&': {
-      height: '250px',
+      // 250 px on Home, 360 px on the Practice page, the free height when maximized (src/styles/code.css).
+      height: 'var(--editor-height, 250px)',
       backgroundColor: 'var(--color-code-bg)',
       color: 'var(--color-code-text)',
       borderRadius: '12px',
@@ -80,7 +83,7 @@ const theme = EditorView.theme(
   { dark: true },
 );
 
-export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python' }: Props) {
+export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python', children }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   // For the minimap: the editor's scroller, its colored lines and the cursor's line.
@@ -167,6 +170,7 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
     <div ref={wrap} className={`code-editor${mapShown ? ' code-editor--minimap' : ''}`}>
       <div ref={host} className="code-editor__cm" />
       <Minimap scroller={scroller} area={wrap.current} lines={mapLines} markLine={cursorLine} onShowChange={setMapShown} />
+      {children && <div className="code-editor__corner">{children}</div>}
     </div>
   );
 }

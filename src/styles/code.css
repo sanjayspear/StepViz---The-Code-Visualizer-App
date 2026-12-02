@@ -83,3 +83,15 @@
   text-align: right;
   color: var(--color-code-muted);
 }
+
+/* The full-screen icon, over the editor's bottom-right corner (left of the minimap when it shows). */
+.code-editor__corner {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 3;
+}
+
+.code-editor--minimap .code-editor__corner {
+  right: 78px;
+}

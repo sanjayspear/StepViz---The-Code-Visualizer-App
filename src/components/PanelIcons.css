@@ -1,0 +1,68 @@
+/* Icon-only panel controls: small and slightly see-through over code, fully visible on hover or
+   focus, with a subtle rounded background; a tooltip on hover or keyboard focus. */
+.panel-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  /* 44 px: the spec's touch-target minimum (section 9, item 14), above the brief's 40 px. */
+  width: var(--button-min-height);
+  height: var(--button-min-height);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity var(--motion-fast), background-color var(--motion-fast);
+}
+
+.panel-icon:hover,
+.panel-icon:focus-visible {
+  opacity: 1;
+  background: rgb(127 127 160 / 0.22);
+}
+
+/* Over the dark code area. */
+.panel-icon--on-code {
+  color: var(--color-code-text);
+  opacity: 0.55;
+}
+
+.panel-icon--on-code:hover,
+.panel-icon--on-code:focus-visible {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.panel-icon__tip {
+  position: absolute;
+  right: 0;
+  z-index: 60;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-fast);
+}
+
+.panel-icon--tip-above .panel-icon__tip {
+  bottom: calc(100% + 6px);
+}
+
+.panel-icon--tip-below .panel-icon__tip {
+  top: calc(100% + 6px);
+}
+
+.panel-icon:hover .panel-icon__tip,
+.panel-icon:focus-visible .panel-icon__tip {
+  opacity: 1;
+}
