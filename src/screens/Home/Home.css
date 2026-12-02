@@ -222,179 +222,53 @@
   line-height: 1.2;
 }
 
-/* Live preview (docs/new-mockups "Home live preview"): five steps of Factorial from the real trace. */
-.preview {
+.feature-card {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
   gap: 14px;
-  padding: 18px 20px 20px;
-  border: 2px solid var(--color-accent);
-  border-radius: var(--radius-editor-card);
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-feature-card);
   background: var(--color-surface);
 }
 
-.preview__head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-  color: var(--color-text-muted);
+.feature-card__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-button-lg);
 }
 
-.preview__count {
-  font-weight: 600;
-  color: var(--color-accent);
+.feature-card__icon--yellow {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
-.preview__code {
-  margin: 0;
-  padding: 12px 0;
-  overflow-x: auto;
-  border-radius: 12px;
-  background: var(--color-code-bg);
-  color: var(--color-code-text);
-  font-family: var(--font-mono);
-  font-size: 14px;
-  line-height: var(--line-height-code);
-  white-space: pre;
-}
-
-.preview__row {
-  display: block;
-  padding: 0 14px 0 10px;
-  border-left: 4px solid transparent;
-}
-
-/* The running line: the editor's running-line color and its 4 px bar (shape, not only color). */
-.preview__row--active {
-  border-left-color: var(--color-highlight);
-  background: var(--color-active-line);
-}
-
-.preview__row--active .code-row__num {
-  color: var(--color-code-text);
-}
-
-.preview__state {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.preview__label {
-  margin: 0 0 6px;
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.preview__boxes,
-.preview__stack {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.preview__box {
-  padding: 4px 10px;
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: 8px;
-  font-family: var(--font-mono);
-  font-size: 14px;
-  font-variant-ligatures: none;
-}
-
-.preview__box--returns {
-  border-color: var(--color-success-border);
+.feature-card__icon--green {
   background: var(--color-success-bg);
   color: var(--color-success-text);
 }
 
-.preview__chip {
-  padding: 3px 8px;
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: 8px;
-  font-family: var(--font-mono);
-  font-size: 13px;
+.feature-card__icon--accent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.feature-card__title {
+  font-family: var(--font-body);
+  font-size: 16px;
   font-weight: 600;
-  font-variant-ligatures: none;
-  color: var(--color-text);
+  line-height: 1.3;
 }
 
-/* The top of the stack (running now): purple, like the step view's running frame. */
-.preview__chip--top {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: #fff;
-}
-
-.preview__output {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0;
-}
-
-.preview__output .preview__label {
-  margin: 0;
-}
-
-.preview__output code {
-  font-size: 15px;
-}
-
-.preview__explain {
-  padding: 12px 14px;
-  border: 1px solid var(--color-life-border);
-  border-radius: var(--radius-button-lg);
-  background: var(--color-life-bg);
-  color: var(--color-life-text);
-  font-size: 15px;
-  line-height: 1.45;
-}
-
-.preview__life {
-  margin-top: 6px;
+.feature-card__text {
+  margin-top: 0;
   font-size: 14px;
-}
-
-.preview__controls {
-  display: flex;
-  gap: 10px;
-}
-
-.preview__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--button-min-height);
-  padding: 0 18px;
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: var(--radius-button);
-  background: var(--color-surface);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-.preview__btn--primary {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: #fff;
-}
-
-.preview__btn:disabled {
-  border-color: var(--color-border);
-  background: var(--color-surface);
+  line-height: 1.5;
   color: var(--color-text-muted);
-  cursor: default;
 }
 
 /* Language support strip -------------------------------------------------- */

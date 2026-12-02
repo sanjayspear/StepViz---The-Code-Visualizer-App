@@ -1,10 +1,9 @@
 // Screen 1: Home (spec section 2).
 import { useEffect, useRef } from 'react';
-import { Icon } from '../../components/Icon';
+import { Icon, type IconName } from '../../components/Icon';
 import { SiteHeader, takeExamplesRequest } from '../../components/SiteHeader';
 import { EXAMPLES, exampleForSource, sourceOf, type CodeLanguage } from '../../examples';
 import { CodeEditor } from './CodeEditor';
-import { LivePreview } from './LivePreview';
 import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
 import { usePanelMode } from '../../hooks/usePanelMode';
 import './Home.css';
@@ -19,6 +18,27 @@ const LANGUAGES: { value: Language; label: string }[] = [
   { value: 'java', label: 'Java' },
   { value: 'cpp', label: 'C++' },
   { value: 'c', label: 'C' },
+];
+
+const FEATURES: { icon: IconName; tone: 'yellow' | 'green' | 'accent'; title: string; text: string }[] = [
+  {
+    icon: 'lines',
+    tone: 'yellow',
+    title: 'The running line, highlighted',
+    text: 'A marker walks through your code exactly like the computer does.',
+  },
+  {
+    icon: 'boxes',
+    tone: 'green',
+    title: 'Variables and calls as boxes',
+    text: 'Watch values change, arrays swap, and function calls stack up and unwind.',
+  },
+  {
+    icon: 'message',
+    tone: 'accent',
+    title: 'Explained like you are new',
+    text: 'Each step has a plain-English reason and an everyday real-life comparison.',
+  },
 ];
 
 interface Props {
@@ -192,7 +212,17 @@ export function Home({
             <h2 id="features-title" className="features__title">
               What you will see
             </h2>
-            <LivePreview />
+            {FEATURES.map((f) => (
+              <div key={f.title} className="feature-card">
+                <span className={`feature-card__icon feature-card__icon--${f.tone}`}>
+                  <Icon name={f.icon} size={22} />
+                </span>
+                <div>
+                  <h3 className="feature-card__title">{f.title}</h3>
+                  <p className="feature-card__text">{f.text}</p>
+                </div>
+              </div>
+            ))}
           </aside>
         </div>
 

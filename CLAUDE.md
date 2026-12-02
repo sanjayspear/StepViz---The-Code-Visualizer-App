@@ -833,29 +833,12 @@ Playwright tests. Static build for GitHub Pages.
   view gets a slim row with both icons (Screen 4 shows no CODE heading);
   full screen fits without overflow. The minimap and line numbers follow.
   Tests: tests/panel-app.spec.ts.
-- Home live preview (LP1, 2026-12-02, owner's brief from docs/new-mockups/"Home
-  live preview@1x.png"; "NEW" pill and the mockup's caption not built): the
-  spec's three text cards under "What you will see" are replaced by a small
-  Factorial (Python) preview (src/screens/Home/LivePreview.tsx). Its five steps
-  come from FACTORIAL_TRACE, the section 6 trace the visualiser plays for the
-  Factorial example (src/examples/factorialPreview.ts, PREVIEW_STEP_INDEXES =
-  [1, 2, 3, 8, 13]: the call factorial(3); if n == 0; the recursive return line
-  with factorial(2) opening; n = 0 with five boxes (the base case); 6 stored and
-  printed), so the texts are the section 6 hand-written ones the visualiser
-  shows for this example (not the rule-based explainer, which Factorial does
-  not use). Each step: "Factorial · Python" / "Step n of 5", the code with the
-  running line (4 px bar + aria-current), Variables boxes (the newest frame,
-  no function values, its return text as a green box), Call stack chips
-  bottom first with the top one purple (and "top of the stack, running now"
-  for screen readers), Output once printed, "What is happening:" + "In real
-  life:" in the real-life box colors (aria-live="polite"), Back / Next (44 px,
-  aria-labels "Back: previous step of the preview" / "Next: ...", disabled at
-  the ends, the focus moves to the other button). The code is a .code-area,
-  so it follows the light / dark code choice. Nothing runs: no worker and no
-  Pyodide for the preview; the existing background Pyodide preload 1.5 s after
-  Home loads stays (owner's choice, 2026-12-02). Phones: below the editor.
-  Bundle: JS 2,933.4 -> 2,935.8 kB (793.6 -> 794.9 kB gzip), CSS 45.5 -> 47.4
-  kB. Tests: tests/preview-app.spec.ts.
+- Home live preview: TRIED AND REJECTED (2026-12-02). A small interactive
+  Factorial preview (docs/new-mockups/"Home live preview@1x.png") replaced the
+  three "What you will see" cards in e7796a9; the owner tested it and decided
+  it confuses visitors because it looks like a second editor next to the real
+  one. Reverted the same day; the spec's three text cards are back. Do not
+  re-add a live / interactive preview on Home.
 - Practice progress (PP1, 2026-12-02, owner's brief from docs/new-mockups/"Practice
   continue, backup, filters@1x.png"; "NEW" pills not built). stepviz.practice.v1
   now also holds bookmarks, opened questions and the last question + language
