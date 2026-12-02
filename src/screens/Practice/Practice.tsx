@@ -2,6 +2,7 @@
 // Every question is open at any time; ticks are manual and kept in this browser only.
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
+import { SiteHeader } from '../../components/SiteHeader';
 import {
   DIFFICULTIES,
   DIFFICULTY_LABEL,
@@ -51,32 +52,13 @@ export function Practice({ route, onVisualize }: { route: PracticeRoute; onVisua
 
   return (
     <div className="practice">
-      <PracticeHeader />
+      <SiteHeader current="practice" />
       <main className="practice-main">
         {route.screen === 'home' && <PracticeHome progress={progress} />}
         {route.screen === 'list' && <QuestionList scope={route.scope} filters={route.filters} progress={progress} />}
         {route.screen === 'question' && <QuestionPage id={route.id} scope={route.scope} filters={route.filters} progress={progress} onVisualize={onVisualize} />}
       </main>
     </div>
-  );
-}
-
-function PracticeHeader() {
-  return (
-    <header className="practice-header">
-      <a className="practice-logo" href="#/">
-        <Icon name="logo" size={24} className="practice-logo__mark" />
-        <span className="practice-logo__name">StepViz</span>
-      </a>
-      <nav className="practice-tabs" aria-label="Main">
-        <a className="practice-tabs__tab" href="#/">
-          Home
-        </a>
-        <a className="practice-tabs__tab" href={practiceHomeHref()} aria-current="page">
-          Practice
-        </a>
-      </nav>
-    </header>
   );
 }
 

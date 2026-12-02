@@ -1,0 +1,127 @@
+/* The shared header (src/components/SiteHeader.tsx): today's Home header (spec Screen 1), on every page. */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-md);
+  padding: 20px var(--home-page-padding);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.site-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--button-min-height);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.site-logo__mark {
+  color: var(--color-accent);
+}
+
+.site-logo__name {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-lg);
+}
+
+.site-nav__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--button-min-height);
+  /* Room for the current page's 3 px underline, so the links don't move. */
+  border-bottom: 3px solid transparent;
+  border-top: 3px solid transparent;
+  font-size: 15px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.site-nav__link:hover {
+  color: var(--color-accent);
+}
+
+/* The current page (mockup): purple, bold, 3 px underline. aria-current says it without color. */
+.site-nav__link[aria-current='page'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.site-nav__signin {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1.5px solid var(--color-text);
+  border-radius: var(--radius-button);
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Phones: the links in a ⋮ menu. */
+.site-menu {
+  position: relative;
+}
+
+.site-menu__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--button-min-height);
+  height: var(--button-min-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: none;
+  color: var(--color-text);
+}
+
+.site-menu__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 200px;
+  padding: 10px 14px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button-lg);
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(22 22 29 / 0.12);
+}
+
+.site-menu__panel .site-nav__link {
+  align-self: flex-start;
+}
+
+.site-menu__panel .coming-soon {
+  margin-top: 8px;
+}
+
+@media (max-width: 899px) {
+  .site-header {
+    padding: 8px var(--home-page-padding);
+  }
+
+  .site-logo {
+    gap: 8px;
+  }
+
+  .site-logo__name {
+    font-size: 18px;
+  }
+}

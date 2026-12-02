@@ -9,56 +9,6 @@
 
 /* Header: logo and the Home | Practice tabs --------------------------------- */
 
-.practice-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-md);
-  padding: 20px var(--home-page-padding);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.practice-logo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--button-min-height);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.practice-logo__mark {
-  color: var(--color-accent);
-}
-
-.practice-logo__name {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: 22px;
-  line-height: 1;
-}
-
-.practice-tabs {
-  display: flex;
-  gap: var(--gap-lg);
-}
-
-.practice-tabs__tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--button-min-height);
-  border-bottom: 2px solid transparent;
-  font-size: 15px;
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.practice-tabs__tab[aria-current='page'] {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-accent);
-  font-weight: 600;
-}
-
 /* Main column -------------------------------------------------------------- */
 
 .practice-main {
@@ -660,18 +610,6 @@
 /* Phone ------------------------------------------------------------------------ */
 
 @media (max-width: 899px) {
-  .practice-header {
-    padding: 8px var(--home-page-padding);
-  }
-
-  .practice-logo__name {
-    font-size: 18px;
-  }
-
-  .practice-tabs {
-    gap: var(--gap-md);
-  }
-
   .practice-main {
     padding-top: 16px;
     gap: var(--gap-sm);

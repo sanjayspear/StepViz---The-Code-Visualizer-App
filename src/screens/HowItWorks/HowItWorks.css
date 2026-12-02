@@ -6,20 +6,6 @@
   color: var(--color-text);
 }
 
-.how__back {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--button-min-height);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--color-accent);
-  text-decoration: none;
-}
-
-.how__back:hover {
-  text-decoration: underline;
-}
-
 .how__title {
   margin: 8px 0 10px;
   font-family: var(--font-heading);

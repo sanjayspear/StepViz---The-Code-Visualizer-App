@@ -3,6 +3,7 @@
 // app as built: the pipeline, exact traces in all five languages, safety and limits. The
 // reference's "Suggested tech" and "Build order" are notes for builders and are left out.
 import { useEffect, useRef } from 'react';
+import { SiteHeader } from '../../components/SiteHeader';
 import './HowItWorks.css';
 
 const PIPELINE = [
@@ -27,10 +28,9 @@ export function HowItWorks() {
   }, []);
 
   return (
+    <>
+    <SiteHeader current="how-it-works" />
     <main className="how">
-      <a className="how__back" href="#/">
-        Back to home screen
-      </a>
       <h1 className="how__title" ref={titleRef} tabIndex={-1}>
         How StepViz works
       </h1>
@@ -85,5 +85,6 @@ export function HowItWorks() {
         </ul>
       </section>
     </main>
+    </>
   );
 }

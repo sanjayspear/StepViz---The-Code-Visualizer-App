@@ -1,7 +1,7 @@
 // Screen 1: Home (spec section 2).
 import { useEffect, useRef } from 'react';
 import { Icon, type IconName } from '../../components/Icon';
-import { ComingSoonButton } from '../../components/ComingSoon';
+import { SiteHeader, takeExamplesRequest } from '../../components/SiteHeader';
 import { EXAMPLES, exampleForSource, sourceOf, type CodeLanguage } from '../../examples';
 import { CodeEditor } from './CodeEditor';
 import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
@@ -103,28 +103,15 @@ export function Home({
     el.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
   };
 
+  // Opened from the Examples link on another page: go to the example chips once.
+  useEffect(() => {
+    if (takeExamplesRequest()) scrollToExamples();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="home">
-      <header className="home-header">
-        <div className="home-logo">
-          <Icon name="logo" size={24} className="home-logo__mark" />
-          <span className="home-logo__name">StepViz</span>
-        </div>
-        <nav className="home-nav" aria-label="Main">
-          <a className="home-nav__link" href="#/practice">
-            Practice
-          </a>
-          <button type="button" className="home-nav__link" onClick={scrollToExamples}>
-            Examples
-          </button>
-          <a className="home-nav__link home-nav__link--wide" href="#/how-it-works">
-            How it works
-          </a>
-          <ComingSoonButton className="home-nav__signin" align="end">
-            Sign in
-          </ComingSoonButton>
-        </nav>
-      </header>
+      <SiteHeader current="home" onExamples={scrollToExamples} />
 
       <main className="home-main">
         <section className="home-hero">
@@ -249,10 +236,6 @@ export function Home({
           <span className="pill pill--green">C · exact trace</span>
         </section>
 
-        {/* Phones: the header has no room for "How it works", so it sits at the bottom (owner, 2026-12-02). */}
-        <a className="home-how-link" href="#/how-it-works">
-          How it works
-        </a>
       </main>
     </div>
   );

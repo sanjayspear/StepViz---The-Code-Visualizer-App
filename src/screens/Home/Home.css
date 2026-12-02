@@ -7,64 +7,6 @@
 
 /* Header ------------------------------------------------------------------ */
 
-.home-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-md);
-  padding: 20px var(--home-page-padding);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.home-logo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.home-logo__mark {
-  color: var(--color-accent);
-}
-
-.home-logo__name {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--color-text);
-}
-
-.home-nav {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-lg);
-}
-
-.home-nav__link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--button-min-height);
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 15px;
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.home-nav__signin {
-  display: inline-flex;
-  align-items: center;
-  min-height: 46px;
-  padding: 0 20px;
-  border: 1.5px solid var(--color-text);
-  border-radius: var(--radius-button);
-  background: none;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
 /* Main column ------------------------------------------------------------- */
 
 .home-main {
@@ -354,22 +296,6 @@
   line-height: 1.4;
 }
 
-.home-how-link {
-  display: none;
-}
-
-@media (max-width: 899px) {
-  .home-how-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--button-min-height);
-    margin-top: 12px;
-    font-size: 15px;
-    font-weight: 500;
-    color: var(--color-accent);
-  }
-}
-
 .pill--green {
   background: var(--color-success-bg);
   color: var(--color-success-text);
@@ -384,39 +310,6 @@
    editor card full width, chips wrap. ----------------------------------- */
 
 @media (max-width: 899px) {
-  .home-header {
-    padding: 8px var(--home-page-padding);
-    gap: 8px;
-  }
-
-  .home-logo {
-    gap: 8px;
-  }
-
-  .home-logo__name {
-    font-size: 18px;
-  }
-
-  .home-nav {
-    gap: 10px;
-  }
-
-  .home-nav__link,
-  .home-nav__signin {
-    font-size: 13px;
-    white-space: nowrap;
-  }
-
-  /* Room for the Practice link: "How it works" shows from 900 px up (phones: at the bottom of Home). */
-  .home-nav__link--wide {
-    display: none;
-  }
-
-  .home-nav__signin {
-    min-height: 44px;
-    padding: 0 10px;
-  }
-
   .home-main {
     padding-top: 28px;
   }

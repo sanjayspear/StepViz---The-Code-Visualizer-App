@@ -833,6 +833,23 @@ Playwright tests. Static build for GitHub Pages.
   view gets a slim row with both icons (Screen 4 shows no CODE heading);
   full screen fits without overflow. The minimap and line numbers follow.
   Tests: tests/panel-app.spec.ts.
+- Shared header (HD1, 2026-12-02, owner's brief from docs/new-mockups/"Practice
+  continue, backup, filters@1x.png"; its "NEW ·" pills are mockup notes, not
+  built): one component, src/components/SiteHeader.tsx, on Home, How it works
+  and every Practice screen (home, all questions, topic, question page). Logo
+  + StepViz is a link to Home ("StepViz home"); then Practice, Examples, How
+  it works and Sign in (still the "Coming soon" note, as before). The current
+  page's link is purple, bold, with a 3 px underline and aria-current="page"
+  (Home has none: the logo is its link). Examples is not a page: on Home it
+  scrolls to the example chips and focuses the first one (as before); from
+  another page it opens Home and goes to the chips. Phones (below 900 px):
+  logo + a ⋮ "Menu" button (the step view's menu pattern) with the four
+  items; Esc or a click outside closes it. Replaced: Practice's Home |
+  Practice tabs, How it works' "Back to home screen" link, and Home's
+  phone-only "How it works" link at the bottom (the menu has it now). The
+  step views keep their own top bar (the spec's Screen 2-4 bar: New code,
+  title, badge, Share link, Quiz, Beginner mode), so no site header there.
+  Tests: tests/header-app.spec.ts.
 - Light / dark code areas (CT1, 2026-12-02, owner's brief, narrowed by the owner to
   the code areas only): the page (top bar, cards, backgrounds, buttons, Practice
   text) keeps today's cream look and never changes; no top-bar toggle. A sun /

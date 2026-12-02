@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
 });
 
-test('Home links to Practice; the tabs go back to Home with the code still there', async ({ page }) => {
+test('Home links to Practice; the logo goes back to Home with the code still there', async ({ page }) => {
   await page.locator('.cm-content').click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.insertText('x = 1');
@@ -27,7 +27,7 @@ test('Home links to Practice; the tabs go back to Home with the code still there
   await expect(page.locator('.practice-topic')).toHaveCount(4);
   await page.getByRole('button', { name: '+ 10 more topics' }).click();
   await expect(page.locator('.practice-topic')).toHaveCount(14);
-  await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'StepViz home' }).click();
   await expect(page.locator('.cm-content')).toHaveText('x = 1');
 });
 

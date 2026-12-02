@@ -16,7 +16,7 @@ export default defineConfig({
     // Runs the Python tracer under Node with Pyodide (no browser needed).
     { name: 'tracer', testMatch: /(tracer|jstracer|explainer|java|cpp|c|switch|practice-questions|practice-python|practice-js|practice-java|practice-cpp|practice-c|practice-answers|share-link|quiz-questions|practice-ts)\.spec\.ts/ },
     // The section 9 acceptance checklist, against the production build.
-    { name: 'e2e', testMatch: /(acceptance|screen3|javascript|java-worker|java-app|cpp-app|c-app|practice-app|share-app|how-app|quiz-app|typescript-app|ligatures-app|editor-app|panel-app|code-theme-app)\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'e2e', testMatch: /(acceptance|screen3|javascript|java-worker|java-app|cpp-app|c-app|practice-app|share-app|how-app|quiz-app|typescript-app|ligatures-app|editor-app|panel-app|code-theme-app|header-app)\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
