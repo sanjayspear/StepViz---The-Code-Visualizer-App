@@ -9,7 +9,7 @@
 // Test specs are the Python ones with camelCase names (see content/javascript/shared.ts).
 import { tokenizer } from 'acorn';
 import type { PracticeTest, Value } from './content/types';
-import type { CheckResult, CheckTestResult } from '../runner/protocol';
+import type { CheckResult, CheckTestResult, ExecResult } from '../runner/protocol';
 import { findBlocked, parseProgram, walk } from '../runner/js/instrument';
 import { formatLog } from '../runner/js/inspect';
 
@@ -693,4 +693,40 @@ export function checkJs(source: string, spec: { tests: PracticeTest[]; forbid?: 
     entry.got = gotText;
   }
   return { status: 'ok', results };
+}
+
+// ---- Run (owner, 2026-12-02): the program's output only, no steps ------------------------------
+
+const MAX_OUTPUT = 100_000;
+
+/** Run a program untraced, with the same checks, names and lockdown as the tests (only the time limit). */
+export function execJs(source: string, opts: { maxSeconds: number; beforeRun?: () => void }): ExecResult {
+  const parsed = parseProgram(source);
+  if ('error' in parsed) return { status: 'syntax-error', output: '', error: { ...parsed.error, line: parsed.error.line } };
+  const blocked = findBlocked(parsed.ast);
+  if (blocked) return { status: 'syntax-error', output: '', error: blocked };
+  measureShift();
+  const deadline = performance.now() + opts.maxSeconds * 1000;
+  let ticks = 0;
+  const tick = () => {
+    if ((++ticks & 255) === 0 && performance.now() > deadline) throw new TimeUp();
+  };
+  let out = '';
+  const write = (...args: unknown[]) => {
+    if (out.length < MAX_OUTPUT) out += formatLog(args) + '\n';
+  };
+  const console = { log: write, info: write, warn: write, error: write, debug: write };
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval
+    const program = new Function('__svTick', 'console', ...SHADOWED, '"use strict";\n' + withTicks(source, parsed.ast));
+    opts.beforeRun?.();
+    program(tick, console);
+  } catch (e) {
+    const output = out.slice(0, MAX_OUTPUT);
+    if (e instanceof TimeUp) return { status: 'timeout', output };
+    if (e instanceof RangeError && /call stack/i.test(e.message)) return { status: 'too-deep', output };
+    const err = errorOf(e);
+    return { status: 'runtime-error', output, error: { type: err.errorType, message: err.message, line: err.line } };
+  }
+  return { status: 'ok', output: out.slice(0, MAX_OUTPUT) };
 }

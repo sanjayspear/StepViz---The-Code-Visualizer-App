@@ -5,9 +5,9 @@
 // interpreter carries out the program. The program itself is never compiled or
 // run as code: the interpreter reads its syntax tree.
 import { createParser } from './treeSitter';
-import { checkCpp, cppReadsInput, runCpp } from './cpp/interpreter';
+import { checkCpp, cppReadsInput, runCpp, runCppQuiet } from './cpp/interpreter';
 import { lockDown } from './lockdown';
-import type { TreeFromWorker, TreeToWorker } from './protocol';
+import type { ExecResult, TreeFromWorker, TreeToWorker } from './protocol';
 import { checkCppAnswer } from '../practice/cppHarness';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -37,5 +37,12 @@ self.onmessage = async (event: MessageEvent<TreeToWorker>) => {
       beforeRun: lockDown,
     });
     self.postMessage({ type: 'run-result', result } satisfies TreeFromWorker);
+  } else if (msg.type === 'exec') {
+    // Run: untraced (the time limit only), output only.
+    const r = runCppQuiet(tree, { maxSeconds: msg.maxSeconds, input: msg.input, dialect: msg.dialect ?? 'cpp', beforeRun: lockDown });
+    const result: ExecResult =
+      r.status === 'compile-error' ? { status: 'syntax-error', output: '', error: { line: r.error!.line, message: r.error!.message } }
+      : { status: r.status, output: r.output, ...(r.error ? { error: r.error } : {}) };
+    self.postMessage({ type: 'exec-result', result } satisfies TreeFromWorker);
   }
 };

@@ -977,3 +977,15 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+
+/* Run this answer: beside Visualize this answer; Stop while it runs (never colour alone: the word). */
+.practice-run--stop {
+  border-color: var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.practice-answer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

@@ -833,6 +833,34 @@ Playwright tests. Static build for GitHub Pages.
   view gets a slim row with both icons (Screen 4 shows no CODE heading);
   full screen fits without overflow. The minimap and line numbers follow.
   Tests: tests/panel-app.spec.ts.
+- Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
+  steps. Home: a secondary "Run" button (outline, play icon) beside the main
+  "Visualize my code"; worked answers: "Run this answer" beside "Visualize this
+  answer" (also for answers too long to visualise). Ctrl+Enter / Cmd+Enter runs
+  from the editor (CodeEditor onRun, before the default Mod-Enter); the
+  tooltip says "Run: show only the output, no steps (Ctrl+Enter)". While it
+  runs the button is "Stop" (ends the worker at once; Python's Pyodide worker
+  then reloads in the background). Same sandbox, no second path: each worker
+  got an "exec" message built on the untraced code Practice already uses for
+  tests (Python execute() in harness.py with the tracer's _safe_builtins and
+  lockdown; JavaScript execJs in jsHarness.ts with the time ticks, shadowed
+  names and lockDown; Java runJavaQuiet / C++ and C runCppQuiet, now with the
+  typed input); TypeScript type-checks first, then runs as JavaScript
+  (src/runner/execute.ts). The 5-second limit and watchdog stay; the 2,000-step
+  cap does not apply (nothing is recorded). Home's Run uses the same check and
+  input box as Visualize (the box appears, "type it in the box below, then
+  press Run again"). Output panel (src/components/RunOutput.tsx), directly under
+  the code, a code area (light / dark): "Output" + Clear, what was printed
+  (input prompts and typed lines too), "The program finished and printed
+  nothing.", errors in an "Error" box (icon + the word, error colors) with
+  "Line N: <the visualiser's plain-English sentence>" and the raw message;
+  "Stopped after 5 seconds. Your program may be in an endless loop."; "Stopped:
+  a function kept calling itself too many times. ..."; "Stopped." after Stop.
+  Nothing stored or sent. No "Visualize this" link in the panel (optional in
+  the brief; Visualize is right beside Run). Tests: tests/run-app.spec.ts (each
+  of the six languages: print, syntax error with its line, endless loop; Run
+  this answer in each; input, no step cap, crash text, Clear, Stop,
+  Ctrl+Enter, theme, phone).
 - Worked answers in the shared editor (WA1, 2026-12-02, owner's brief; replaces
   CL1's sideways scrolling for worked answers): the "The answer in <language>,
   line by line" block is the same CodeEditor as Home / Practice (no second

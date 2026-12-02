@@ -6,6 +6,7 @@ import { Practice } from './screens/Practice/Practice';
 import { HowItWorks } from './screens/HowItWorks/HowItWorks';
 import { parsePracticeHash, useHash } from './practice/route';
 import { pythonRunner } from './runner/pythonRunner';
+import { useRun } from './hooks/useRun';
 import { checkSource, getTrace } from './trace/getTrace';
 import type { Trace } from './trace/types';
 import { SHARE_BROKEN_MESSAGE, openShare, parseShareHash, type SharedRun } from './share/shareLink';
@@ -42,6 +43,8 @@ export default function App() {
   // input(): how many calls the checked code has, and the lines typed for them.
   const [inputCalls, setInputCalls] = useState<number | null>(null);
   const [inputText, setInputText] = useState('');
+  // Run: the output-only runs from Home's editor.
+  const runner = useRun();
 
   // Start loading Pyodide in the background once the page is idle, so the
   // first "Visualize my code" on pasted code is quick.
@@ -176,6 +179,28 @@ export default function App() {
     }
   };
 
+  // Run (output only, owner 2026-12-02): the same check and input box as Visualize, then an untraced
+  // run in the same worker (src/runner/execute.ts). Errors show in the Output panel, not on Home.
+  const runProgram = async () => {
+    const language = codeLanguage;
+    const t = runner.begin(language);
+    try {
+      const check = await checkSource(code, language);
+      if (!check.ok) {
+        runner.show(t, language, { status: 'syntax-error', output: '', error: { line: check.line, message: check.message } });
+        return;
+      }
+      if (check.inputCalls > 0 && inputCalls === null) {
+        setInputCalls(check.inputCalls);
+        runner.needsInput(t, language);
+        return;
+      }
+      runner.start(t, code, language, inputsFor(language, check.inputCalls, inputText));
+    } catch {
+      runner.show(t, language, { status: 'runtime-error', output: '', error: { line: null, message: `${LANGUAGE_NAMES[language]} could not start. Please reload the page and try again.` } });
+    }
+  };
+
   if (trace) {
     const newCode = () => {
       setTrace(null);
@@ -195,6 +220,10 @@ export default function App() {
       language={language}
       onLanguageChange={changeLanguage}
       onVisualize={visualize}
+      onRun={() => void runProgram()}
+      onStopRun={runner.stop}
+      runView={runner.view}
+      onClearRun={runner.clear}
       busy={busy}
       loadingPython={loadingPython}
       error={error}

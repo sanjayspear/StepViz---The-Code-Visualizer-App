@@ -37,6 +37,9 @@ import type { CheckResult, CheckTestResult } from '../../runner/protocol';
 import { CodeEditor } from '../Home/CodeEditor';
 import { CodeThemeIcon, MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
 import { usePanelMode } from '../../hooks/usePanelMode';
+import { useRun } from '../../hooks/useRun';
+import { RunButton } from '../../components/RunButton';
+import { RunOutput } from '../../components/RunOutput';
 import './Practice.css';
 
 /** Show a Python answer in the visualiser; gives back a message when it can't. */
@@ -681,7 +684,7 @@ function QuestionPage({
  * lines wrap under their own indent (no sideways scrolling). A bar at the top right has the same
  * light / dark and full-screen icons as the editors (Esc closes full screen; F stays with "Your code").
  */
-function AnswerCode({ code, language, langName }: { code: string; language: CodeLanguage; langName: string }) {
+function AnswerCode({ code, language, langName, onRun }: { code: string; language: CodeLanguage; langName: string; onRun?: () => void }) {
   const panel = usePanelMode('answer', { overlay: true, remember: false, fKey: false });
   const max = panel.mode === 'max';
   return (
@@ -703,6 +706,7 @@ function AnswerCode({ code, language, langName }: { code: string; language: Code
         wrap
         corner={false}
         className="code-editor--answer"
+        onRun={onRun}
       />
     </div>
   );
@@ -720,6 +724,11 @@ function WorkedAnswerPanel(props: {
 }) {
   const { answer, code, language, langName, open, onToggle, busy, onVisualize } = props;
   const note = noteFor(answer, language);
+  // Run this answer (output only): another question, language or closing the panel starts clean.
+  const runner = useRun();
+  const { clear } = runner;
+  useEffect(() => clear(), [code, language, open, clear]);
+  const runAnswer = () => runner.start(runner.begin(language), code, language);
   return (
     <section className="practice-answer" aria-labelledby="practice-answer-title">
       <div className="practice-answer__bar">
@@ -743,17 +752,18 @@ function WorkedAnswerPanel(props: {
           </ol>
           <h3>The answer in {langName}, line by line</h3>
           <p className="practice-muted">The comments explain the key lines.</p>
-          <AnswerCode code={code} language={language} langName={langName} />
+          <AnswerCode code={code} language={language} langName={langName} onRun={runner.isRunning ? undefined : runAnswer} />
+          {runner.view && <RunOutput view={runner.view} onClear={runner.clear} />}
           {note && <p className="practice-answer__note">{note}</p>}
-          {answer.noVisualize ? (
-            <p className="practice-muted">{answer.noVisualize}</p>
-          ) : (
-            <div className="practice-answer__actions">
-              <button type="button" className="practice-btn" onClick={onVisualize} disabled={busy}>
+          {answer.noVisualize && <p className="practice-muted">{answer.noVisualize}</p>}
+          <div className="practice-answer__actions">
+            {!answer.noVisualize && (
+              <button type="button" className="practice-btn" onClick={onVisualize} disabled={busy || runner.isRunning}>
                 Visualize this answer
               </button>
-            </div>
-          )}
+            )}
+            <RunButton running={runner.isRunning} disabled={busy} onRun={runAnswer} onStop={runner.stop} label="Run this answer" className="practice-btn practice-run" />
+          </div>
           <h3>Watch out for</h3>
           <ul className="practice-answer__traps">
             {answer.traps.map((trap) => (

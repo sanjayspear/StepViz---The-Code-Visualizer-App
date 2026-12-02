@@ -31,19 +31,29 @@ export interface RawRunResult {
   error: null | { line: number | null; type?: string; message: string };
 }
 
+/** Run (owner, 2026-12-02): a program run untraced for its output only (the time limit, no step cap). */
+export interface ExecResult {
+  status: 'ok' | 'syntax-error' | 'runtime-error' | 'timeout' | 'too-deep';
+  /** everything printed (input() prompts and typed lines too, like a terminal) */
+  output: string;
+  error?: { line: number | null; type?: string; message: string };
+}
+
 export type ToWorker =
   | { type: 'init'; indexURL: string }
   | { type: 'analyze'; id: number; source: string }
   | { type: 'run'; id: number; source: string; inputs: string[]; maxSteps: number; maxSeconds: number }
   /** Practice: run a Python answer against its tests (src/practice/harness.py), untraced. */
-  | { type: 'check'; id: number; source: string; spec: string; maxSeconds: number };
+  | { type: 'check'; id: number; source: string; spec: string; maxSeconds: number }
+  | { type: 'exec'; id: number; source: string; inputs: string[]; maxSeconds: number };
 
 export type FromWorker =
   | { type: 'ready' }
   | { type: 'init-error'; message: string }
   | { type: 'analyze-result'; id: number; result: AnalyzeResult }
   | { type: 'run-result'; id: number; result: RawRunResult }
-  | { type: 'check-result'; id: number; result: CheckResult };
+  | { type: 'check-result'; id: number; result: CheckResult }
+  | { type: 'exec-result'; id: number; result: ExecResult };
 
 /** Practice test results from src/practice/harness.py. */
 export interface CheckTestResult {
@@ -80,7 +90,8 @@ export type JsToWorker =
   /** textSource: TypeScript's own text (same positions), for the code quoted in explanations. */
   | { type: 'run'; source: string; maxSteps: number; maxSeconds: number; textSource?: string }
   /** Practice: run a JavaScript answer against its tests (src/practice/jsHarness.ts), untraced. */
-  | { type: 'check'; source: string; spec: string; maxSeconds: number };
+  | { type: 'check'; source: string; spec: string; maxSeconds: number }
+  | { type: 'exec'; source: string; maxSeconds: number };
 
 // TypeScript worker (kept for the visit: the compiler is big): type-check, then blank the types.
 export type TsToWorker = { type: 'compile'; id: number; source: string };
@@ -91,7 +102,8 @@ export type TsFromWorker =
 export type JsFromWorker =
   | { type: 'analyze-result'; result: { ok: true } | { ok: false; error: SyntaxErrorInfo } }
   | { type: 'run-result'; result: RawRunResult }
-  | { type: 'check-result'; result: CheckResult };
+  | { type: 'check-result'; result: CheckResult }
+  | { type: 'exec-result'; result: ExecResult };
 
 // Java (and later C++/C) worker: tree-sitter files come from our own site.
 export type TreeToWorker = (Exclude<JsToWorker, { type: 'check' }> | { type: 'check'; source: string; spec: string; maxSeconds: number }) & {
@@ -103,4 +115,5 @@ export type TreeToWorker = (Exclude<JsToWorker, { type: 'check' }> | { type: 'ch
 export type TreeFromWorker =
   | { type: 'analyze-result'; result: { ok: true; readsInput: boolean } | { ok: false; error: SyntaxErrorInfo } }
   | { type: 'run-result'; result: RawRunResult }
-  | { type: 'check-result'; result: CheckResult };
+  | { type: 'check-result'; result: CheckResult }
+  | { type: 'exec-result'; result: ExecResult };

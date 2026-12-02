@@ -4621,13 +4621,13 @@ export interface QuietJavaRun {
 }
 
 /** Practice tests: run a Java program without recording steps (only the time limit applies). */
-export function runJavaQuiet(tree: Tree, opts: { maxSeconds: number; beforeRun?: () => void }): QuietJavaRun {
+export function runJavaQuiet(tree: Tree, opts: { maxSeconds: number; beforeRun?: () => void; input?: string }): QuietJavaRun {
   const problem = checkJava(tree);
   const none = () => undefined;
   if (problem) return { status: 'compile-error', output: '', error: { line: problem.line, type: 'CompileError', message: problem.message }, value: none };
   const { main, classes } = checkSubset(tree);
   nextId = 1;
-  const interp = new Interp(classes, { candidates: [], loopOf: {} } as unknown as ListPlan, { maxSteps: Infinity, maxSeconds: opts.maxSeconds, quiet: true });
+  const interp = new Interp(classes, { candidates: [], loopOf: {} } as unknown as ListPlan, { maxSteps: Infinity, maxSeconds: opts.maxSeconds, quiet: true, input: opts.input });
   const rt = interp.rt;
   const value = (name: string) => interp.staticValue(name);
   opts.beforeRun?.();

@@ -4,6 +4,9 @@ import { Icon, type IconName } from '../../components/Icon';
 import { SiteHeader, takeExamplesRequest } from '../../components/SiteHeader';
 import { EXAMPLES, exampleForSource, sourceOf, type CodeLanguage } from '../../examples';
 import { CodeEditor } from './CodeEditor';
+import { RunButton } from '../../components/RunButton';
+import { RunOutput } from '../../components/RunOutput';
+import type { RunView } from '../../hooks/useRun';
 import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
 import { usePanelMode } from '../../hooks/usePanelMode';
 import './Home.css';
@@ -57,6 +60,11 @@ interface Props {
   inputCalls?: number | null;
   inputText?: string;
   onInputChange?: (text: string) => void;
+  /** Run (output only): start, stop, the panel's state and Clear. */
+  onRun?: () => void;
+  onStopRun?: () => void;
+  runView?: RunView | null;
+  onClearRun?: () => void;
 }
 
 export function Home({
@@ -71,6 +79,10 @@ export function Home({
   inputCalls = null,
   inputText = '',
   onInputChange,
+  onRun,
+  onStopRun,
+  runView = null,
+  onClearRun,
 }: Props) {
   const chipsRef = useRef<HTMLDivElement>(null);
   // The editor card: full screen (over the page) or just its header bar; remembered on this device.
@@ -150,9 +162,12 @@ export function Home({
               language={codeLanguage}
               ariaLabel="Your code"
               ariaDescribedBy={helper || error ? 'editor-message' : undefined}
+              onRun={onRun && !disabled ? onRun : undefined}
             >
               <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" />
             </CodeEditor>
+
+            {runView && <RunOutput view={runView} onClear={() => onClearRun?.()} inputHint="Your program reads input: type it in the box below, then press Run again." />}
 
             {showInput && (
               <div className="input-box">
@@ -202,10 +217,13 @@ export function Home({
               </div>
             </div>
 
-            <button type="button" className="visualize-btn" disabled={disabled} onClick={onVisualize}>
-              {loadingPython ? 'Loading Python…' : 'Visualize my code'}
-              {!loadingPython && <Icon name="arrow-right" size={20} />}
-            </button>
+            <div className="home-actions">
+              <button type="button" className="visualize-btn" disabled={disabled || runView?.state === 'running'} onClick={onVisualize}>
+                {loadingPython ? 'Loading Python…' : 'Visualize my code'}
+                {!loadingPython && <Icon name="arrow-right" size={20} />}
+              </button>
+              {onRun && <RunButton running={runView?.state === 'running'} disabled={disabled} onRun={onRun} onStop={() => onStopRun?.()} />}
+            </div>
           </section>
 
           <aside className="features" aria-labelledby="features-title">

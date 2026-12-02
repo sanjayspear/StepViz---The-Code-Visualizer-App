@@ -675,3 +675,45 @@ def _user_line(e):
             line = tb.tb_lineno
         tb = tb.tb_next
     return line
+
+
+# ---- Run (owner, 2026-12-02): the program's output only, no steps --------------------------
+
+MAX_OUTPUT = 100000
+
+
+def execute(source, inputs_json="[]", max_seconds=5.0):
+    """Run a program untraced in the same sandbox (only the time limit applies, not the step cap)."""
+    try:
+        code = compile(source, USER_FILE, "exec")
+    except SyntaxError as e:
+        return _json.dumps({"status": "syntax-error", "output": "", "error": _syntax_error(e)})
+    out = _io.StringIO()
+    g = {"__name__": "__main__", "__builtins__": _safe_builtins(out, _json.loads(inputs_json))}
+    deadline = _time.monotonic() + max_seconds
+
+    def watch(frame, event, arg):
+        if _time.monotonic() > deadline:
+            raise StopRun("time")
+        return watch if frame.f_code.co_filename == USER_FILE else None
+
+    old_stdout = _sys.stdout
+    old_limit = _sys.getrecursionlimit()
+    _sys.setrecursionlimit(min(old_limit, 1000))
+    result = {"status": "ok"}
+    try:
+        _sys.stdout = out
+        _sys.settrace(watch)
+        exec(code, g)
+    except StopRun:
+        result = {"status": "timeout"}
+    except RecursionError:
+        result = {"status": "too-deep"}
+    except BaseException as e:  # the program stopped with an error
+        result = {"status": "runtime-error", "error": {"type": type(e).__name__, "message": str(e), "line": _user_line(e)}}
+    finally:
+        _sys.settrace(None)
+        _sys.stdout = old_stdout
+        _sys.setrecursionlimit(old_limit)
+    result["output"] = out.getvalue()[:MAX_OUTPUT]
+    return _json.dumps(result)

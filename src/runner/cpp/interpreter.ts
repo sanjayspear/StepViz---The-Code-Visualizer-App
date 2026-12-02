@@ -4525,12 +4525,12 @@ export interface QuietCppRun {
 }
 
 /** Practice tests: run a C++ (or C) program without recording steps (only the time limit applies). */
-export function runCppQuiet(tree: Tree, opts: { maxSeconds: number; dialect?: Dialect; beforeRun?: () => void }): QuietCppRun {
+export function runCppQuiet(tree: Tree, opts: { maxSeconds: number; dialect?: Dialect; beforeRun?: () => void; input?: string }): QuietCppRun {
   const none = () => undefined;
   const problem = checkCpp(tree, opts.dialect ?? 'cpp');
   if (problem) return { status: 'compile-error', output: '', error: { line: problem.line, type: 'CompileError', message: problem.message }, value: none };
   const program = checkSubset(tree);
-  const interp = new Interp(program, { candidates: [], loopOf: {} } as unknown as ListPlan, { maxSteps: Infinity, maxSeconds: opts.maxSeconds, quiet: true, dialect: opts.dialect ?? 'cpp' } as RunOptions & { dialect: Dialect });
+  const interp = new Interp(program, { candidates: [], loopOf: {} } as unknown as ListPlan, { maxSteps: Infinity, maxSeconds: opts.maxSeconds, quiet: true, dialect: opts.dialect ?? 'cpp', input: opts.input } as RunOptions & { dialect: Dialect });
   const rt = interp.rt;
   const value = (name: string) => interp.globalValue(name);
   opts.beforeRun?.();

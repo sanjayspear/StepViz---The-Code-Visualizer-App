@@ -1,7 +1,7 @@
 // Main-thread side of the Python runner. Owns the worker, and a watchdog that
 // terminates it if a run goes past the time limit (for example a long-running
 // built-in call that the tracer cannot interrupt), so the page stays responsive.
-import type { AnalyzeResult, CheckResult, FromWorker, RawRunResult, ToWorker } from './protocol';
+import type { AnalyzeResult, CheckResult, ExecResult, FromWorker, RawRunResult, ToWorker } from './protocol';
 
 export const MAX_STEPS = 2000;
 export const MAX_SECONDS = 5;
@@ -104,6 +104,46 @@ export class PythonRunner {
     } finally {
       window.clearTimeout(timer);
     }
+  }
+
+  /**
+   * Run (src/runner/execute.ts): the program untraced, for its output only (the time limit, no step
+   * cap). stop() ends it at once: the worker is ended and a fresh one starts loading.
+   */
+  exec(source: string, inputs: string[] = []): { done: Promise<ExecResult | { status: 'stopped'; output: '' }>; stop: () => void } {
+    let settled = false;
+    let timer: number | undefined;
+    let finish: (r: ExecResult | { status: 'stopped'; output: '' }) => void = () => {};
+    const restart = () => {
+      this.reset();
+      void this.load().catch(() => {});
+    };
+    const done = new Promise<ExecResult | { status: 'stopped'; output: '' }>((resolve, reject) => {
+      finish = (r) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(r);
+      };
+      this.load().then(() => {
+        if (settled) return;
+        timer = window.setTimeout(() => {
+          finish({ status: 'timeout', output: '' });
+          restart();
+        }, MAX_SECONDS * 1000 + WATCHDOG_GRACE_MS);
+        this.request<ExecResult>((id) => ({ type: 'exec', id, source, inputs, maxSeconds: MAX_SECONDS })).then(finish, () => {});
+      }, (e) => {
+        if (!settled) reject(e);
+      });
+    });
+    return {
+      done,
+      stop: () => {
+        if (settled) return;
+        finish({ status: 'stopped', output: '' });
+        restart();
+      },
+    };
   }
 
   private request<T>(make: (id: number) => ToWorker): Promise<T> {

@@ -5,9 +5,9 @@
 // interpreter carries out the program. The program itself is never compiled or
 // run as code: the interpreter reads its syntax tree.
 import { createParser } from './treeSitter';
-import { checkJava, javaReadsInput, runJava } from './java/interpreter';
+import { checkJava, javaReadsInput, runJava, runJavaQuiet } from './java/interpreter';
 import { lockDown } from './lockdown';
-import type { TreeFromWorker, TreeToWorker } from './protocol';
+import type { ExecResult, TreeFromWorker, TreeToWorker } from './protocol';
 import { checkJavaAnswer } from '../practice/javaHarness';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -31,5 +31,12 @@ self.onmessage = async (event: MessageEvent<TreeToWorker>) => {
   } else if (msg.type === 'run') {
     const result = runJava(tree, { maxSteps: msg.maxSteps, maxSeconds: msg.maxSeconds, input: msg.input, beforeRun: lockDown });
     self.postMessage({ type: 'run-result', result } satisfies TreeFromWorker);
+  } else if (msg.type === 'exec') {
+    // Run: untraced (the time limit only), output only.
+    const r = runJavaQuiet(tree, { maxSeconds: msg.maxSeconds, input: msg.input, beforeRun: lockDown });
+    const result: ExecResult =
+      r.status === 'compile-error' ? { status: 'syntax-error', output: '', error: { line: r.error!.line, message: r.error!.message } }
+      : { status: r.status, output: r.output, ...(r.error ? { error: r.error } : {}) };
+    self.postMessage({ type: 'exec-result', result } satisfies TreeFromWorker);
   }
 };

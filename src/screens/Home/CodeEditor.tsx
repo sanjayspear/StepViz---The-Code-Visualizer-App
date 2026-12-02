@@ -2,7 +2,7 @@
 // editor, dark theme: syntax colors (src/code/highlight.ts), a line-number gutter with the cursor's
 // line brighter, and a minimap on the right for long code (src/code/Minimap.tsx).
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Compartment, EditorState, RangeSetBuilder, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, Prec, RangeSetBuilder, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, keymap, drawSelection, lineNumbers, highlightActiveLineGutter, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { indentOnInput, syntaxHighlighting } from '@codemirror/language';
@@ -29,6 +29,8 @@ interface Props {
   /** false: no corner icons (the worked answer has them in its own bar). */
   corner?: boolean;
   className?: string;
+  /** Ctrl+Enter (Cmd+Enter on a Mac) inside the editor: Run (src/runner/execute.ts). */
+  onRun?: () => void;
 }
 
 /** Characters of indent at the start of a line (a tab counts as 4). */
@@ -123,7 +125,7 @@ const theme = EditorView.theme(
   { dark: true },
 );
 
-export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python', children, readOnly = false, wrap = false, corner = true, className = '' }: Props) {
+export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python', children, readOnly = false, wrap = false, corner = true, className = '', onRun }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   // For the minimap: the editor's scroller, its colored lines and the cursor's line.
@@ -142,6 +144,8 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
   const langCompartment = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onRunRef = useRef(onRun);
+  onRunRef.current = onRun;
   // True while new text is pushed in from outside: that is not the student typing, so it does not
   // call onChange (which would clear the input box, e.g. while a share link fills in Home).
   const settingValue = useRef(false);
@@ -167,6 +171,19 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
           lineNumbers(),
           highlightActiveLineGutter(),
           EditorState.tabSize.of(4),
+          // Before the default keys (where Mod-Enter adds a line): Run, when this editor has it.
+          Prec.highest(
+            keymap.of([
+              {
+                key: 'Mod-Enter',
+                run: () => {
+                  if (!onRunRef.current) return false;
+                  onRunRef.current();
+                  return true;
+                },
+              },
+            ]),
+          ),
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of(contentAttrs),
           EditorView.updateListener.of((u) => {

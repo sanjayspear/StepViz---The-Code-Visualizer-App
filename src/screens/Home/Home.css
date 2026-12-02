@@ -208,6 +208,53 @@
   opacity: 0.4;
 }
 
+/* Visualize (the main action) and Run (output only, secondary) side by side. */
+.home-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.home-actions .visualize-btn {
+  flex: 1;
+  margin-top: 0;
+}
+
+.run-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 112px;
+  height: var(--button-hero-height);
+  padding: 0 20px;
+  border: 1.5px solid var(--color-accent);
+  border-radius: var(--radius-button-lg);
+  background: var(--color-surface);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.run-btn:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+}
+
+.run-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.run-btn--stop {
+  border-color: var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.run-btn--stop:hover {
+  background: var(--color-error-bg);
+}
+
 /* What you will see ------------------------------------------------------- */
 
 .features {

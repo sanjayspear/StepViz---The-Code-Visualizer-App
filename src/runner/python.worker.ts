@@ -18,6 +18,7 @@ interface Pyodide {
 let analyzeFn: PyCallable | null = null;
 let runFn: PyCallable | null = null;
 let checkFn: PyCallable | null = null;
+let execFn: PyCallable | null = null;
 
 const post = (msg: FromWorker) => self.postMessage(msg);
 
@@ -66,6 +67,7 @@ async function init(indexURL: string) {
     analyzeFn = py.globals.get('analyze');
     runFn = py.globals.get('run');
     checkFn = py.globals.get('check');
+    execFn = py.globals.get('execute');
     lockDownNetwork();
     post({ type: 'ready' });
   } catch (e) {
@@ -85,5 +87,8 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
   } else if (msg.type === 'check' && checkFn) {
     const json = String(checkFn(msg.source, msg.spec, msg.maxSeconds));
     post({ type: 'check-result', id: msg.id, result: JSON.parse(json) });
+  } else if (msg.type === 'exec' && execFn) {
+    const json = String(execFn(msg.source, JSON.stringify(msg.inputs), msg.maxSeconds));
+    post({ type: 'exec-result', id: msg.id, result: JSON.parse(json) });
   }
 };
