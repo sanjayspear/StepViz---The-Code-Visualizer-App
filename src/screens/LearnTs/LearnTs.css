@@ -64,8 +64,9 @@
 
 .learn-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 540px);
-  gap: 48px;
+  /* A wider text column, so the two buttons sit side by side (owner, 2026-12-04). */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
+  gap: 44px;
   align-items: center;
 }
 
@@ -100,8 +101,8 @@
 
 .learn-hero__actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 14px;
   margin-top: 32px;
 }
@@ -243,7 +244,7 @@
 /* Learning path --------------------------------------------------------------- */
 
 .learn-path {
-  margin-top: 112px;
+  margin-top: 72px;
 }
 
 .learn-path__head {
@@ -431,7 +432,6 @@
 
 .learn-challenge .learn-hero__actions {
   flex-direction: row;
-  flex-wrap: wrap;
 }
 
 .learn-btn--light {
@@ -552,6 +552,11 @@
     font-size: 17px;
   }
 
+  .learn-hero__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .learn-hero__actions .learn-btn {
     width: 100%;
   }
@@ -594,4 +599,13 @@
   .learn-preview {
     padding: 16px;
   }
+}
+
+/* The landing card's code: small enough that its longest line fits the card. */
+.learn-preview .learn-code {
+  font-size: 13.5px;
+}
+
+.learn-preview .learn-code__row {
+  padding: 0 12px 0 16px;
 }

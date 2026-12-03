@@ -96,3 +96,23 @@ test('phone: Learn TypeScript is in the menu, the landing page stacks with nothi
   for (const b of await page.locator('.learn-btn').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({ path: `${SHOTS}/landing-phone.png`, fullPage: true });
 });
+
+test('desktop hero: the two buttons sit side by side; the learning path follows closely', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#/learn/typescript');
+  const start = (await page.getByRole('link', { name: 'Start Module 1' }).boundingBox())!;
+  const test2 = (await page.locator('.learn-hero').getByRole('link', { name: 'Take the senior interview test' }).boundingBox())!;
+  expect(Math.abs(start.y - test2.y)).toBeLessThan(2); // same row
+  expect(test2.x).toBeGreaterThan(start.x + start.width);
+  const stats = (await page.getByRole('list', { name: 'The course in numbers' }).boundingBox())!;
+  const path = (await page.getByRole('heading', { name: 'Your learning path' }).boundingBox())!;
+  expect(path.y - (stats.y + stats.height)).toBeLessThan(110);
+});
+
+test('the landing card shows every line of its code without cutting it off', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#/learn/typescript');
+  const code = page.locator('.learn-preview .learn-code');
+  const s = await code.evaluate((e) => ({ cw: e.clientWidth, sw: e.scrollWidth }));
+  expect(s.sw).toBeLessThanOrEqual(s.cw);
+});
