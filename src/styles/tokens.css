@@ -31,6 +31,12 @@
   --color-error-text: #8a1c12;       /* Error text */
   --color-bar: #a5a0e8;              /* List bars not being compared (Screen 3 screenshot) */
 
+  /* Learn TypeScript stage labels (docs/new-mockups/1-landing.png); each at least 6:1 on white. */
+  --color-stage-1: #1e6b35;
+  --color-stage-2: #1d5fa8;
+  --color-stage-3: #b42318;
+  --color-stage-4: #6d28d9;
+
   /* Syntax colors, VS Code style (owner, 2026-12-02; src/code/highlight.ts). Each passes WCAG AA
      on the code panel #17172B and on the running-line color #34347A. */
   --tok-keyword: #e19be0;

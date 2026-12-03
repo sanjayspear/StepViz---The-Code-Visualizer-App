@@ -5,10 +5,13 @@ import { test, expect, type Page } from '@playwright/test';
 
 test.use({ reducedMotion: 'reduce' });
 
-const LINKS = ['Practice', 'Examples', 'How it works'];
+const LINKS = ['Practice', 'Examples', 'Learn TypeScript', 'How it works'];
+/** Accessible names: the NEW badge reads as "(new)". */
+const NAMES = ['Practice', 'Examples', 'Learn TypeScriptNEW (new)', 'How it works'];
 const ROUTES: { name: string; hash: string; current: string | null }[] = [
   { name: 'Home', hash: '', current: null },
   { name: 'How it works', hash: '#/how-it-works', current: 'How it works' },
+  { name: 'Learn TypeScript', hash: '#/learn/typescript', current: 'Learn TypeScript' },
   { name: 'Practice home', hash: '#/practice', current: 'Practice' },
   { name: 'all questions', hash: '#/practice/all', current: 'Practice' },
   { name: 'a topic', hash: '#/practice/topic/strings', current: 'Practice' },
@@ -20,7 +23,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 async function checkHeader(page: Page, current: string | null) {
   await expect(page.locator('header.site-header')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'StepViz home' })).toHaveAttribute('href', '#/');
-  await expect(nav(page).getByRole('link')).toHaveText(LINKS);
+  await expect(nav(page).getByRole('link')).toHaveText(NAMES);
   await expect(nav(page).getByRole('button', { name: 'Sign in' })).toBeVisible();
   const active = nav(page).locator('[aria-current="page"]');
   if (current === null) {
@@ -28,7 +31,7 @@ async function checkHeader(page: Page, current: string | null) {
     return;
   }
   await expect(active).toHaveCount(1);
-  await expect(active).toHaveText(current);
+  await expect(active).toHaveText(new RegExp(`^${current}`));
   await expect(active).toHaveCSS('color', 'rgb(67, 56, 202)');
   await expect(active).toHaveCSS('font-weight', '700');
   await expect(active).toHaveCSS('border-bottom-width', '3px');

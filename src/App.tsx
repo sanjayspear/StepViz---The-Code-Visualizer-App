@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { DEFAULT_EXAMPLE, exampleForSource, sourceOf, titleForSource, type CodeLanguage } from './examples';
 import { Home, type Language } from './screens/Home/Home';
 import { StepScreen } from './screens/Step/StepScreen';
@@ -7,9 +7,14 @@ import { HowItWorks } from './screens/HowItWorks/HowItWorks';
 import { parsePracticeHash, useHash } from './practice/route';
 import { LOAD_FAILED_MESSAGE, MAX_LOAD_SECONDS, pythonRunner } from './runner/pythonRunner';
 import { useRun } from './hooks/useRun';
+import { parseLearnHash } from './learn/ts/route';
+
 import { checkSource, getTrace } from './trace/getTrace';
 import type { Trace } from './trace/types';
 import { SHARE_BROKEN_MESSAGE, openShare, parseShareHash, type SharedRun } from './share/shareLink';
+
+// Learn TypeScript is a separate chunk: Home does not download the course.
+const LearnTs = lazy(() => import('./screens/LearnTs/LearnTs'));
 
 const LANGUAGE_NAMES: Record<CodeLanguage, string> = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', java: 'Java', cpp: 'C++', c: 'C' };
 
@@ -29,6 +34,8 @@ export default function App() {
   // #/practice...: the Practice section. Anything else: the visualiser (its state is kept meanwhile).
   const hash = useHash();
   const practiceRoute = parsePracticeHash(hash);
+  // #/learn/typescript...: the Learn TypeScript course (its own chunk, loaded when first opened).
+  const learnRoute = parseLearnHash(hash);
   const [code, setCode] = useState(DEFAULT_EXAMPLE.source);
   const [language, setLanguage] = useState<Language>('python');
   const [busy, setBusy] = useState(false);
@@ -217,6 +224,14 @@ export default function App() {
   }
 
   if (practiceRoute) return <Practice route={practiceRoute} onVisualize={visualizeAnswer} />;
+
+  if (learnRoute) {
+    return (
+      <Suspense fallback={<p className="learn-loading">Loading…</p>}>
+        <LearnTs route={learnRoute} />
+      </Suspense>
+    );
+  }
 
   if (hash.replace(/\?.*$/, '') === '#/how-it-works') return <HowItWorks />;
 

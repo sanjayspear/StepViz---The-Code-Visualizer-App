@@ -1,5 +1,5 @@
 // The one header on every page (owner, 2026-12-02; docs/new-mockups "Practice continue, backup,
-// filters"): logo + StepViz (goes to Home), then Practice, Examples, How it works and Sign in. The
+// filters"): logo + StepViz (goes to Home), then Practice, Examples, Learn TypeScript, How it works and Sign in. The
 // current page's link is purple and bold with a 3 px underline and aria-current="page". Phones: the
 // links move into a ⋮ menu (the same menu pattern as the step view's top bar), so nothing overflows.
 // The step views keep their own top bar (the spec's Screen 2 / 3 / 4 bar).
@@ -9,7 +9,7 @@ import { ComingSoonButton } from './ComingSoon';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import './SiteHeader.css';
 
-export type SitePage = 'home' | 'practice' | 'how-it-works';
+export type SitePage = 'home' | 'practice' | 'learn-typescript' | 'how-it-works';
 
 // Examples is a part of Home (the example chips), not a page: from another page the link opens
 // Home and Home scrolls to the chips once.
@@ -75,6 +75,14 @@ export function SiteHeader({ current, onExamples }: Props) {
       </a>
       <a className="site-nav__link" href="#/" onClick={examples}>
         Examples
+      </a>
+      {/* Learn TypeScript (owner, 2026-12-04; docs/new-mockups/1-landing.png): a NEW badge beside it. */}
+      <a className="site-nav__link" href="#/learn/typescript" {...here('learn-typescript')} onClick={() => setOpen(false)}>
+        Learn TypeScript
+        <span className="site-nav__badge" aria-hidden="true">
+          NEW
+        </span>
+        <span className="visually-hidden"> (new)</span>
       </a>
       <a className="site-nav__link" href="#/how-it-works" {...here('how-it-works')} onClick={() => setOpen(false)}>
         How it works

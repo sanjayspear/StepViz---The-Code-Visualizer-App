@@ -109,7 +109,7 @@ Playwright tests. Static build for GitHub Pages.
 - Touch targets at least 44 px. Visible 2 px accent focus ring. Frame status always has
   a text label, never color alone.
 - Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices, the code
-  panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme) and the Practice progress (ticks, bookmarks, opened questions, the last question and its language), stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
+  panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme), Learn TypeScript progress (stepviz.learnts.v1: lessons seen, modules done, quiz scores) and the Practice progress (ticks, bookmarks, opened questions, the last question and its language), stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
   score are never stored.)
 
 ## Decisions agreed with the product owner
@@ -833,6 +833,23 @@ Playwright tests. Static build for GitHub Pages.
   view gets a slim row with both icons (Screen 4 shows no CODE heading);
   full screen fits without overflow. The minimap and line numbers follow.
   Tests: tests/panel-app.spec.ts.
+- Learn TypeScript (LT, owner's brief 2026-12-04; plan in docs/learn-typescript-plan.md,
+  mockups docs/new-mockups/1-landing.png ... 5-mobile-lesson.png). A course of 12
+  modules in 4 stages, then a Senior Interview Challenge (120 MCQs). Phased: stop
+  after each phase for the owner's "continue". Hash routes #/learn/typescript/...
+  (src/learn/ts/route.ts), its own lazy chunk (Home does not download it). Content
+  only in src/learn/ts/ data files; every snippet and every claimed type is checked
+  with the real TypeScript compiler in tests (tests/learnts/compiler.ts). Phase 1
+  (done): nav item "Learn TypeScript" + NEW badge between Examples and How it
+  works (SiteHeader page 'learn-typescript'), landing page (hero, a still step card
+  "Generics, step 4 of 5" whose types the compiler confirms: not interactive, as
+  the Home preview was rejected; stats counted from the data and hidden while 0;
+  the 4-stage path with the 12 modules, completed ones with a check; the dark
+  interview panel), progress storage (src/learn/ts/progress.ts, versioned, every
+  read and write in try/catch, last 50 results), unbuilt parts say "This part of
+  the course is being written and arrives soon." Stage label colors are tokens
+  --color-stage-1..4 (each at least 6:1). Tests: tests/learnts-content.spec.ts,
+  tests/learnts-app.spec.ts.
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this
