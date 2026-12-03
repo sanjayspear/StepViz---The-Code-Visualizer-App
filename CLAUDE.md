@@ -848,8 +848,30 @@ Playwright tests. Static build for GitHub Pages.
   interview panel), progress storage (src/learn/ts/progress.ts, versioned, every
   read and write in try/catch, last 50 results), unbuilt parts say "This part of
   the course is being written and arrives soon." Stage label colors are tokens
-  --color-stage-1..4 (each at least 6:1). Tests: tests/learnts-content.spec.ts,
-  tests/learnts-app.spec.ts.
+  --color-stage-1..4 (each at least 6:1). Owner's fix: the hero's two buttons
+  side by side (the mockup stacks them), a closer learning path.
+  Phase 2 (done): the lesson template (src/screens/LearnTs/Lesson.tsx, mockups 2
+  and 5) and Module 1 (src/learn/ts/lessons/m01-foundations.ts: Setup, tsconfig,
+  Basic types, any / unknown / never, Inference, null and undefined). Content model
+  in src/learn/ts/types.ts (`backticks` mark code in any text). A lesson: module
+  list (done = check, current = filled), breadcrumb, "Module 1: Foundations",
+  lesson tabs, "In plain English", "Real-life comparison: ...", extra blocks
+  (terminal / tsconfig.json), "Step through it" (the code with line numbers and the
+  running line as a .code-area, "What happens:" with aria-live, boxes "name · type /
+  value / printed", Back / Next step / Auto-play via usePlayback), "Mistakes people
+  make" (Avoid / Better), Recap, "Interviewers love this topic" + "Take the
+  Foundations quiz" (Phase 3), Previous / Next (lessons, then across written
+  modules). Seeing every lesson of a module completes it. Phones: "Module 1 of 12 ·
+  Foundations", "Lesson 5 of 6" bar, tabs scroll sideways, Up next, a fixed Back /
+  Next step bar at the bottom. Checks (tests/learnts-content.spec.ts): the step
+  code compiles (strict); type boxes equal the compiler's type for that name on
+  that line; value and output boxes equal StepViz's own JavaScript tracer after the
+  line runs (types blanked with ts-blank-space); each Avoid fails with its stated
+  TS error code (or compiles when it is "a bad idea, not an error"); each Better
+  compiles; tsconfig blocks are real options; a guard test shows a wrong type,
+  value or error code is caught. The compiler helper caches the library files
+  (a lesson check is about 7 ms). Tests: tests/learnts-content.spec.ts,
+  tests/learnts-app.spec.ts, tests/learnts-lesson-app.spec.ts.
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this

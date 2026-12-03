@@ -1,6 +1,6 @@
 // Learn TypeScript (owner, 2026-12-04; docs/new-mockups/1-5). Loaded only when a #/learn/typescript
-// address is opened (a separate chunk, so Home stays fast). Phase 1: the landing page; the lesson,
-// quiz and interview screens arrive in later phases and show a short "being written" page until then.
+// address is opened (a separate chunk, so Home stays fast): the landing page and the lessons of the
+// written modules; anything not written yet shows a short "being written" page.
 import { useEffect, useMemo } from 'react';
 import { SiteHeader } from '../../components/SiteHeader';
 import { Icon } from '../../components/Icon';
@@ -10,10 +10,12 @@ import { INTERVIEW_HREF, LEARN_HOME, lessonHref, type LearnRoute } from '../../l
 import { useLearnProgress } from '../../learn/ts/progress';
 import { highlightLines } from '../../code/highlight';
 import { colored } from '../../code/Colored';
+import { LESSON_COUNT, lessonsFor } from '../../learn/ts/lessons';
+import { LessonPage } from './Lesson';
 import './LearnTs.css';
+import './Lesson.css';
 
-/** How much content exists (stats count it, so they never claim more than there is). */
-const LESSON_COUNT = 0;
+/** How many questions are written (stats count the content, so they never claim more than there is). */
 const QUESTION_COUNT = 0;
 
 export default function LearnTs({ route }: { route: LearnRoute }) {
@@ -25,7 +27,13 @@ export default function LearnTs({ route }: { route: LearnRoute }) {
   return (
     <div className="learn">
       <SiteHeader current="learn-typescript" />
-      {route.screen === 'landing' ? <Landing /> : <BeingWritten route={route} />}
+      {route.screen === 'landing' ? (
+        <Landing />
+      ) : route.screen === 'lesson' && lessonsFor(route.slug) ? (
+        <LessonPage module={moduleBySlug(route.slug)!} lesson={route.lesson} />
+      ) : (
+        <BeingWritten route={route} />
+      )}
     </div>
   );
 }

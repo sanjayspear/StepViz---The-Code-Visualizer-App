@@ -16,6 +16,8 @@ const OPTIONS: ts.CompilerOptions = {
 };
 
 const FILE = '/main.ts';
+/** The library files (lib.dom.d.ts is big) are read and parsed once, then shared by every compile. */
+const libCache = new Map<string, ts.SourceFile | undefined>();
 
 export interface Compiled {
   program: ts.Program;
@@ -29,7 +31,11 @@ export function compile(code: string, options: ts.CompilerOptions = {}): Compile
   const opts = { ...OPTIONS, ...options };
   const host = ts.createCompilerHost(opts);
   const getSourceFile = host.getSourceFile.bind(host);
-  host.getSourceFile = (name, lang, onError, create) => (name === FILE ? ts.createSourceFile(FILE, code, lang, true) : getSourceFile(name, lang, onError, create));
+  host.getSourceFile = (name, lang, onError, create) => {
+    if (name === FILE) return ts.createSourceFile(FILE, code, lang, true);
+    if (!libCache.has(name)) libCache.set(name, getSourceFile(name, lang, onError, create));
+    return libCache.get(name);
+  };
   const fileExists = host.fileExists.bind(host);
   host.fileExists = (name) => name === FILE || fileExists(name);
   const readFile = host.readFile.bind(host);

@@ -26,8 +26,8 @@ test('landing page: hero, the step card, the 4-stage path with all 12 modules, t
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Learn TypeScript the way it actually runs.');
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Learn TypeScript/ })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Start Module 1' })).toHaveAttribute('href', '#/learn/typescript/m/foundations');
-  // Stats count what exists (12 modules now; lessons and questions appear when they are written).
-  await expect(page.getByRole('list', { name: 'The course in numbers' })).toHaveText('12 modules');
+  // Stats count what exists (modules, and the lessons written so far; questions appear when written).
+  await expect(page.getByRole('list', { name: 'The course in numbers' }).locator('li')).toHaveText(['12 modules', /^\d+ step-through lessons$/]);
   // The step card: line 4 running, three boxes, the Why note.
   const card = page.getByRole('figure');
   await expect(card).toContainText('Generics, step 4 of 5');
