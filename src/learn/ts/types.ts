@@ -69,3 +69,48 @@ export interface ModuleLessons {
   /** "Interviewers love this topic" text */
   interview: string;
 }
+
+// ---- Senior Interview Challenge questions --------------------------------------------------------
+
+export type QuestionKind = 'code-reading' | 'trade-off' | 'debugging' | 'best-practice';
+export type Difficulty = 'senior' | 'staff';
+
+/**
+ * A compiler check that proves (or rules out) an answer. `code` is compiled with the real compiler
+ * (strict, plus `options`), with `Equal` / `Expect` available for type tests; it must give exactly
+ * the TypeScript error codes in `errors` (none when left out).
+ */
+export interface QuestionCheck {
+  code: string;
+  errors?: number[];
+  /** extra compiler options for this check, e.g. { noUncheckedIndexedAccess: true } */
+  options?: Record<string, boolean | string>;
+  /** what the check shows, for people reading the data */
+  shows: string;
+}
+
+export interface Question {
+  /** stable id, e.g. "m01-q03" */
+  id: string;
+  /** the module (1-12) whose topic it tests */
+  module: number;
+  difficulty: Difficulty;
+  kind: QuestionKind;
+  tags: string[];
+  /** the question (`backticks` mark code) */
+  prompt: string;
+  /** an optional code snippet shown under the question */
+  code?: string;
+  /** the TypeScript error codes the snippet gives as shown (none when left out) */
+  codeErrors?: number[];
+  codeOptions?: Record<string, boolean | string>;
+  options: [string, string, string, string];
+  /** index of the right option (0 = A) */
+  answer: 0 | 1 | 2 | 3;
+  /** one explanation per option: why the right one is right, and why each other one is wrong */
+  explain: [string, string, string, string];
+  /** the lesson that teaches it */
+  lesson: { slug: string; lesson: number };
+  /** compiler checks behind the answer */
+  checks: QuestionCheck[];
+}

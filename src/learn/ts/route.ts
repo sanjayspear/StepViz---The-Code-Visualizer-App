@@ -5,6 +5,7 @@
 //   #/learn/typescript/interview             the Senior Interview Challenge
 //   #/learn/typescript/interview/run         a question
 //   #/learn/typescript/interview/results     results
+//   #/learn/typescript/interview/new/<mode>  start a mock, a practice test or one sample question
 import { moduleBySlug } from './curriculum';
 
 export type LearnRoute =
@@ -13,12 +14,17 @@ export type LearnRoute =
   | { screen: 'quiz'; slug: string }
   | { screen: 'interview' }
   | { screen: 'interview-run' }
+  /** start a new test from a link (a test in progress is not replaced without asking) */
+  | { screen: 'interview-new'; mode: 'mock' | 'practice' | 'sample' }
   | { screen: 'interview-results' };
 
 export const LEARN_HOME = '#/learn/typescript';
 export const lessonHref = (slug: string, lesson = 1) => `${LEARN_HOME}/m/${slug}${lesson > 1 ? `/${lesson}` : ''}`;
 export const quizHref = (slug: string) => `${LEARN_HOME}/quiz/${slug}`;
 export const INTERVIEW_HREF = `${LEARN_HOME}/interview`;
+export const RUN_HREF = `${INTERVIEW_HREF}/run`;
+export const RESULTS_HREF = `${INTERVIEW_HREF}/results`;
+export const newTestHref = (mode: 'mock' | 'practice' | 'sample') => `${INTERVIEW_HREF}/new/${mode}`;
 
 /** null: not a Learn TypeScript address. Unknown parts fall back to the landing page. */
 export function parseLearnHash(hash: string): LearnRoute | null {
@@ -34,6 +40,7 @@ export function parseLearnHash(hash: string): LearnRoute | null {
   if (kind === 'interview') {
     if (a === 'run') return { screen: 'interview-run' };
     if (a === 'results') return { screen: 'interview-results' };
+    if (a === 'new' && (b === 'mock' || b === 'practice' || b === 'sample')) return { screen: 'interview-new', mode: b };
     return { screen: 'interview' };
   }
   return { screen: 'landing' };

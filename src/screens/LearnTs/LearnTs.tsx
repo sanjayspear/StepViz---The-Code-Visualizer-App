@@ -6,17 +6,18 @@ import { SiteHeader } from '../../components/SiteHeader';
 import { Icon } from '../../components/Icon';
 import { INTERVIEW, MODULES, STAGES, moduleBySlug, type Module } from '../../learn/ts/curriculum';
 import { LANDING, LANDING_PREVIEW } from '../../learn/ts/landing';
-import { INTERVIEW_HREF, LEARN_HOME, lessonHref, type LearnRoute } from '../../learn/ts/route';
+import { INTERVIEW_HREF, LEARN_HOME, lessonHref, newTestHref, type LearnRoute } from '../../learn/ts/route';
 import { useLearnProgress } from '../../learn/ts/progress';
 import { highlightLines } from '../../code/highlight';
 import { colored } from '../../code/Colored';
 import { LESSON_COUNT, lessonsFor } from '../../learn/ts/lessons';
 import { LessonPage } from './Lesson';
+import { InterviewStart, ModuleQuizIntro, NewTest, Results, RunScreen } from './Quiz';
+import { QUESTION_COUNT } from '../../learn/ts/questions';
+import './Quiz.css';
 import './LearnTs.css';
 import './Lesson.css';
 
-/** How many questions are written (stats count the content, so they never claim more than there is). */
-const QUESTION_COUNT = 0;
 
 export default function LearnTs({ route }: { route: LearnRoute }) {
   const key = JSON.stringify(route);
@@ -24,6 +25,14 @@ export default function LearnTs({ route }: { route: LearnRoute }) {
     window.scrollTo(0, 0);
     document.querySelector<HTMLElement>('.learn h1')?.focus({ preventScroll: true });
   }, [key]);
+  // The question page has its own top bar (mockup 3); every other screen has the site header.
+  if (route.screen === 'interview-run') {
+    return (
+      <div className="learn">
+        <RunScreen />
+      </div>
+    );
+  }
   return (
     <div className="learn">
       <SiteHeader current="learn-typescript" />
@@ -31,6 +40,14 @@ export default function LearnTs({ route }: { route: LearnRoute }) {
         <Landing />
       ) : route.screen === 'lesson' && lessonsFor(route.slug) ? (
         <LessonPage module={moduleBySlug(route.slug)!} lesson={route.lesson} />
+      ) : route.screen === 'quiz' ? (
+        <ModuleQuizIntro module={moduleBySlug(route.slug)!} />
+      ) : route.screen === 'interview' ? (
+        <InterviewStart />
+      ) : route.screen === 'interview-new' ? (
+        <NewTest mode={route.mode} />
+      ) : route.screen === 'interview-results' ? (
+        <Results />
       ) : (
         <BeingWritten route={route} />
       )}
@@ -121,10 +138,10 @@ function Landing() {
           </h2>
           <p className="learn-challenge__intro">{LANDING.challenge.text}</p>
           <div className="learn-hero__actions">
-            <a className="learn-btn learn-btn--light" href={INTERVIEW_HREF}>
+            <a className="learn-btn learn-btn--light" href={newTestHref('mock')}>
               {LANDING.challenge.mock}
             </a>
-            <a className="learn-btn learn-btn--ghost" href={INTERVIEW_HREF}>
+            <a className="learn-btn learn-btn--ghost" href={newTestHref('sample')}>
               {LANDING.challenge.sample}
             </a>
           </div>

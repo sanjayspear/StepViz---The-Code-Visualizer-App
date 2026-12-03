@@ -872,6 +872,34 @@ Playwright tests. Static build for GitHub Pages.
   value or error code is caught. The compiler helper caches the library files
   (a lesson check is about 7 ms). Tests: tests/learnts-content.spec.ts,
   tests/learnts-app.spec.ts, tests/learnts-lesson-app.spec.ts.
+  Phase 3 (done): quiz engine src/learn/ts/quiz.ts (pure; seeded draws: mock = up to
+  5 per module, mixed, 90 min for 60 in proportion (min 2); module quiz = 8 of the
+  module; levels: 80%+ Strong, 50%+ Review, else Weak; verdict "Senior-ready" /
+  "Almost senior-ready" (70%+) / "Not senior-ready yet" with the points still needed
+  (80% of 60 is 48, so 47/60 is 1 point under: the mockup's "2 points" was off);
+  study next = up to 3 weakest modules below 80%; retake weak topics = every bank
+  question of those modules). Session (one at a time) in stepviz.learnts.session.v1,
+  checked on load; finished tests add a score-only record to stepviz.learnts.v1.
+  Screens (src/screens/LearnTs/Quiz.tsx, mockups 3 and 4): start page (Timed mock /
+  Practice mode / One sample question, resume or discard a test in progress, recent
+  results, a note while the bank is incomplete), #/learn/typescript/quiz/<slug> intro,
+  #/learn/typescript/interview/new/<mock|practice|sample> (landing buttons; asks before
+  replacing a test in progress), the question page with its own dark bar (Exit test,
+  mode, Question n of N, timer: countdown in a mock, elapsed otherwise; time up
+  finishes the test), tags, prompt, code, options as real radio inputs (A-D), Check
+  answer (not in a mock), explanations for all four options, "Correct answer" / "Your
+  answer" with icons, "Learn it" lesson link, Flag for review (aria-pressed), Skip,
+  Next / Finish (unanswered: asked in the page, no browser dialog), navigator
+  (answered = filled, flagged = ⚑, current = thick border + aria-current, labels say
+  the state); results (ring, verdict, target pill, score by topic with Strong /
+  Review / Weak words, study next, missed questions with You / Correct / why / why
+  not, See all, Review all answers, Retake weak topics). Questions: model in
+  src/learn/ts/types.ts (4 options, an explanation for each, the right one starts
+  "Right.", lesson link, compiler checks); Module 1's 10 written
+  (src/learn/ts/questions/m01-foundations.ts). tests/learnts-questions.spec.ts compiles
+  every snippet (exact error codes) and every check (with Equal / Expect type tests and
+  per-check options such as noUncheckedIndexedAccess), and keeps right answers spread
+  across A-D. Tests: tests/learnts-quiz.spec.ts (engine), tests/learnts-quiz-app.spec.ts.
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this

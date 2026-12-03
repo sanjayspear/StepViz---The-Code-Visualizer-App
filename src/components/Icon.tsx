@@ -11,7 +11,8 @@ export type IconName =
   | 'chevron-down'
   | 'share'
   | 'more'
-  | 'check';
+  | 'check'
+  | 'cross';
 
 const PATHS: Record<IconName, ReactNode> = {
   logo: (
@@ -50,6 +51,7 @@ const PATHS: Record<IconName, ReactNode> = {
   message: <path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z" />,
   'chevron-down': <path d="m6 9 6 6 6-6" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  cross: <path d="M6 6l12 12M18 6 6 18" />,
   more: (
     <>
       <circle cx="12" cy="5" r="1" />
