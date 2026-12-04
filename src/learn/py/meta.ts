@@ -12,6 +12,8 @@ export const PY_META: CourseMeta = {
   sessionKey: 'stepviz.learnpy.session.v1',
   stages: STAGES,
   modules: MODULES,
+  // every module has 6 lessons (checked against the content in tests/learn-progress.spec.ts)
+  lessonCounts: Object.fromEntries(MODULES.map((m) => [m.slug, 6])),
   hub: {
     text: 'From your first line to generators, async and internals. Lessons run your code for real, one step at a time.',
     code: `def log_calls(fn):

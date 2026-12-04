@@ -44,6 +44,12 @@ export interface CourseMeta {
   sessionKey: string;
   stages: Stage[];
   modules: Module[];
+  /**
+   * Lessons written per module slug (main bundle, so the hub can count without downloading the course;
+   * a test checks it against the content). A module missing here, or 0, has no content yet: it shows
+   * "Coming soon" and does not count in "N of M modules complete".
+   */
+  lessonCounts: Record<string, number>;
   /** the course's card on the Learn hub (py-1-hub.png) */
   hub: {
     text: string;

@@ -232,6 +232,16 @@ export function parseSession(raw: string | null, bank: readonly Question[]): Ses
 /** The test in progress per session key when storage is blocked (private browsing): kept for the visit. */
 const sessionMemory = new Map<string, string>();
 
+/** Forget a course's test in progress (reset progress without keeping results). */
+export function clearSession(sessionKey: string) {
+  sessionMemory.delete(sessionKey);
+  try {
+    window.localStorage.removeItem(sessionKey);
+  } catch {
+    // Storage blocked: the memory copy is gone already.
+  }
+}
+
 export function createQuiz({ modules, sessionKey }: { modules: readonly Module[]; sessionKey: string }) {
   const title = (n: number) => modules.find((m) => m.n === n)!.title;
   return {

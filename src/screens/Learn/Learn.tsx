@@ -10,7 +10,10 @@ import { INTERVIEW } from '../../learn/framework/interview';
 import type { Course } from '../../learn/framework/course';
 import type { LearnRoute } from '../../learn/framework/route';
 import { courseRoutes } from '../../learn/framework/route';
-import { isStarted, useCourseProgress } from '../../learn/framework/progress';
+import { hasContent, primaryLabel, STATE_WORD, useCourseProgress } from '../../learn/framework/progress';
+import { clearSession } from '../../learn/framework/quiz';
+import { ConfirmDialog, useAnnounce } from './Confirm';
+import { ProgressBar } from './ProgressBar';
 import type { CourseId, CourseMeta, Module } from '../../learn/framework/types';
 import { COURSE_METAS, metaOf, type LearnAddress } from '../../learn/courses';
 import { highlightLines } from '../../code/highlight';
@@ -173,15 +176,16 @@ function Hub() {
 }
 
 function CourseCard({ meta }: { meta: CourseMeta }) {
-  const { data, completedCount: done, isCompleted } = useCourseProgress(meta.progressKey);
+  const progress = useCourseProgress(meta);
+  const { status } = progress;
+  const { done, total } = status;
   const routes = courseRoutes(meta.home);
-  const total = meta.modules.length;
-  const allDone = done >= total;
-  const started = isStarted(data);
-  const nextModule = meta.modules.find((m) => !isCompleted(m.slug)) ?? meta.modules[0];
-  const badge = allDone ? { word: 'Completed', cls: 'done' } : started ? { word: 'In progress', cls: 'progress' } : { word: 'New', cls: 'new' };
   const lines = useMemo(() => highlightLines(meta.hub.code, meta.codeLang), [meta]);
   const titleId = `learn-course-${meta.id}`;
+  const [confirming, setConfirming] = useState(false);
+  const [keepHistory, setKeepHistory] = useState(false);
+  const { announce, region } = useAnnounce();
+  const label = primaryLabel(status);
   return (
     <article className="learn-course" aria-labelledby={titleId}>
       <div className="learn-course__head">
@@ -190,7 +194,7 @@ function CourseCard({ meta }: { meta: CourseMeta }) {
             {meta.name}
           </a>
         </h2>
-        <span className={`learn-course__badge learn-course__badge--${badge.cls}`}>{badge.word}</span>
+        <span className={`learn-course__badge learn-course__badge--${status.state}`}>{STATE_WORD[status.state]}</span>
       </div>
       <p className="learn-course__text">{meta.hub.text}</p>
       <pre className="learn-code code-area learn-course__code" aria-label={`A taste of ${meta.name}`}>
@@ -212,27 +216,43 @@ function CourseCard({ meta }: { meta: CourseMeta }) {
         <span className="learn-muted">
           {done} of {total} modules complete
         </span>
-        <div className="learn-bar" role="progressbar" aria-label={`${meta.name}: ${done} of ${total} modules complete`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
-          <div className="learn-bar__fill" style={{ width: `${Math.max(2, (done / total) * 100)}%` }} />
-        </div>
+        <ProgressBar label={`${meta.name}: ${done} of ${total} modules complete`} value={done} max={total} />
       </div>
       <div className="learn-course__actions">
-        {allDone ? (
-          <a className="learn-btn learn-btn--primary" href={routes.INTERVIEW_HREF}>
-            Senior Interview Challenge <Icon name="arrow-right" size={18} />
-          </a>
-        ) : (
-          <>
-            <a className="learn-btn learn-btn--primary" href={routes.lessonHref(nextModule.slug)}>
-              {started ? `Continue: Module ${nextModule.n}, ${nextModule.title}` : `Start Module ${nextModule.n}`}
-              <span className="visually-hidden"> of {meta.label}</span>
-            </a>
-            <a className="learn-course__link" href={routes.INTERVIEW_HREF}>
-              Senior Interview Challenge<span className="visually-hidden"> in {meta.name}</span> <Icon name="arrow-right" size={16} />
-            </a>
-          </>
-        )}
+        <a className="learn-btn learn-btn--primary" href={routes.lessonHref(status.next.slug)} data-primary>
+          {label}
+          <span className="visually-hidden"> of {meta.label}</span>
+        </a>
+        <a className="learn-course__link" href={routes.INTERVIEW_HREF}>
+          Senior Interview Challenge<span className="visually-hidden"> in {meta.name}</span> <Icon name="arrow-right" size={16} />
+        </a>
       </div>
+      <div className="learn-course__reset">
+        <button type="button" className="learn-text-btn" onClick={() => setConfirming(true)}>
+          Reset progress<span className="visually-hidden"> of {meta.name}</span>
+        </button>
+      </div>
+      {region}
+      <ConfirmDialog
+        open={confirming}
+        title={`Reset all ${meta.name} progress? This cannot be undone.`}
+        confirmLabel="Reset"
+        onClose={() => {
+          setConfirming(false);
+          setKeepHistory(false);
+        }}
+        onConfirm={() => {
+          progress.reset(keepHistory);
+          if (!keepHistory) clearSession(meta.sessionKey);
+          announce(`${meta.name} progress reset${keepHistory ? ', quiz history kept' : ''}.`);
+        }}
+      >
+        <p className="learn-dialog__text">Finished lessons and completed modules are cleared. Other courses are not touched.</p>
+        <label className="learn-dialog__check">
+          <input type="checkbox" checked={keepHistory} onChange={(e) => setKeepHistory(e.target.checked)} />
+          Keep my quiz history
+        </label>
+      </ConfirmDialog>
     </article>
   );
 }
@@ -244,9 +264,11 @@ function Landing() {
   const { meta, landing: LANDING, routes } = course;
   const MODULES = meta.modules;
   const progress = useProgress();
-  const done = progress.completedCount;
+  const { done, total } = progress.status;
+  const { announce, region } = useAnnounce();
   return (
     <main className="learn-main">
+      {region}
       <section className="learn-hero" aria-labelledby="learn-title">
         <div className="learn-hero__text">
           <span className="learn-kicker">{LANDING.kicker}</span>
@@ -291,11 +313,9 @@ function Landing() {
           </div>
           <div className="learn-path__progress">
             <span className="learn-muted">
-              {done} of {MODULES.length} modules complete
+              {done} of {total} modules complete
             </span>
-            <div className="learn-bar" role="progressbar" aria-label={`${done} of ${MODULES.length} modules complete`} aria-valuemin={0} aria-valuemax={MODULES.length} aria-valuenow={done}>
-              <div className="learn-bar__fill" style={{ width: `${Math.max(2, (done / MODULES.length) * 100)}%` }} />
-            </div>
+            <ProgressBar label={`${done} of ${total} modules complete`} value={done} max={total} />
           </div>
         </div>
         <div className="learn-stages">
@@ -308,7 +328,16 @@ function Landing() {
               <ol className="learn-modules">
                 {MODULES.filter((m) => m.stage === stage.id).map((m) => (
                   <li key={m.slug}>
-                    <ModuleCard module={m} done={progress.isCompleted(m.slug)} href={routes.lessonHref(m.slug)} />
+                    <ModuleCard
+                      module={m}
+                      ready={hasContent(meta, m)}
+                      done={progress.isCompleted(m.slug)}
+                      href={routes.lessonHref(m.slug)}
+                      onUncomplete={() => {
+                        progress.setModuleComplete(m.slug, false);
+                        announce(`Module ${m.n}, ${m.title}, marked as not complete.`);
+                      }}
+                    />
                   </li>
                 ))}
               </ol>
@@ -355,9 +384,9 @@ function Landing() {
   );
 }
 
-function ModuleCard({ module: m, done, href }: { module: Module; done: boolean; href: string }) {
-  return (
-    <a className="learn-module" href={href}>
+function ModuleCard({ module: m, ready, done, href, onUncomplete }: { module: Module; ready: boolean; done: boolean; href: string; onUncomplete: () => void }) {
+  const inner = (
+    <>
       <span className={`learn-module__num${done ? ' learn-module__num--done' : ''}`} aria-hidden="true">
         {done ? <Icon name="check" size={16} /> : m.n}
       </span>
@@ -366,9 +395,22 @@ function ModuleCard({ module: m, done, href }: { module: Module; done: boolean; 
           {m.title}
           {done && <span className="visually-hidden"> (completed)</span>}
         </span>
-        <span className="learn-module__summary">{m.summary}</span>
+        <span className="learn-module__summary">{ready ? m.summary : 'Coming soon'}</span>
       </span>
-    </a>
+    </>
+  );
+  if (!ready) return <div className="learn-module learn-module--soon">{inner}</div>;
+  return (
+    <div className="learn-module-wrap">
+      <a className="learn-module" href={href}>
+        {inner}
+      </a>
+      {done && (
+        <button type="button" className="learn-text-btn learn-module__undo" onClick={onUncomplete}>
+          Mark as not complete<span className="visually-hidden"> for Module {m.n}, {m.title}</span>
+        </button>
+      )}
+    </div>
   );
 }
 

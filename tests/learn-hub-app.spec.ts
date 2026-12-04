@@ -9,20 +9,21 @@ const TS_KEY = 'stepviz.learnts.v1';
 const PY_KEY = 'stepviz.learnpy.v1';
 const TS_SLUGS = ['foundations', 'functions-and-objects', 'combining-types', 'classes-and-oop', 'generics', 'utility-types', 'advanced-type-system', 'modules-and-declarations', 'async-errors-validation', 'newer-features', 'tooling-and-projects', 'in-real-projects'];
 
-async function setProgress(page: Page, key: string, completed: string[], seen: string[] = []) {
+/** Stored progress: modules marked complete, and lessons finished ("slug/n"). */
+async function setProgress(page: Page, key: string, completed: string[], finished: string[] = []) {
   await page.evaluate(
-    ([k, c, s]) =>
+    ([k, c, f]) =>
       localStorage.setItem(
         k as string,
-        JSON.stringify({ version: 1, seen: Object.fromEntries((s as string[]).map((x) => [x, true])), completed: Object.fromEntries((c as string[]).map((x) => [x, true])), history: [] }),
+        JSON.stringify({ version: 1, seen: {}, finished: Object.fromEntries((f as string[]).map((x) => [x, true])), completed: Object.fromEntries((c as string[]).map((x) => [x, true])), history: [] }),
       ),
-    [key, completed, seen] as const,
+    [key, completed, finished] as const,
   );
 }
 
 const card = (page: Page, name: string) => page.getByRole('article', { name });
 
-test('nav Learn opens the hub: a card for TypeScript and Python, both new, and the courses-on-the-way panel', async ({ page }) => {
+test('nav Learn opens the hub: a card for TypeScript and Python, both not started, and the courses-on-the-way panel', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./');
   await page.evaluate(() => localStorage.clear());
@@ -36,7 +37,7 @@ test('nav Learn opens the hub: a card for TypeScript and Python, both new, and t
     ['Python', '#/learn/python', 'python-basics'],
   ]) {
     const c = card(page, name);
-    await expect(c.locator('.learn-course__badge')).toHaveText('New');
+    await expect(c.locator('.learn-course__badge')).toHaveText('Not started');
     await expect(c.getByRole('link', { name, exact: true })).toHaveAttribute('href', home);
     await expect(c.getByText('0 of 12 modules complete')).toBeVisible();
     await expect(c.getByRole('link', { name: /^Start Module 1/ })).toHaveAttribute('href', `${home}/m/${first}`);
@@ -60,13 +61,14 @@ test('each card shows its own course progress: in progress, continue at the next
   await expect(ts.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '4');
   await expect(ts.getByRole('link', { name: /^Continue: Module 5, Generics/ })).toHaveAttribute('href', '#/learn/typescript/m/generics');
   // Python's progress is separate.
-  await expect(card(page, 'Python').locator('.learn-course__badge')).toHaveText('New');
+  await expect(card(page, 'Python').locator('.learn-course__badge')).toHaveText('Not started');
   await setProgress(page, PY_KEY, [], ['python-basics/1']);
   await setProgress(page, TS_KEY, TS_SLUGS);
   await page.reload();
   await expect(card(page, 'Python').locator('.learn-course__badge')).toHaveText('In progress');
   await expect(card(page, 'Python').getByRole('link', { name: /^Continue: Module 1, Python basics/ })).toBeVisible();
   await expect(ts.locator('.learn-course__badge')).toHaveText('Completed');
+  await expect(ts.getByRole('link', { name: /^Review course/ })).toHaveAttribute('href', '#/learn/typescript/m/foundations');
   await expect(ts.getByRole('link', { name: /^Senior Interview Challenge/ })).toHaveAttribute('href', '#/learn/typescript/interview');
 });
 
@@ -107,5 +109,5 @@ test('phone: the hub stacks the cards, nothing is wider than the screen, buttons
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const lefts = await page.locator('.learn-course').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);
-  for (const b of await page.locator('.learn-course .learn-btn, .learn-course__link').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const b of await page.locator('.learn-course__actions .learn-btn, .learn-course__link, .learn-course__reset button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

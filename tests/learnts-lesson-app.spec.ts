@@ -57,24 +57,31 @@ test('step through it: Next and Back move through the steps, the running line an
   await expect(page.getByRole('button', { name: 'Auto-play off' })).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('lesson tabs, previous / next, and progress: all 6 lessons seen completes Module 1 (kept after a reload)', async ({ page }) => {
+test('lesson tabs, previous / next, and progress: opening lessons marks nothing; finishing all 6 completes Module 1 (kept after a reload)', async ({ page }) => {
   await page.goto('./#/learn/typescript/m/foundations');
   await page.evaluate(() => localStorage.removeItem('stepviz.learnts.v1'));
   await page.reload();
+  const finish = page.getByRole('button', { name: 'Mark lesson as finished' });
   for (let i = 2; i <= FOUNDATIONS.lessons.length; i++) {
     await page.locator('.lesson-pager__link--next').click();
     await expect(page).toHaveURL(new RegExp(`/m/foundations/${i}$`));
     await expect(page.getByRole('navigation', { name: 'Lessons in this module' }).getByRole('link').nth(i - 1)).toHaveAttribute('aria-current', 'page');
   }
+  // Opening every lesson completes nothing (owner, 2026-12-04).
+  await expect(page.getByRole('progressbar', { name: '0 of 12 modules complete' })).toBeVisible();
   // The last lesson's Next goes on to Module 2.
   await expect(page.locator('.lesson-pager__link--next')).toContainText('Next module');
   await expect(page.locator('.lesson-pager__link--next')).toContainText('Module 2: Functions and objects');
+  for (let i = 1; i <= FOUNDATIONS.lessons.length; i++) {
+    await page.goto(`./#/learn/typescript/m/foundations/${i}`);
+    await finish.click();
+    await expect(page.getByRole('button', { name: 'Mark as not finished' })).toBeVisible();
+  }
   await expect(page.getByRole('progressbar', { name: '1 of 12 modules complete' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('complementary', { name: 'Modules' }).getByRole('link', { name: /Foundations \(completed\)/ })).toBeVisible();
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('stepviz.learnts.v1')!));
-  expect(stored.completed).toEqual({ foundations: true });
-  expect(Object.keys(stored.seen)).toHaveLength(FOUNDATIONS.lessons.length);
+  expect(Object.keys(stored.finished)).toHaveLength(FOUNDATIONS.lessons.length);
   await page.goto('./#/learn/typescript');
   await expect(page.getByRole('progressbar', { name: '1 of 12 modules complete' })).toBeVisible();
 });

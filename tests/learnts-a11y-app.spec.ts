@@ -215,6 +215,26 @@ test('inline code inside an option stays inline (not on its own line)', async ({
   expect(text.height).toBeLessThan(90);
 });
 
+for (const phone of [false, true]) {
+  test(`${phone ? 'phone' : 'desktop'}: the progress controls and the reset dialog pass the audit`, async ({ page }) => {
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 900 });
+    await page.goto('./#/learn');
+    await page.evaluate(() =>
+      localStorage.setItem('stepviz.learnpy.v1', JSON.stringify({ version: 1, seen: {}, finished: { 'python-basics/1': true }, completed: { 'data-structures': true }, history: [] })),
+    );
+    await page.goto('./#/learn/python/m/data-structures');
+    await expect(page.getByRole('button', { name: /^Mark as not complete/ })).toBeVisible();
+    await audit(page, 'lesson with module and lesson status', phone);
+    await page.goto('./#/learn/python');
+    await audit(page, 'landing with a completed module', phone);
+    await page.goto('./#/learn');
+    await page.getByRole('button', { name: 'Reset progress of Python' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await audit(page, 'reset dialog', phone);
+    await page.keyboard.press('Escape');
+  });
+}
+
 test('the audit itself catches low contrast, a missing name and a small target', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/learn/typescript');

@@ -12,4 +12,4 @@ export function useCourse(): Course {
 }
 
 /** This course's progress (its own storage key). */
-export const useProgress = () => useCourseProgress(useCourse().meta.progressKey);
+export const useProgress = () => useCourseProgress(useCourse().meta);

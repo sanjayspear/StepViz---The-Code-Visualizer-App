@@ -103,7 +103,8 @@ test('results: score ring, verdict, target, score by topic with words, study nex
   await expect(page.locator('.quiz-target')).toContainText(`Target 80% · ${Math.ceil(0.8 * total)} of ${total}`);
   await expect(page.locator('.quiz-topic').first()).toContainText(`1 Foundations`);
   await expect(page.locator('.quiz-topic__level').first()).toHaveText('Weak');
-  await expect(page.locator('.quiz-study__item').first()).toContainText('Foundations');
+  // Study next lists the weakest modules first: with one right answer (in a random module), a 0/5 module.
+  await expect(page.locator('.quiz-study__item').first()).toContainText('0/5');
   await expect(page.locator('.quiz-missed').first()).toContainText('You:');
   await expect(page.locator('.quiz-missed').first()).toContainText('Correct:');
   await page.screenshot({ path: `${SHOTS}/results.png`, fullPage: true });

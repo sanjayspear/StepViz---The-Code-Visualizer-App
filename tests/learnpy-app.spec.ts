@@ -92,17 +92,18 @@ test('the input lesson shows the typed answers; the box names have no type label
   await expect(page.locator('.lesson-box__kind')).toHaveCount(0);
 });
 
-test('progress is Python\'s own: all 6 lessons complete Module 1, the hub and the landing show it, TypeScript is untouched', async ({ page }) => {
+test('progress is Python\'s own: finishing all 6 lessons completes Module 1, the hub and the landing show it, TypeScript is untouched', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./#/learn/python/m/python-basics');
   await page.evaluate(() => localStorage.clear());
   for (let n = 1; n <= BASICS.lessons.length; n++) {
     await page.goto(`./#/learn/python/m/python-basics/${n}`);
     await expect(page.locator('.lesson-kicker')).toContainText(`Lesson ${n} of`);
+    await page.getByRole('button', { name: 'Mark lesson as finished' }).click();
   }
   await expect(page.locator('.lesson-nav__count')).toHaveText('1 of 12 complete');
   const stored = await page.evaluate(([py, ts]) => [localStorage.getItem(py), localStorage.getItem(ts)], [PY_KEY, TS_KEY]);
-  expect(JSON.parse(stored[0]!).completed).toEqual({ 'python-basics': true });
+  expect(Object.keys(JSON.parse(stored[0]!).finished)).toHaveLength(BASICS.lessons.length);
   expect(stored[1]).toBeNull();
   // Last lesson: Previous goes back a lesson, Next goes on to Module 2.
   await expect(page.getByRole('navigation', { name: 'Previous and next' }).getByRole('link')).toHaveText([/Lesson 5: Input and output/, /Module 2: Control flow and functions/]);
@@ -113,7 +114,7 @@ test('progress is Python\'s own: all 6 lessons complete Module 1, the hub and th
   await expect(py.locator('.learn-course__badge')).toHaveText('In progress');
   await expect(py.getByText('1 of 12 modules complete')).toBeVisible();
   await expect(py.getByRole('link', { name: /^Continue: Module 2, Control flow and functions/ })).toBeVisible();
-  await expect(page.getByRole('article', { name: 'TypeScript' }).locator('.learn-course__badge')).toHaveText('New');
+  await expect(page.getByRole('article', { name: 'TypeScript' }).locator('.learn-course__badge')).toHaveText('Not started');
 });
 
 test('a lesson address survives a refresh', async ({ page }) => {
@@ -161,16 +162,16 @@ for (const m of COURSE.meta.modules) {
   });
 }
 
-test('phone: tabs of lessons already seen do not widen the page, in either course (their hidden "(seen)" stays in the tab strip)', async ({ page }) => {
+test('phone: tabs of lessons already finished do not widen the page, in either course (their hidden "(finished)" stays in the tab strip)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [key, slug, course] of [['stepviz.learnpy.v1', 'python-basics', 'python'], ['stepviz.learnts.v1', 'foundations', 'typescript']]) {
     await page.goto('./#/learn');
     await page.evaluate(
-      ([k, s]) => localStorage.setItem(k, JSON.stringify({ version: 1, seen: Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`${s}/${n}`, true])), completed: {}, history: [] })),
+      ([k, s]) => localStorage.setItem(k, JSON.stringify({ version: 1, seen: {}, finished: Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`${s}/${n}`, true])), completed: {}, history: [] })),
       [key, slug],
     );
     await page.goto(`./#/learn/${course}/m/${slug}/1`);
-    await expect(page.locator('.lesson-tab .visually-hidden')).toHaveCount(5);
+    await expect(page.locator('.lesson-tab .visually-hidden')).toHaveCount(6);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), course).toBeLessThanOrEqual(390);
   }
 });

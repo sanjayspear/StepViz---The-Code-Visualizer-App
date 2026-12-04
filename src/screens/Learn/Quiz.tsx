@@ -12,6 +12,7 @@ import {
   rng, score, secondsLeft, studyNext, toRecord, toggleFlag, unanswered, weakTopicIds, type QuizMode, type Session,
 } from '../../learn/framework/quiz';
 import { useCourse, useProgress } from './CourseContext';
+import { ConfirmDialog, useAnnounce } from './Confirm';
 import { go } from '../../practice/route';
 import { highlightLines } from '../../code/highlight';
 import { colored } from '../../code/Colored';
@@ -602,9 +603,14 @@ export function Results() {
   const [session, setSession] = useSession();
   const [showAll, setShowAll] = useState(false);
   const [review, setReview] = useState(false);
+  const progress = useProgress();
+  const { meta } = useCourse();
+  const [clearing, setClearing] = useState(false);
+  const { announce, region } = useAnnounce();
   if (!session?.finishedAt) {
     return (
       <main className="learn-main quiz-start">
+        {region}
         <h1 className="quiz-start__title" tabIndex={-1}>
           No results yet
         </h1>
@@ -624,6 +630,20 @@ export function Results() {
   const shownMissed = showAll ? missed : missed.slice(0, 3);
   return (
     <main className="learn-main quiz-results">
+      {region}
+      <ConfirmDialog
+        open={clearing}
+        title={`Clear all saved ${meta.name} results? This cannot be undone.`}
+        confirmLabel="Clear results"
+        onClose={() => setClearing(false)}
+        onConfirm={() => {
+          progress.clearResults();
+          setSession(null);
+          announce(`${meta.name} results cleared.`);
+        }}
+      >
+        <p className="learn-dialog__text">Every saved interview and quiz score of this course is deleted. Lessons and modules are not touched.</p>
+      </ConfirmDialog>
       <div className="quiz-results__head">
         <div>
           <p className="learn-muted quiz-results__meta">
@@ -636,6 +656,9 @@ export function Results() {
         <div className="quiz-row">
           <button type="button" className="learn-btn learn-btn--outline" aria-expanded={review} onClick={() => setReview(!review)}>
             {review ? 'Hide all answers' : 'Review all answers'}
+          </button>
+          <button type="button" className="learn-btn learn-btn--outline" onClick={() => setClearing(true)}>
+            Clear my results
           </button>
           {weak.length > 0 && (
             <button type="button" className="learn-btn learn-btn--primary" onClick={() => start('retake', weak, setSession)}>

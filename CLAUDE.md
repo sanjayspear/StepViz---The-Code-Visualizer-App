@@ -1027,6 +1027,35 @@ Playwright tests. Static build for GitHub Pages.
   width (tests/learnpy-app.spec.ts); the audit covers a decorators lesson and a hand-written one.
   Known: practice-c Q286 (coinChange) takes 1.6 s of its 2 s per-test limit, so it can time out when
   the full suite loads the CPU; it passes alone.
+- Progress you control (LPR, owner's bug report 2026-12-04: the hub showed Python "Completed, 12 of 12"
+  with no module button, and TypeScript "0 of 12" with "Continue: Module 1"). Root cause, from the
+  stored data: opening a lesson marked it seen, and opening every lesson of a module completed it, so
+  clicking through Python's 72 lesson tabs completed all 12 modules; "started" counted any seen
+  lesson or quiz result; the count added up every stored key without checking the course's own
+  modules. Not a shared key, an empty list or test data. Now (src/learn/framework/progress.ts):
+  completion only by the student: "Mark lesson as finished" / "Mark as not finished" on each lesson,
+  "Mark module complete" / "Mark as not complete" on each module page and (for completed modules) in
+  the landing page's path; a module is complete when every lesson is finished or it was marked.
+  Opening a lesson marks nothing. Unmarking a module also unfinishes its lessons; unfinishing a lesson
+  of a marked module removes the mark. Status (courseStatus, pure): counts only the course's modules
+  with content (CourseMeta.lessonCounts, main bundle, checked against the content); modules without
+  content show "Coming soon"; started = a lesson finished or a module complete (quiz results do not
+  count); Completed only when every module has content and all are complete. Badges "Not started" /
+  "In progress" / "Completed"; one primary button: "Start Module 1" / "Continue: Module X, <name>"
+  (first unfinished) / "Review course" (Module 1), plus the challenge link. Bars have no fill at 0.
+  Data: version 1 gains `finished`; old `completed` marks still count (no data loss; Python data made
+  by the old rule stays until reset). Each course card: "Reset progress" opens a confirm dialog
+  (src/screens/Learn/Confirm.tsx: native modal <dialog>, Tab cycles inside, Escape closes, focus
+  returns to the opener, or the page heading if it is gone) "Reset all <course> progress? This cannot
+  be undone." with "Keep my quiz history" (unchecked) and Cancel / Reset; reset clears that course's
+  lessons and modules, and unless kept its results and test in progress. Results page: "Clear my
+  results" (confirmed) deletes that course's saved attempts. Every view updates at once (an in-page
+  event per key, plus the storage event for other tabs); with storage blocked progress is kept in
+  memory. Each action is announced (visually hidden role=status: "TypeScript progress reset.").
+  Tests: tests/learn-progress.spec.ts (rules), tests/learn-progress-app.spec.ts (screens), updated
+  hub / lesson tests, the audit covers the new controls and the dialog. Also fixed a flaky TypeScript
+  results test (it expected Foundations first under Study next; the one right answer can be in
+  Foundations, so a 0/5 module comes first).
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this

@@ -3,7 +3,7 @@
 // The module list on the left; the lesson: plain English, a real-life comparison, code to step
 // through (the visualiser's look: line numbers, running line, boxes, Back / Next / auto-play via
 // usePlayback), mistakes (Avoid / Better), a recap, the module quiz, previous / next.
-import { Fragment, useEffect, useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Icon } from '../../components/Icon';
 import type { BaseBox as StepBox, BaseLesson as Lesson, BaseStep as LessonStep, Module } from '../../learn/framework/types';
 import type { CourseProgress } from '../../learn/framework/progress';
@@ -12,6 +12,9 @@ import { useCourse, useProgress } from './CourseContext';
 import { usePlayback } from '../../hooks/usePlayback';
 import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { highlightLines } from '../../code/highlight';
+import { hasContent } from '../../learn/framework/progress';
+import { ProgressBar } from './ProgressBar';
+import { useAnnounce } from './Confirm';
 import { colored } from '../../code/Colored';
 
 /** Text with `backtick` code marks. */
@@ -56,18 +59,25 @@ export function LessonPage({ module: m, lesson: n }: { module: Module; lesson: n
   const stage = course.stageOf(m);
   const { prev, next } = neighbours(course, m, at, total);
 
-  // Seen this lesson; every lesson seen completes the module.
-  const { markSeen, setCompleted } = progress;
-  const seenAll = content.lessons.every((_, i) => i + 1 === at || progress.data.seen[`${m.slug}/${i + 1}`]);
-  useEffect(() => {
-    markSeen(m.slug, at);
-    if (seenAll) setCompleted(m.slug, true);
-  }, [m.slug, at, seenAll, markSeen, setCompleted]);
+  // Nothing is marked by opening a lesson: the student finishes lessons and completes modules themselves.
+  const { announce, region } = useAnnounce();
+  const lessonDone = progress.isLessonFinished(m.slug, at);
+  const moduleDone = progress.isCompleted(m.slug);
+  const finishedHere = content.lessons.filter((_, i) => progress.isLessonFinished(m.slug, i + 1)).length;
+  const toggleLesson = () => {
+    progress.setLessonFinished(m.slug, at, !lessonDone);
+    announce(lessonDone ? `Lesson ${at} marked as not finished.` : `Lesson ${at} finished.`);
+  };
+  const toggleModule = () => {
+    progress.setModuleComplete(m.slug, !moduleDone);
+    announce(moduleDone ? `Module ${m.n} marked as not complete.` : `Module ${m.n} marked complete.`);
+  };
 
   return (
     <div className="lesson-layout">
       <ModuleNav current={m} progress={progress} />
       <main className="lesson-main">
+        {region}
         {phone ? (
           <p className="lesson-phone-kicker">
             <a href={home}>{meta.label}</a> · Module {m.n} of {meta.modules.length} · {stage.name}
@@ -93,16 +103,46 @@ export function LessonPage({ module: m, lesson: n }: { module: Module; lesson: n
         ) : (
           <p className="lesson-tagline">{m.tagline}</p>
         )}
+        <div className="lesson-status">
+          <span className="learn-muted">
+            {moduleDone ? (
+              <>
+                <Icon name="check" size={16} /> Module complete
+              </>
+            ) : (
+              `${finishedHere} of ${total} lessons finished`
+            )}
+          </span>
+          <button type="button" className="learn-text-btn" onClick={toggleModule}>
+            {moduleDone ? 'Mark as not complete' : 'Mark module complete'}<span className="visually-hidden"> for Module {m.n}, {m.title}</span>
+          </button>
+        </div>
         <nav className="lesson-tabs" aria-label="Lessons in this module">
           {content.lessons.map((l, i) => (
             <a key={l.tab} className="lesson-tab" href={lessonHref(m.slug, i + 1)} aria-current={i + 1 === at ? 'page' : undefined}>
+              {progress.isLessonFinished(m.slug, i + 1) && <Icon name="check" size={14} />}
               {i + 1} {l.tab}
-              {progress.data.seen[`${m.slug}/${i + 1}`] && i + 1 !== at && <span className="visually-hidden"> (seen)</span>}
+              {progress.isLessonFinished(m.slug, i + 1) && <span className="visually-hidden"> (finished)</span>}
             </a>
           ))}
         </nav>
 
         <LessonBody key={`${m.slug}/${at}`} lesson={lesson} at={at} total={total} stepperFirst={phone} />
+
+        <section className={`lesson-finish${lessonDone ? ' lesson-finish--done' : ''}`} aria-label="This lesson's status">
+          <p className="lesson-finish__text">
+            {lessonDone ? (
+              <>
+                <Icon name="check" size={18} /> You finished this lesson.
+              </>
+            ) : (
+              'Done with this lesson? Mark it as finished to track your progress.'
+            )}
+          </p>
+          <button type="button" className={lessonDone ? 'learn-text-btn' : 'learn-btn learn-btn--outline'} onClick={toggleLesson}>
+            {lessonDone ? 'Mark as not finished' : 'Mark lesson as finished'}
+          </button>
+        </section>
 
         <section className="lesson-quiz" aria-labelledby="lesson-quiz-title">
           <div>
@@ -158,31 +198,40 @@ export function LessonPage({ module: m, lesson: n }: { module: Module; lesson: n
 function ModuleNav({ current, progress }: { current: Module; progress: CourseProgress }) {
   const { meta, routes } = useCourse();
   const MODULES = meta.modules;
-  const done = progress.completedCount;
+  const { done, total } = progress.status;
   return (
     <aside className="lesson-nav" aria-label="Modules">
       <p className="lesson-nav__label">{meta.label}</p>
       <p className="lesson-nav__count">
-        {done} of {MODULES.length} complete
+        {done} of {total} complete
       </p>
-      <div className="learn-bar" role="progressbar" aria-label={`${done} of ${MODULES.length} modules complete`} aria-valuemin={0} aria-valuemax={MODULES.length} aria-valuenow={done}>
-        <div className="learn-bar__fill" style={{ width: `${Math.max(2, (done / MODULES.length) * 100)}%` }} />
-      </div>
+      <ProgressBar label={`${done} of ${total} modules complete`} value={done} max={total} />
       <ol className="lesson-nav__list">
         {MODULES.map((m) => {
           const isDone = progress.isCompleted(m.slug);
           const isCurrent = m.slug === current.slug;
           return (
             <li key={m.slug}>
-              <a className={`lesson-nav__item${isCurrent ? ' lesson-nav__item--current' : ''}`} href={routes.lessonHref(m.slug)} aria-current={isCurrent ? 'page' : undefined}>
-                <span className={`lesson-nav__mark${isDone ? ' lesson-nav__mark--done' : ''}${isCurrent ? ' lesson-nav__mark--current' : ''}`} aria-hidden="true">
-                  {isDone ? <Icon name="check" size={14} /> : m.n}
+              {hasContent(meta, m) ? (
+                <a className={`lesson-nav__item${isCurrent ? ' lesson-nav__item--current' : ''}`} href={routes.lessonHref(m.slug)} aria-current={isCurrent ? 'page' : undefined}>
+                  <span className={`lesson-nav__mark${isDone ? ' lesson-nav__mark--done' : ''}${isCurrent ? ' lesson-nav__mark--current' : ''}`} aria-hidden="true">
+                    {isDone ? <Icon name="check" size={14} /> : m.n}
+                  </span>
+                  <span>
+                    {m.title}
+                    {isDone && <span className="visually-hidden"> (completed)</span>}
+                  </span>
+                </a>
+              ) : (
+                <span className="lesson-nav__item lesson-nav__item--soon">
+                  <span className="lesson-nav__mark" aria-hidden="true">
+                    {m.n}
+                  </span>
+                  <span>
+                    {m.title} <span className="learn-muted">(coming soon)</span>
+                  </span>
                 </span>
-                <span>
-                  {m.title}
-                  {isDone && <span className="visually-hidden"> (completed)</span>}
-                </span>
-              </a>
+              )}
             </li>
           );
         })}

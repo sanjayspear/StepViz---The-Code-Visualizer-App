@@ -674,3 +674,52 @@
     text-align: left;
   }
 }
+
+/* ---- the student's own status: module complete, lesson finished (owner, 2026-12-04) ---- */
+.lesson-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 6px;
+}
+
+.lesson-status .learn-muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lesson-tab svg {
+  margin-right: 4px;
+  color: currentColor;
+}
+
+.lesson-finish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 16px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.lesson-finish__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.lesson-finish--done .lesson-finish__text {
+  color: var(--color-success-text);
+  font-weight: 600;
+}
+
+.lesson-nav__item--soon {
+  color: var(--color-text-muted);
+}

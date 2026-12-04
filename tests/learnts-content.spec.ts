@@ -59,6 +59,7 @@ test('progress storage: reads what it wrote, and survives missing, broken or odd
   expect(parseLearn(JSON.stringify(good))).toEqual({
     version: 1,
     seen: { 'generics/1': true },
+    finished: {},
     completed: { foundations: true },
     history: [{ kind: 'mock', at: '2026-12-04T10:00:00Z', score: 47, total: 60, byModule: { 7: [2, 5] }, seconds: 4260 }],
   });
