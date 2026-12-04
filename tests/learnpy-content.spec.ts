@@ -7,7 +7,8 @@
 //    must agree with what the course says. Skipped locally without python3; required in CI.
 import { test, expect } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
 import { loadPyodide, type PyodideAPI } from 'pyodide';
 import { PY_LESSONS } from '../src/learn/py/lessons';
 import { PY_LANDING_PREVIEW, PY_PREVIEW_PROGRAM } from '../src/learn/py/landing';
@@ -28,7 +29,9 @@ let traceRun: (source: string, inputs: string) => string;
 
 test.beforeAll(async () => {
   // the same fixed hash seed as the app's worker (src/runner/python.worker.ts), so set and hash values repeat
-  py = await loadPyodide({ env: { PYTHONHASHSEED: '0' } });
+  // indexURL given explicitly: Pyodide's own guess of its folder fails on the Linux CI runner
+  const indexURL = dirname(createRequire(import.meta.url).resolve('pyodide/pyodide.mjs')) + '/';
+  py = await loadPyodide({ indexURL, env: { PYTHONHASHSEED: '0' } });
   py.runPython(readFileSync(join(import.meta.dirname, '../src/runner/tracer.py'), 'utf8'));
   py.runPython('lock_down()');
   traceRun = py.globals.get('run');
