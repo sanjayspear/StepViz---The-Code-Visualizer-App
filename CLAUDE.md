@@ -348,7 +348,7 @@ Playwright tests. Static build for GitHub Pages.
   every call. Unsupported: several statics in one line, static arrays written
   with [ ], static pointers.
 - Practice section (owner's brief, 2026-11-26): built from docs/320-questions.pdf
-  (layout guide: docs/practice-mockup .png; match our tokens, not the picture).
+  (layout guide: docs/mockups/practice-mockup .png; match our tokens, not the picture).
   Phases: P1a data (done), P1b screens, P2 starter code + tests (Python first),
   P3 hand-written walkthroughs (easy questions first). No AI inside the product;
   I may draft P2/P3 content, but every test set must pass against a reference
