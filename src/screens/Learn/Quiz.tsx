@@ -1,18 +1,17 @@
 // The Senior Interview Challenge and module quizzes (owner, 2026-12-04; docs/new-mockups/3-interview-
 // question.png and 4-results.png): the start page, a module quiz's intro, the question page (options,
-// flag, skip, check, navigator, timer) and the results. The logic is in src/learn/ts/quiz.ts.
+// flag, skip, check, navigator, timer) and the results, for every course (read from CourseContext).
+// The logic is in src/learn/framework/quiz.ts.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { INTERVIEW, MODULES, moduleByNumber, moduleBySlug, type Module } from '../../learn/ts/curriculum';
-import { QUESTIONS, QUESTION_COUNT, questionById } from '../../learn/ts/questions';
-import { lessonsFor } from '../../learn/ts/lessons';
-import type { Question } from '../../learn/ts/types';
+import { INTERVIEW } from '../../learn/framework/interview';
+import type { BaseQuestion as Question, Module } from '../../learn/framework/types';
+import type { Course } from '../../learn/framework/course';
 import {
-  LEVEL_WORD, check, choose, drawMock, drawModuleQuiz, explainsAsYouGo, finish, goTo, level, loadSession, mockMinutes, newSession, pointsToTarget,
-  rng, saveSession, score, secondsLeft, studyNext, toRecord, toggleFlag, unanswered, verdict, weakTopicIds, type QuizMode, type Session,
-} from '../../learn/ts/quiz';
-import { INTERVIEW_HREF, LEARN_HOME, RESULTS_HREF, RUN_HREF, lessonHref, quizHref } from '../../learn/ts/route';
-import { useLearnProgress } from '../../learn/ts/progress';
+  LEVEL_WORD, check, choose, drawModuleQuiz, explainsAsYouGo, finish, goTo, level, mockMinutes, newSession, pointsToTarget,
+  rng, score, secondsLeft, studyNext, toRecord, toggleFlag, unanswered, weakTopicIds, type QuizMode, type Session,
+} from '../../learn/framework/quiz';
+import { useCourse, useProgress } from './CourseContext';
 import { go } from '../../practice/route';
 import { highlightLines } from '../../code/highlight';
 import { colored } from '../../code/Colored';
@@ -22,28 +21,67 @@ import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 const MODE_LABEL: Record<QuizMode, string> = { mock: 'Timed mock', practice: 'Practice mode', module: 'Module quiz', sample: 'Sample question', retake: 'Weak topics' };
 const LETTERS = ['A', 'B', 'C', 'D'];
 
-const titleOf = (s: Session) => (s.mode === 'module' ? `${moduleBySlug(s.module ?? '')?.title ?? 'Module'} quiz` : 'Senior Interview Challenge');
 const seed = () => Math.floor(Math.random() * 2 ** 31);
+
+/** The course on screen, with the names these screens use. */
+function bits(c: Course) {
+  const { routes } = c;
+  const QUESTIONS = c.questions;
+  const titleOf = (s: Session) => (s.mode === 'module' ? `${c.moduleBySlug(s.module ?? '')?.title ?? 'Module'} quiz` : 'Senior Interview Challenge');
+  return {
+    course: c,
+    QUESTIONS,
+    QUESTION_COUNT: c.questionCount,
+    MODULES: c.meta.modules,
+    LABEL: c.meta.label,
+    LEARN_HOME: routes.home,
+    INTERVIEW_HREF: routes.INTERVIEW_HREF,
+    RUN_HREF: routes.RUN_HREF,
+    RESULTS_HREF: routes.RESULTS_HREF,
+    lessonHref: routes.lessonHref,
+    quizHref: routes.quizHref,
+    moduleBySlug: c.moduleBySlug,
+    moduleByNumber: c.moduleByNumber,
+    lessonsFor: c.lessonsFor,
+    questionById: c.questionById,
+    drawMock: c.quiz.drawMock,
+    verdict: c.quiz.verdict,
+    titleOf,
+    start(mode: QuizMode, ids: string[], set: (s: Session) => void, module?: string) {
+      set(newSession(mode, ids, Date.now(), module));
+      go(routes.RUN_HREF);
+    },
+    idsFor(mode: 'mock' | 'practice' | 'sample'): string[] {
+      const r = rng(seed());
+      if (mode === 'sample') return c.quiz.drawMock(QUESTIONS, r, 1).slice(0, 1);
+      return c.quiz.drawMock(QUESTIONS, r);
+    },
+    historyLabel(kind: string) {
+      if (kind in MODE_LABEL) return MODE_LABEL[kind as QuizMode];
+      const m = c.moduleBySlug(kind);
+      return m ? `${m.title} quiz` : kind;
+    },
+    lessonLink(q: Question) {
+      const m = c.moduleBySlug(q.lesson.slug)!;
+      const lesson = c.lessonsFor(m.slug)?.lessons[q.lesson.lesson - 1];
+      return { href: routes.lessonHref(m.slug, q.lesson.lesson), label: `Module ${m.n}, lesson ${q.lesson.lesson}${lesson ? `: ${lesson.tab}` : ''}` };
+    },
+  };
+}
+const useBits = () => bits(useCourse());
 
 /** The test in progress (or the last finished one), kept in this browser. */
 function useSession() {
-  const [session, setState] = useState<Session | null>(() => loadSession(QUESTIONS));
-  const set = useCallback((next: Session | null) => {
-    saveSession(next);
-    setState(next);
-  }, []);
+  const { quiz, questions } = useCourse();
+  const [session, setState] = useState<Session | null>(() => quiz.loadSession(questions));
+  const set = useCallback(
+    (next: Session | null) => {
+      quiz.saveSession(next);
+      setState(next);
+    },
+    [quiz],
+  );
   return [session, set] as const;
-}
-
-function start(mode: QuizMode, ids: string[], set: (s: Session) => void, module?: string) {
-  set(newSession(mode, ids, Date.now(), module));
-  go(RUN_HREF);
-}
-
-function idsFor(mode: 'mock' | 'practice' | 'sample'): string[] {
-  const r = rng(seed());
-  if (mode === 'sample') return drawMock(QUESTIONS, r, 1).slice(0, 1);
-  return drawMock(QUESTIONS, r);
 }
 
 const inProgress = (s: Session | null): s is Session & { finishedAt?: undefined } => !!s && !s.finishedAt;
@@ -55,21 +93,21 @@ function minutes(n: number) {
 // ---- start page -----------------------------------------------------------------------------------
 
 export function InterviewStart() {
+  const { course, QUESTIONS, QUESTION_COUNT, LABEL, LEARN_HOME, RUN_HREF, drawMock, titleOf, start, idsFor, historyLabel } = useBits();
   const [session, setSession] = useSession();
-  const progress = useLearnProgress();
+  const progress = useProgress();
   const mockCount = drawMock(QUESTIONS, rng(1)).length;
   const history = [...progress.data.history].reverse().slice(0, 5);
   return (
     <main className="learn-main quiz-start">
       <p className="learn-crumbs">
-        <a href={LEARN_HOME}>Learn TypeScript</a>
+        <a href={LEARN_HOME}>{LABEL}</a>
       </p>
       <h1 className="quiz-start__title" tabIndex={-1}>
         Senior Interview Challenge
       </h1>
       <p className="quiz-start__intro">
-        Scenario-based multiple choice questions for engineers with 8 to 10 years of experience: design trade-offs, code reading and debugging type errors. Every answer has a written explanation, and every one links
-        back to the lesson that teaches it. The target is {INTERVIEW.readyPercent}%.
+        {course.challengeIntro} The target is {INTERVIEW.readyPercent}%.
       </p>
       {QUESTION_COUNT < INTERVIEW.mockQuestions * 2 && (
         <p className="quiz-note">
@@ -138,14 +176,9 @@ export function InterviewStart() {
   );
 }
 
-function historyLabel(kind: string) {
-  if (kind in MODE_LABEL) return MODE_LABEL[kind as QuizMode];
-  const m = moduleBySlug(kind);
-  return m ? `${m.title} quiz` : kind;
-}
-
 /** A link that starts a test (landing page buttons). A test in progress is not replaced without asking. */
 export function NewTest({ mode }: { mode: 'mock' | 'practice' | 'sample' }) {
+  const { RUN_HREF, titleOf, start, idsFor } = useBits();
   const [session, setSession] = useSession();
   const busy = inProgress(session);
   useEffect(() => {
@@ -177,13 +210,14 @@ export function NewTest({ mode }: { mode: 'mock' | 'practice' | 'sample' }) {
 // ---- module quiz intro ----------------------------------------------------------------------------------
 
 export function ModuleQuizIntro({ module: m }: { module: Module }) {
+  const { QUESTIONS, LABEL, LEARN_HOME, lessonHref, lessonsFor, start } = useBits();
   const [, setSession] = useSession();
   const available = QUESTIONS.filter((q) => q.module === m.n).length;
   const count = Math.min(available, INTERVIEW.moduleQuizQuestions);
   return (
     <main className="learn-main quiz-start">
       <p className="learn-crumbs">
-        <a href={LEARN_HOME}>Learn TypeScript</a> <span aria-hidden="true">/</span> <a href={lessonHref(m.slug)}>{m.title}</a>
+        <a href={LEARN_HOME}>{LABEL}</a> <span aria-hidden="true">/</span> <a href={lessonHref(m.slug)}>{m.title}</a>
       </p>
       <h1 className="quiz-start__title" tabIndex={-1}>
         {m.title} quiz
@@ -230,7 +264,8 @@ function useNow(active: boolean) {
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 function CodeBlock({ code }: { code: string }) {
-  const lines = useMemo(() => highlightLines(code, 'typescript'), [code]);
+  const lang = useCourse().meta.codeLang;
+  const lines = useMemo(() => highlightLines(code, lang), [code, lang]);
   return (
     <pre className="learn-code code-area quiz-code" aria-label="Code for this question">
       <code>
@@ -248,15 +283,10 @@ function CodeBlock({ code }: { code: string }) {
   );
 }
 
-function lessonLink(q: Question) {
-  const m = moduleBySlug(q.lesson.slug)!;
-  const lesson = lessonsFor(m.slug)?.lessons[q.lesson.lesson - 1];
-  return { href: lessonHref(m.slug, q.lesson.lesson), label: `Module ${m.n}, lesson ${q.lesson.lesson}${lesson ? `: ${lesson.tab}` : ''}` };
-}
-
 export function RunScreen() {
+  const { QUESTIONS, INTERVIEW_HREF, RESULTS_HREF, moduleByNumber, questionById, titleOf, lessonLink } = useBits();
   const [session, setSession] = useSession();
-  const progress = useLearnProgress();
+  const progress = useProgress();
   const [confirming, setConfirming] = useState(false);
   const now = useNow(inProgress(session));
   const { addResult } = progress;
@@ -529,6 +559,7 @@ function Ring({ right, total }: { right: number; total: number }) {
 }
 
 function AnswerCard({ q, index, chosen, showRight }: { q: Question; index: number; chosen: number | undefined; showRight?: boolean }) {
+  const { moduleByNumber, lessonLink } = useBits();
   const m = moduleByNumber(q.module)!;
   const ok = chosen === q.answer;
   return (
@@ -567,6 +598,7 @@ function AnswerCard({ q, index, chosen, showRight }: { q: Question; index: numbe
 }
 
 export function Results() {
+  const { QUESTIONS, MODULES, LABEL, LEARN_HOME, INTERVIEW_HREF, lessonHref, quizHref, moduleByNumber, questionById, verdict, titleOf, start } = useBits();
   const [session, setSession] = useSession();
   const [showAll, setShowAll] = useState(false);
   const [review, setReview] = useState(false);
@@ -711,7 +743,7 @@ export function Results() {
         </section>
       )}
       <p className="quiz-back">
-        <a href={session.mode === 'module' && session.module ? quizHref(session.module) : INTERVIEW_HREF}>Take another test</a> · <a href={LEARN_HOME}>Back to Learn TypeScript</a>
+        <a href={session.mode === 'module' && session.module ? quizHref(session.module) : INTERVIEW_HREF}>Take another test</a> · <a href={LEARN_HOME}>Back to {LABEL}</a>
       </p>
     </main>
   );

@@ -7,14 +7,14 @@ import { HowItWorks } from './screens/HowItWorks/HowItWorks';
 import { parsePracticeHash, useHash } from './practice/route';
 import { LOAD_FAILED_MESSAGE, MAX_LOAD_SECONDS, pythonRunner } from './runner/pythonRunner';
 import { useRun } from './hooks/useRun';
-import { parseLearnHash } from './learn/ts/route';
+import { parseLearnAddress } from './learn/courses';
 
 import { checkSource, getTrace } from './trace/getTrace';
 import type { Trace } from './trace/types';
 import { SHARE_BROKEN_MESSAGE, openShare, parseShareHash, type SharedRun } from './share/shareLink';
 
-// Learn TypeScript is a separate chunk: Home does not download the course.
-const LearnTs = lazy(() => import('./screens/LearnTs/LearnTs'));
+// The Learn screens are a separate chunk, and each course's content another: Home downloads neither.
+const Learn = lazy(() => import('./screens/Learn/Learn'));
 
 const LANGUAGE_NAMES: Record<CodeLanguage, string> = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', java: 'Java', cpp: 'C++', c: 'C' };
 
@@ -34,8 +34,8 @@ export default function App() {
   // #/practice...: the Practice section. Anything else: the visualiser (its state is kept meanwhile).
   const hash = useHash();
   const practiceRoute = parsePracticeHash(hash);
-  // #/learn/typescript...: the Learn TypeScript course (its own chunk, loaded when first opened).
-  const learnRoute = parseLearnHash(hash);
+  // #/learn: the Learn hub; #/learn/<course>/...: a course (own chunks, loaded when first opened).
+  const learnRoute = parseLearnAddress(hash);
   const [code, setCode] = useState(DEFAULT_EXAMPLE.source);
   const [language, setLanguage] = useState<Language>('python');
   const [busy, setBusy] = useState(false);
@@ -228,7 +228,7 @@ export default function App() {
   if (learnRoute) {
     return (
       <Suspense fallback={<p className="learn-loading">Loading…</p>}>
-        <LearnTs route={learnRoute} />
+        <Learn address={learnRoute} />
       </Suspense>
     );
   }

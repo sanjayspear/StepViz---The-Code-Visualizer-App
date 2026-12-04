@@ -103,6 +103,7 @@ for (const phone of [false, true]) {
   test(`${phone ? 'phone' : 'desktop'}: every course screen passes the contrast, naming and structure audit`, async ({ page }) => {
     await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 900 });
     const pages: [string, string][] = [
+      ['Learn hub', './#/learn'],
       ['landing', './#/learn/typescript'],
       ['lesson', './#/learn/typescript/m/generics'],
       ['lesson with tsx', './#/learn/typescript/m/in-real-projects/2'],

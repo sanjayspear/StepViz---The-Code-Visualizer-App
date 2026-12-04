@@ -1,4 +1,4 @@
-// The landing page's words and its step card ("What you will see"). Content only: edit freely; the
+// Learn TypeScript's landing page words and its step card ("What you will see"). Content only: edit freely; the
 // card's code and types are checked with the real TypeScript compiler (tests/learnts-content.spec.ts).
 
 export const LANDING = {
@@ -34,7 +34,7 @@ n?.toFixed();`,
   boxes: [
     { name: 'T', value: 'number', kind: 'type-parameter' as const },
     { name: 'items', value: '[1, 2, 3]', kind: 'value' as const },
-    { name: 'n', value: 'number | undefined', kind: 'type' as const },
+    { name: 'n', value: 'number | undefined', kind: 'type' as const, wide: true },
   ],
   why: [
     { text: 'the compiler sees ' },

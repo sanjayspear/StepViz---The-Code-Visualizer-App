@@ -6,25 +6,26 @@ test.use({ reducedMotion: 'reduce' });
 
 const SHOTS = 'test-results/learnts';
 
-test('nav: Learn TypeScript with a NEW badge, between Examples and How it works, on every page', async ({ page }) => {
+test('nav: Learn (the hub of every course) with a NEW badge, between Examples and How it works, on every page', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const hash of ['', '#/practice', '#/how-it-works']) {
     await page.goto(`./${hash}`);
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
-    await expect(links).toHaveText(['Practice', 'Examples', /^Learn TypeScript/, 'How it works']);
+    await expect(links).toHaveText(['Practice', 'Examples', /^Learn/, 'How it works']);
     const learn = links.nth(2);
     await expect(learn.locator('.site-nav__badge')).toHaveText('NEW');
-    await expect(learn).toHaveAttribute('href', '#/learn/typescript');
+    await expect(learn).toHaveAttribute('href', '#/learn');
   }
 });
 
 test('landing page: hero, the step card, the 4-stage path with all 12 modules, the interview panel', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./');
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Learn TypeScript/ }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Learn/ }).click();
+  await page.getByRole('link', { name: 'TypeScript', exact: true }).click();
   await expect(page).toHaveURL(/#\/learn\/typescript$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Learn TypeScript the way it actually runs.');
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Learn TypeScript/ })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Learn/ })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Start Module 1' })).toHaveAttribute('href', '#/learn/typescript/m/foundations');
   // Stats count what exists (modules, and the lessons written so far; questions appear when written).
   await expect(page.getByRole('list', { name: 'The course in numbers' }).locator('li')).toHaveText(['12 modules', /^\d+ step-through lessons$/, /^\d+ senior-level MCQs$/]);
@@ -83,11 +84,12 @@ test('Home does not download the course (a separate chunk)', async ({ page }) =>
   expect(scripts.some((u) => /LearnTs/.test(u))).toBe(true);
 });
 
-test('phone: Learn TypeScript is in the menu, the landing page stacks with nothing overflowing', async ({ page }) => {
+test('phone: Learn is in the menu, the landing page stacks with nothing overflowing', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Learn TypeScript/ }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Learn/ }).click();
+  await page.getByRole('link', { name: 'TypeScript', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Learn TypeScript the way it actually runs.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const stages = await page.locator('.learn-stage').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));

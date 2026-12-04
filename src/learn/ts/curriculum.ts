@@ -1,29 +1,9 @@
 // Learn TypeScript (owner, 2026-12-04): the 4 stages and 12 modules. Content only (no UI): edit the
 // words here without touching code. Lessons live in ./lessons, interview questions in ./questions.
 
-export type StageId = 1 | 2 | 3 | 4;
-
-export interface Stage {
-  id: StageId;
-  name: string;
-  /** one line under the stage label on the landing page */
-  blurb: string;
-}
-
-export interface Module {
-  /** 1 to 12 */
-  n: number;
-  /** used in addresses: #/learn/typescript/m/generics */
-  slug: string;
-  title: string;
-  /** the topics in a few words (landing page cards) */
-  summary: string;
-  /** one sentence under the module title on its lesson pages */
-  tagline: string;
-  stage: StageId;
-  /** what the module covers (from the owner's brief) */
-  topics: string[];
-}
+import type { Module, Stage } from '../framework/types';
+export type { Module, Stage, StageId } from '../framework/types';
+export { INTERVIEW } from '../framework/interview';
 
 export const STAGES: Stage[] = [
   { id: 1, name: 'Foundations', blurb: 'Types, functions and objects. Zero experience needed.' },
@@ -146,12 +126,3 @@ export const MODULES: Module[] = [
 export const moduleBySlug = (slug: string) => MODULES.find((m) => m.slug === slug);
 export const moduleByNumber = (n: number) => MODULES.find((m) => m.n === n);
 export const stageOf = (m: Module) => STAGES.find((s) => s.id === m.stage)!;
-
-/** The Senior Interview Challenge's fixed design (landing page panel and the quiz engine). */
-export const INTERVIEW = {
-  mockQuestions: 60,
-  mockMinutes: 90,
-  perModuleInMock: 5,
-  readyPercent: 80,
-  moduleQuizQuestions: 8,
-} as const;

@@ -5,13 +5,14 @@ import { test, expect, type Page } from '@playwright/test';
 
 test.use({ reducedMotion: 'reduce' });
 
-const LINKS = ['Practice', 'Examples', 'Learn TypeScript', 'How it works'];
+const LINKS = ['Practice', 'Examples', 'Learn', 'How it works'];
 /** Accessible names: the NEW badge reads as "(new)". */
-const NAMES = ['Practice', 'Examples', 'Learn TypeScriptNEW (new)', 'How it works'];
+const NAMES = ['Practice', 'Examples', 'LearnNEW (new)', 'How it works'];
 const ROUTES: { name: string; hash: string; current: string | null }[] = [
   { name: 'Home', hash: '', current: null },
   { name: 'How it works', hash: '#/how-it-works', current: 'How it works' },
-  { name: 'Learn TypeScript', hash: '#/learn/typescript', current: 'Learn TypeScript' },
+  { name: 'Learn hub', hash: '#/learn', current: 'Learn' },
+  { name: 'Learn TypeScript', hash: '#/learn/typescript', current: 'Learn' },
   { name: 'Practice home', hash: '#/practice', current: 'Practice' },
   { name: 'all questions', hash: '#/practice/all', current: 'Practice' },
   { name: 'a topic', hash: '#/practice/topic/strings', current: 'Practice' },

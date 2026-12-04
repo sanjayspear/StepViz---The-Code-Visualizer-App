@@ -1,0 +1,123 @@
+// Learn Python (owner, 2026-12-04): the 4 stages and 12 modules. Content only (no UI): edit the words
+// here without touching code. Names and summaries follow docs/new-mockups/py-2-landing.png.
+import type { Module, Stage } from '../framework/types';
+
+export const STAGES: Stage[] = [
+  { id: 1, name: 'Foundations', blurb: 'Syntax, data and functions. Zero experience needed.' },
+  { id: 2, name: 'Core', blurb: 'What every working Python developer uses daily.' },
+  { id: 3, name: 'Advanced', blurb: 'Where senior interviews are won.' },
+  { id: 4, name: 'Professional', blurb: 'Ship it: tests, quality and real projects.' },
+];
+
+export const MODULES: Module[] = [
+  {
+    n: 1,
+    slug: 'python-basics',
+    title: 'Python basics',
+    summary: 'Setup, venv, variables, strings, None',
+    tagline: 'Install Python, run your first program, and meet the values every program is made of.',
+    stage: 1,
+    topics: ['setup', 'virtual environments', 'variables', 'numbers', 'strings', 'input and output', 'truthiness', 'None'],
+  },
+  {
+    n: 2,
+    slug: 'control-flow-functions',
+    title: 'Control flow and functions',
+    summary: 'Loops, args and kwargs, scope, recursion',
+    tagline: 'Make decisions, repeat work, and package it into functions you can reuse.',
+    stage: 1,
+    topics: ['if', 'loops', 'range', 'functions', 'args and kwargs', 'scope', 'lambda', 'recursion'],
+  },
+  {
+    n: 3,
+    slug: 'data-structures',
+    title: 'Data structures',
+    summary: 'list, dict, set, slicing, copying',
+    tagline: 'The containers you will use every day, and what really happens when you change or copy them.',
+    stage: 2,
+    topics: ['list', 'tuple', 'dict', 'set', 'slicing', 'comprehensions', 'mutability', 'shallow vs deep copy', 'sorting'],
+  },
+  {
+    n: 4,
+    slug: 'strings-files-errors',
+    title: 'Strings, files and errors',
+    summary: 'f-strings, pathlib, exceptions, logging',
+    tagline: 'Format text, read and write files, and handle things going wrong.',
+    stage: 2,
+    topics: ['f-strings', 'file I/O', 'pathlib', 'exceptions', 'context managers', 'logging'],
+  },
+  {
+    n: 5,
+    slug: 'object-oriented',
+    title: 'Object-oriented Python',
+    summary: 'Dunder methods, MRO, dataclasses, ABCs',
+    tagline: 'Classes, objects and the special methods that make them feel built in.',
+    stage: 2,
+    topics: ['classes', 'dunder methods', 'inheritance and MRO', 'properties', 'dataclasses', 'abstract base classes', 'composition'],
+  },
+  {
+    n: 6,
+    slug: 'modules-stdlib',
+    title: 'Modules and the standard library',
+    summary: 'pip, pyproject, itertools, functools',
+    tagline: 'Split code into modules, install packages, and use the batteries Python ships with.',
+    stage: 2,
+    topics: ['imports', 'pip', 'pyproject.toml', 'collections', 'itertools', 'functools', 'datetime', 'json', 're'],
+  },
+  {
+    n: 7,
+    slug: 'iterators-generators-decorators',
+    title: 'Iterators, generators, decorators',
+    summary: 'yield, closures, contextlib',
+    tagline: 'How for loops really work, lazy sequences, and functions that wrap other functions.',
+    stage: 3,
+    topics: ['iterator protocol', 'generators', 'yield from', 'closures', 'decorators', 'contextlib'],
+  },
+  {
+    n: 8,
+    slug: 'type-hints-modern',
+    title: 'Type hints and modern Python',
+    summary: 'Protocol, TypedDict, match, mypy',
+    tagline: 'Type hints that catch bugs before running, and the newer syntax senior code uses.',
+    stage: 3,
+    topics: ['typing', 'generics', 'Protocol', 'TypedDict', 'mypy and pyright', 'pattern matching', 'walrus operator'],
+  },
+  {
+    n: 9,
+    slug: 'concurrency-async',
+    title: 'Concurrency and async',
+    summary: 'Threads, the GIL, asyncio',
+    tagline: 'Doing several things at once: threads, processes and asyncio, and which one to pick.',
+    stage: 3,
+    topics: ['threads', 'the GIL', 'multiprocessing', 'asyncio', 'async and await', 'choosing the right model'],
+  },
+  {
+    n: 10,
+    slug: 'internals-performance',
+    title: 'Internals and performance',
+    summary: 'GC, descriptors, __slots__, profiling',
+    tagline: 'What Python does under the hood, and how to make slow code fast.',
+    stage: 3,
+    topics: ['object model', 'reference counting and garbage collection', 'descriptors', 'metaclasses', '__slots__', 'profiling', 'caching', 'complexity'],
+  },
+  {
+    n: 11,
+    slug: 'testing-quality',
+    title: 'Testing and quality',
+    summary: 'pytest, mocking, ruff, Playwright',
+    tagline: 'Tests, linters and formatters that keep a codebase healthy.',
+    stage: 4,
+    topics: ['pytest', 'fixtures', 'mocking', 'coverage', 'ruff', 'formatting', 'pre-commit', 'test automation with pytest and Playwright'],
+  },
+  {
+    n: 12,
+    slug: 'real-projects',
+    title: 'Real projects',
+    summary: 'FastAPI, pandas, packaging, CI',
+    tagline: 'APIs, data work, packaging, CI, configuration and secure code.',
+    stage: 4,
+    topics: ['FastAPI or Flask APIs', 'data work with pandas', 'packaging and publishing', 'CI', 'configuration', 'logging', 'secure coding'],
+  },
+];
+
+export const moduleBySlug = (slug: string) => MODULES.find((m) => m.slug === slug);

@@ -533,6 +533,187 @@
 
 /* Phones and narrow screens ------------------------------------------------------------ */
 
+/* ---- the Learn hub (docs/new-mockups/py-1-hub.png) ---------------------------------------------- */
+
+.learn-hub__title {
+  font-size: 60px;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+}
+
+.learn-hub__title:focus {
+  outline: none;
+}
+
+.learn-hub__intro {
+  margin-top: 16px;
+  max-width: 660px;
+  color: var(--color-text-muted);
+  font-size: 20px;
+  line-height: 1.55;
+}
+
+.learn-hub__courses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learn-course {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: 26px;
+  background: var(--color-surface);
+}
+
+.learn-course__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.learn-course__title {
+  font-size: 34px;
+  line-height: 1.15;
+}
+
+/* Badges: white text on each colour, at least 6:1. */
+.learn-course__badge {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.learn-course__badge--progress {
+  background: #1d5c9e;
+}
+
+.learn-course__badge--new {
+  background: #7a5b00;
+}
+
+.learn-course__badge--done {
+  background: #1b6b3f;
+}
+
+.learn-course__text {
+  margin-top: 18px;
+  color: var(--color-text-muted);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.learn-course__code {
+  margin-top: 20px;
+}
+
+.learn-course__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learn-course__chips li {
+  padding: 5px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: 13px;
+}
+
+.learn-course__progress {
+  margin-top: 22px;
+  font-size: 14px;
+}
+
+.learn-course__progress .learn-bar {
+  margin-top: 8px;
+}
+
+.learn-course__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+.learn-course__home {
+  color: inherit;
+  text-decoration: none;
+}
+
+.learn-course__home:hover {
+  text-decoration: underline;
+}
+
+.learn-course__actions .learn-btn {
+  /* "Continue: Module 10, Internals and performance" wraps instead of leaving the card. */
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.learn-course__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--button-min-height);
+  padding: 0 4px;
+  color: var(--color-accent-dark);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.learn-course__link:hover {
+  text-decoration: underline;
+}
+
+.learn-hub__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 40px;
+  padding: 32px;
+  border-radius: 26px;
+  background: var(--color-code-bg);
+  color: #fff;
+}
+
+.learn-hub__more-title {
+  color: #fff;
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.learn-hub__more-text {
+  margin-top: 8px;
+  max-width: 600px;
+  color: #dcdcec;
+  line-height: 1.55;
+}
+
+.learn-hub__more .learn-btn:focus-visible {
+  outline-color: #fff;
+}
+
 @media (max-width: 1100px) {
   .learn-stages {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -542,6 +723,32 @@
 @media (max-width: 899px) {
   .learn-main {
     padding-top: 28px;
+  }
+
+  .learn-hub__title {
+    font-size: 40px;
+  }
+
+  .learn-hub__intro {
+    font-size: 17px;
+  }
+
+  .learn-hub__courses {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .learn-course {
+    padding: 22px 18px;
+  }
+
+  .learn-course__title {
+    font-size: 28px;
+  }
+
+  .learn-hub__more {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 24px 20px;
   }
 
   .learn-hero,

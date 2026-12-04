@@ -1,14 +1,14 @@
-// A Learn TypeScript lesson (docs/new-mockups/2-lesson-generics.png; phones: 5-mobile-lesson.png).
+// A course's lesson (docs/mockups/2-lesson-generics.png, new-mockups/py-3-lesson-decorators.png; phones:
+// docs/mockups/5-mobile-lesson.png), the same for every course (it reads the course from CourseContext).
 // The module list on the left; the lesson: plain English, a real-life comparison, code to step
 // through (the visualiser's look: line numbers, running line, boxes, Back / Next / auto-play via
 // usePlayback), mistakes (Avoid / Better), a recap, the module quiz, previous / next.
 import { Fragment, useEffect, useMemo } from 'react';
 import { Icon } from '../../components/Icon';
-import { MODULES, stageOf, type Module } from '../../learn/ts/curriculum';
-import { lessonsFor } from '../../learn/ts/lessons';
-import type { Lesson, LessonStep, ModuleLessons, StepBox } from '../../learn/ts/types';
-import { INTERVIEW_HREF, LEARN_HOME, lessonHref, quizHref } from '../../learn/ts/route';
-import { useLearnProgress } from '../../learn/ts/progress';
+import type { BaseBox as StepBox, BaseLesson as Lesson, BaseStep as LessonStep, Module } from '../../learn/framework/types';
+import type { CourseProgress } from '../../learn/framework/progress';
+import type { Course } from '../../learn/framework/course';
+import { useCourse, useProgress } from './CourseContext';
 import { usePlayback } from '../../hooks/usePlayback';
 import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { highlightLines } from '../../code/highlight';
@@ -23,11 +23,12 @@ export function Rich({ text }: { text: string }) {
   );
 }
 
-type Progress = ReturnType<typeof useLearnProgress>;
 
 /** Where a lesson's Previous / Next go: the next lesson, or across to the next written module. */
-function neighbours(m: Module, n: number, total: number) {
-  const written = MODULES.filter((x) => lessonsFor(x.slug));
+function neighbours(course: Course, m: Module, n: number, total: number) {
+  const { lessonsFor } = course;
+  const { lessonHref } = course.routes;
+  const written = course.meta.modules.filter((x) => lessonsFor(x.slug));
   const at = written.findIndex((x) => x.slug === m.slug);
   const prevModule = written[at - 1];
   const nextModule = written[at + 1];
@@ -43,14 +44,17 @@ function neighbours(m: Module, n: number, total: number) {
 }
 
 export function LessonPage({ module: m, lesson: n }: { module: Module; lesson: number }) {
-  const content = lessonsFor(m.slug) as ModuleLessons;
+  const course = useCourse();
+  const { meta } = course;
+  const { home, lessonHref, quizHref } = course.routes;
+  const content = course.lessonsFor(m.slug)!;
   const total = content.lessons.length;
   const at = Math.min(Math.max(n, 1), total);
   const lesson = content.lessons[at - 1];
-  const progress = useLearnProgress();
+  const progress = useProgress();
   const phone = useMediaQuery(PHONE_QUERY);
-  const stage = stageOf(m);
-  const { prev, next } = neighbours(m, at, total);
+  const stage = course.stageOf(m);
+  const { prev, next } = neighbours(course, m, at, total);
 
   // Seen this lesson; every lesson seen completes the module.
   const { markSeen, setCompleted } = progress;
@@ -66,11 +70,11 @@ export function LessonPage({ module: m, lesson: n }: { module: Module; lesson: n
       <main className="lesson-main">
         {phone ? (
           <p className="lesson-phone-kicker">
-            <a href={LEARN_HOME}>Learn TypeScript</a> · Module {m.n} of {MODULES.length} · {stage.name}
+            <a href={home}>{meta.label}</a> · Module {m.n} of {meta.modules.length} · {stage.name}
           </p>
         ) : (
           <nav className="lesson-crumbs" aria-label="Breadcrumb">
-            <a href={LEARN_HOME}>Learn TypeScript</a> <span aria-hidden="true">/</span> Stage {stage.id} · {stage.name} <span aria-hidden="true">/</span>{' '}
+            <a href={home}>{meta.label}</a> <span aria-hidden="true">/</span> Stage {stage.id} · {stage.name} <span aria-hidden="true">/</span>{' '}
             <strong aria-current="page">{m.title}</strong>
           </nav>
         )}
@@ -151,11 +155,13 @@ export function LessonPage({ module: m, lesson: n }: { module: Module; lesson: n
   );
 }
 
-function ModuleNav({ current, progress }: { current: Module; progress: Progress }) {
+function ModuleNav({ current, progress }: { current: Module; progress: CourseProgress }) {
+  const { meta, routes } = useCourse();
+  const MODULES = meta.modules;
   const done = progress.completedCount;
   return (
     <aside className="lesson-nav" aria-label="Modules">
-      <p className="lesson-nav__label">Learn TypeScript</p>
+      <p className="lesson-nav__label">{meta.label}</p>
       <p className="lesson-nav__count">
         {done} of {MODULES.length} complete
       </p>
@@ -168,7 +174,7 @@ function ModuleNav({ current, progress }: { current: Module; progress: Progress 
           const isCurrent = m.slug === current.slug;
           return (
             <li key={m.slug}>
-              <a className={`lesson-nav__item${isCurrent ? ' lesson-nav__item--current' : ''}`} href={lessonHref(m.slug)} aria-current={isCurrent ? 'page' : undefined}>
+              <a className={`lesson-nav__item${isCurrent ? ' lesson-nav__item--current' : ''}`} href={routes.lessonHref(m.slug)} aria-current={isCurrent ? 'page' : undefined}>
                 <span className={`lesson-nav__mark${isDone ? ' lesson-nav__mark--done' : ''}${isCurrent ? ' lesson-nav__mark--current' : ''}`} aria-hidden="true">
                   {isDone ? <Icon name="check" size={14} /> : m.n}
                 </span>
@@ -181,7 +187,7 @@ function ModuleNav({ current, progress }: { current: Module; progress: Progress 
           );
         })}
       </ol>
-      <a className="lesson-nav__challenge" href={INTERVIEW_HREF}>
+      <a className="lesson-nav__challenge" href={routes.INTERVIEW_HREF}>
         Senior Interview Challenge <Icon name="arrow-right" size={18} />
       </a>
     </aside>
@@ -268,14 +274,13 @@ function LessonBody({ lesson, at, total, stepperFirst }: { lesson: Lesson; at: n
 /** Longest line (characters) that fits beside the explanation; wider code is stacked above it. */
 const WIDE_CODE = 44;
 
-const KIND_LABEL: Record<StepBox['kind'], string> = { type: 'type', value: 'value', output: 'printed', 'type-arg': 'type at this call', param: 'parameter type here', note: '' };
-
 function Box({ box }: { box: StepBox }) {
+  const label = useCourse().boxKindLabel[box.kind];
   return (
     <li className={`lesson-box${box.value.length > 14 ? ' lesson-box--wide' : ''}`}>
       <span className="lesson-box__name">
         {box.name}
-        {KIND_LABEL[box.kind] && <span className="lesson-box__kind"> · {KIND_LABEL[box.kind]}</span>}
+        {label && <span className="lesson-box__kind"> · {label}</span>}
       </span>
       <code className="lesson-box__value">{box.value}</code>
     </li>
@@ -286,7 +291,8 @@ function Box({ box }: { box: StepBox }) {
 function Stepper({ lesson }: { lesson: Lesson }) {
   const pb = usePlayback(lesson.steps.length);
   const step: LessonStep = lesson.steps[pb.index];
-  const lines = useMemo(() => highlightLines(lesson.code, 'typescript'), [lesson.code]);
+  const lang = useCourse().meta.codeLang;
+  const lines = useMemo(() => highlightLines(lesson.code, lang), [lesson.code, lang]);
   const last = lesson.steps.length - 1;
   // Wide code (real code often is) gets the full width, with the explanation and boxes below it.
   const wide = Math.max(...lesson.code.split('\n').map((l) => l.length)) > WIDE_CODE;

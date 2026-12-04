@@ -109,7 +109,7 @@ Playwright tests. Static build for GitHub Pages.
 - Touch targets at least 44 px. Visible 2 px accent focus ring. Frame status always has
   a text label, never color alone.
 - Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices, the code
-  panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme), Learn TypeScript progress (stepviz.learnts.v1: lessons seen, modules done, quiz scores) and the Practice progress (ticks, bookmarks, opened questions, the last question and its language), stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
+  panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme), Learn course progress (stepviz.learnts.v1 for TypeScript, stepviz.learnpy.v1 for Python: lessons seen, modules done, quiz scores; the test in progress in stepviz.learnts.session.v1 / stepviz.learnpy.session.v1) and the Practice progress (ticks, bookmarks, opened questions, the last question and its language), stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
   score are never stored.)
 
 ## Decisions agreed with the product owner
@@ -840,7 +840,7 @@ Playwright tests. Static build for GitHub Pages.
   (src/learn/ts/route.ts), its own lazy chunk (Home does not download it). Content
   only in src/learn/ts/ data files; every snippet and every claimed type is checked
   with the real TypeScript compiler in tests (tests/learnts/compiler.ts). Phase 1
-  (done): nav item "Learn TypeScript" + NEW badge between Examples and How it
+  (done): nav item "Learn TypeScript" (now "Learn", see LP) + NEW badge between Examples and How it
   works (SiteHeader page 'learn-typescript'), landing page (hero, a still step card
   "Generics, step 4 of 5" whose types the compiler confirms: not interactive, as
   the Home preview was rejected; stats counted from the data and hidden while 0;
@@ -850,7 +850,7 @@ Playwright tests. Static build for GitHub Pages.
   the course is being written and arrives soon." Stage label colors are tokens
   --color-stage-1..4 (each at least 6:1). Owner's fix: the hero's two buttons
   side by side (the mockup stacks them), a closer learning path.
-  Phase 2 (done): the lesson template (src/screens/LearnTs/Lesson.tsx, mockups 2
+  Phase 2 (done): the lesson template (src/screens/Learn/Lesson.tsx, mockups 2
   and 5) and Module 1 (src/learn/ts/lessons/m01-foundations.ts: Setup, tsconfig,
   Basic types, any / unknown / never, Inference, null and undefined). Content model
   in src/learn/ts/types.ts (`backticks` mark code in any text). A lesson: module
@@ -880,7 +880,7 @@ Playwright tests. Static build for GitHub Pages.
   study next = up to 3 weakest modules below 80%; retake weak topics = every bank
   question of those modules). Session (one at a time) in stepviz.learnts.session.v1,
   checked on load; finished tests add a score-only record to stepviz.learnts.v1.
-  Screens (src/screens/LearnTs/Quiz.tsx, mockups 3 and 4): start page (Timed mock /
+  Screens (src/screens/Learn/Quiz.tsx, mockups 3 and 4): start page (Timed mock /
   Practice mode / One sample question, resume or discard a test in progress, recent
   results, a note while the bank is incomplete), #/learn/typescript/quiz/<slug> intro,
   #/learn/typescript/interview/new/<mock|practice|sample> (landing buttons; asks before
@@ -953,6 +953,28 @@ Playwright tests. Static build for GitHub Pages.
   proves the audit catches faint text, a nameless button and a small target. Keyboard
   tests: a question answered, checked and left by keyboard with visible focus rings;
   lesson steps and tabs by keyboard, the heading takes focus on a new lesson.
+- Learn Python and the course framework (LP, owner's brief 2026-12-04; plan in
+  docs/learn-python-plan.md; mockups docs/new-mockups/py-1-hub.png ... py-4-interview-question.png,
+  results and phones reuse docs/mockups/4-results.png and 5-mobile-lesson.png; docs/mockups holds
+  the older designs). "Share, do not copy": one framework for every course. Phase 1 (done): the
+  framework in src/learn/framework/ (types: CourseMeta + base lesson / question shapes; route:
+  #/learn hub and #/learn/<course>/... for any course; progress: storage by key, every read and write
+  in try/catch; quiz: the engine, with createQuiz(meta) for the parts that need a course's modules /
+  session key; interview: INTERVIEW; course: defineCourse), src/learn/courses.ts (main bundle: the
+  course list with meta only, parseLearnAddress), each course in src/learn/<course>/ (meta.ts,
+  curriculum, content, LearnTsCourse.ts = its own download). The TypeScript files route.ts,
+  progress.ts and quiz.ts are thin bindings, so its tests run unchanged. Shared screens moved to
+  src/screens/Learn/ (Learn.tsx: hub, landing, router, course loader; Lesson.tsx; Quiz.tsx) and
+  read the course from CourseContext; the hub downloads no course content. Nav: "Learn TypeScript"
+  became "Learn" (NEW badge kept) to the hub #/learn, current on the hub and every course page.
+  Hub (py-1-hub.png): "Learn", a card per course (title links to the course's landing page; badge
+  New / In progress / Completed; text, code, chips, "N of 12 modules complete", "Start Module 1" /
+  "Continue: Module 5, Generics" (first module not completed) / when all done "Senior Interview
+  Challenge"; "Senior Interview Challenge →"), and "More courses are on the way" with "Suggest a
+  course" (Coming soon, like Sign in). Python's curriculum (src/learn/py/curriculum.ts) uses the
+  mockup's names (6 "Modules and the standard library", 7 "Iterators, generators, decorators");
+  #/learn/python shows "being written" until Phase 2. Tests: tests/learn-framework.spec.ts,
+  tests/learn-hub-app.spec.ts; the accessibility audit covers the hub.
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this
