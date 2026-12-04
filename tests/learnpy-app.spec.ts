@@ -31,7 +31,7 @@ test('landing: the hero, the Decorators step card, the path and the challenge; o
   await expect(card.locator('.learn-box__name')).toHaveText(['fn', 'args', 'output']);
   await expect(card.locator('.learn-box__value')).toHaveText(['add', '(2, 3)', 'calling add']);
   await expect(card.locator('.learn-why')).toContainText('Think of gift wrapping: same gift, extra ribbon.');
-  await expect(page.locator('.learn-stats li')).toHaveText(['12 modules', `${BASICS.lessons.length} step-through lessons`]);
+  await expect(page.locator('.learn-stats li')).toHaveText(['12 modules', `${BASICS.lessons.length} step-through lessons`, `${COURSE.questionCount} senior-level MCQs`]);
   await expect(page.getByRole('link', { name: 'Start Module 1' })).toHaveAttribute('href', '#/learn/python/m/python-basics');
   await expect(page.locator('.learn-stage__label')).toHaveText(['Stage 1 · Foundations', 'Stage 2 · Core', 'Stage 3 · Advanced', 'Stage 4 · Professional']);
   await expect(page.locator('.learn-module__title')).toHaveCount(12);
@@ -116,19 +116,10 @@ test('progress is Python\'s own: all 6 lessons complete Module 1, the hub and th
   await expect(page.getByRole('article', { name: 'TypeScript' }).locator('.learn-course__badge')).toHaveText('New');
 });
 
-test('parts not written yet say so: Module 2, the module quiz, the challenge', async ({ page }) => {
+test('parts not written yet say so: Module 2', async ({ page }) => {
   await page.goto('./#/learn/python/m/control-flow-functions');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Module 2: Control flow and functions');
   await expect(page.getByText('This part of the course is being written and arrives soon.')).toBeVisible();
-  await page.goto('./#/learn/python/m/python-basics');
-  await page.getByRole('link', { name: 'Take the Python basics quiz' }).click();
-  await expect(page).toHaveURL(/#\/learn\/python\/quiz\/python-basics$/);
-  await expect(page.getByText('This part of the course is being written and arrives soon.')).toBeVisible();
-  for (const url of ['./#/learn/python/interview', './#/learn/python/interview/new/mock', './#/learn/python/interview/run']) {
-    await page.goto(url);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Senior Interview Challenge');
-    await expect(page.getByText('This part of the course is being written and arrives soon.')).toBeVisible();
-  }
 });
 
 test('a lesson address survives a refresh', async ({ page }) => {

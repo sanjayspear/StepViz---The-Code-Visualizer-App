@@ -229,6 +229,9 @@ export function parseSession(raw: string | null, bank: readonly Question[]): Ses
 
 // ---- the parts made for one course ------------------------------------------------------------------
 
+/** The test in progress per session key when storage is blocked (private browsing): kept for the visit. */
+const sessionMemory = new Map<string, string>();
+
 export function createQuiz({ modules, sessionKey }: { modules: readonly Module[]; sessionKey: string }) {
   const title = (n: number) => modules.find((m) => m.n === n)!.title;
   return {
@@ -255,7 +258,7 @@ export function createQuiz({ modules, sessionKey }: { modules: readonly Module[]
       try {
         return parseSession(window.localStorage.getItem(sessionKey), bank);
       } catch {
-        return null;
+        return parseSession(sessionMemory.get(sessionKey) ?? null, bank);
       }
     },
 
@@ -264,7 +267,9 @@ export function createQuiz({ modules, sessionKey }: { modules: readonly Module[]
         if (s) window.localStorage.setItem(sessionKey, JSON.stringify(s));
         else window.localStorage.removeItem(sessionKey);
       } catch {
-        // Storage blocked: the test still works until the page is closed.
+        // Storage blocked: the test is kept in memory, so it still works until the page is closed.
+        if (s) sessionMemory.set(sessionKey, JSON.stringify(s));
+        else sessionMemory.delete(sessionKey);
       }
     },
   };

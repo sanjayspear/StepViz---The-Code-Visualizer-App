@@ -77,3 +77,49 @@ export interface RecordedStep {
 
 /** traces.json: "<slug>/<lesson number>" -> the run it was recorded from. */
 export type RecordedTraces = Record<string, { code: string; inputs: string[]; steps: RecordedStep[] }>;
+
+// ---- Senior Interview Challenge questions --------------------------------------------------------
+
+export type PyQuestionKind = 'output-prediction' | 'debugging' | 'trade-off' | 'performance' | 'best-practice';
+export type PyDifficulty = 'senior' | 'staff';
+
+/** Real Python proves (or rules out) an answer: `code` runs with CPython 3.12+ and must print `output` or raise `raises`. */
+export interface PyCheck {
+  code: string;
+  inputs?: string[];
+  /** exactly what it prints */
+  output?: string;
+  /** the exception it raises */
+  raises?: string;
+  /** what the check shows, for people reading the data */
+  shows: string;
+}
+
+export interface PyQuestion {
+  /** stable id, e.g. "m01-q03" */
+  id: string;
+  /** the module (1-12) whose topic it tests */
+  module: number;
+  difficulty: PyDifficulty;
+  kind: PyQuestionKind;
+  tags: string[];
+  /** the question (`backticks` mark code) */
+  prompt: string;
+  /** an optional snippet shown under the question; it must compile, and runs when codeOutput / codeRaises is given */
+  code?: string;
+  /** what input() calls in the snippet receive */
+  codeInputs?: string[];
+  /** what the snippet prints as shown (checked) */
+  codeOutput?: string;
+  /** the exception the snippet raises as shown (checked) */
+  codeRaises?: string;
+  options: [string, string, string, string];
+  /** index of the right option (0 = A) */
+  answer: 0 | 1 | 2 | 3;
+  /** one explanation per option; the right one starts "Right." */
+  explain: [string, string, string, string];
+  /** the lesson that teaches it */
+  lesson: { slug: string; lesson: number };
+  /** real-Python checks behind the answer (the snippet's stated output counts as one) */
+  checks: PyCheck[];
+}

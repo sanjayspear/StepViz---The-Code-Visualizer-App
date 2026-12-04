@@ -990,6 +990,19 @@ Playwright tests. Static build for GitHub Pages.
   name like TypeScript (not the mockup's lesson name). Python's quiz and challenge pages say "being
   written" until it has questions. LearnPyCourse is its own chunk. Tests: tests/learnpy-content.spec.ts,
   tests/learnpy-app.spec.ts; the accessibility audit covers the Python landing and lessons.
+  Phase 3 (done): the shared quiz screens with Python's bank. Question model in src/learn/py/types.ts
+  (PyQuestion: kinds output-prediction / debugging / trade-off / performance / best-practice, senior /
+  staff; the snippet's codeOutput / codeRaises (codeInputs for input()) and `checks` (code + output or
+  raises) are run with real CPython 3.12+; only trade-offs may have no check; the right option's
+  explanation starts "Right."). Module 1's 10 questions in src/learn/py/questions/m01-python-basics.ts
+  (no version-dependent answers: sum() of floats changed in 3.12, so the float question uses a +=
+  loop). Tests: tests/learnpy-questions.spec.ts (rules, engine with the Python bank, real Python, a
+  guard), tests/learnpy-quiz-app.spec.ts (practice, mock, results, module quiz, storage apart from
+  TypeScript's, blocked storage, every question on a phone); CI runs both content specs. Fixed in
+  the framework on the way: switching course handed the previous course's content to the new
+  course's screens for one render (a TypeScript test showed on Python's start page); the course
+  screens now remount per course. With storage blocked a started test now works for the visit
+  (kept in memory; before, the question page said "No test in progress").
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this

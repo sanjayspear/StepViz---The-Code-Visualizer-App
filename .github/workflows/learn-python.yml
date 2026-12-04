@@ -26,6 +26,6 @@ jobs:
           python-version: '3.12'
       - run: python3 --version
       - run: npm ci
-      - run: npx playwright test --project=tracer learnpy-content
+      - run: npx playwright test --project=tracer learnpy-content learnpy-questions
         env:
           CI: 'true'

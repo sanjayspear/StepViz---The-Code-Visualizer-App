@@ -52,6 +52,9 @@ function useLoadedCourse(id: CourseId | null): Load {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+  // Right after a switch to another course the state still holds the previous one until the effect runs:
+  // never hand that course's content (or its test in progress) to the new course's screens.
+  if (load.state === 'ready' && load.course.meta.id !== id) return now();
   return load;
 }
 
@@ -89,7 +92,8 @@ export default function Learn({ address }: { address: LearnAddress }) {
     );
   }
   return (
-    <CourseContext.Provider value={load.course}>
+    // A new course mounts its screens afresh, so no state (such as a test in progress) crosses courses.
+    <CourseContext.Provider key={load.course.meta.id} value={load.course}>
       <CourseScreen route={route} />
     </CourseContext.Provider>
   );
