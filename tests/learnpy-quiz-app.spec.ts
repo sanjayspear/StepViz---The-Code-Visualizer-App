@@ -3,6 +3,8 @@
 // Python's own storage (stepviz.learnpy.v1, stepviz.learnpy.session.v1), apart from TypeScript's.
 import { test, expect, type Page } from '@playwright/test';
 import { PY_QUESTIONS as QUESTIONS } from '../src/learn/py/questions';
+import { QUESTIONS as TS_QUESTIONS } from '../src/learn/ts/questions';
+import { MODULES as PY_MODULES } from '../src/learn/py/curriculum';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -37,7 +39,8 @@ test('practice: the question page in Python (tags, highlighted code, options), c
   await expect(page.locator('.quiz-bar__mode')).toHaveText('Practice mode');
   await expect(page.locator('.quiz-bar__count')).toHaveText(`Question 1 of ${PRACTICE}`);
   const q = await question(page);
-  await expect(page.locator('.quiz-tag').first()).toHaveText('Module 1 · Python basics');
+  const mod = PY_MODULES.find((m) => m.n === q.module)!;
+  await expect(page.locator('.quiz-tag').first()).toHaveText(`Module ${mod.n} · ${mod.title}`);
   await expect(page.locator('.quiz-tag').nth(1)).toHaveText(q.difficulty === 'staff' ? 'Staff level' : 'Senior level');
   if (q.code) await expect(page.locator('.quiz-question .code-area .tok-keyword, .quiz-question .code-area .tok-function, .quiz-question .code-area .tok-string').first()).toBeVisible();
   await expect(page.locator('.quiz-option')).toHaveCount(4);
@@ -55,7 +58,7 @@ test('practice: the question page in Python (tags, highlighted code, options), c
   expect(await stored(page, TS.session)).toBeNull();
 });
 
-test('mock: every Python question once, results with Python topics, a score-only record in Python\'s progress', async ({ page }) => {
+test('mock: 60 different Python questions, results with Python topics, a score-only record in Python\'s progress', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await fresh(page);
   await page.goto('./#/learn/python');
@@ -63,7 +66,9 @@ test('mock: every Python question once, results with Python topics, a score-only
   await expect(page).toHaveURL(/#\/learn\/python\/interview\/run$/);
   await expect(page.getByRole('timer')).toBeVisible();
   const total = Number((await page.locator('.quiz-bar__count').innerText()).match(/of (\d+)/)![1]);
-  expect(total).toBe(Math.min(5, QUESTIONS.length));
+  // the full bank: 60 questions, 5 from each of the 12 modules, 90 minutes
+  expect(total).toBe(60);
+  await expect(page.getByRole('timer')).toContainText(/^(90:00|89:5\d)/);
   const seen = new Set<string>();
   for (let i = 0; i < total; i++) {
     const q = await question(page);
@@ -75,11 +80,13 @@ test('mock: every Python question once, results with Python topics, a score-only
   await page.getByRole('button', { name: 'Finish test' }).first().click();
   await expect(page).toHaveURL(/#\/learn\/python\/interview\/results$/);
   await expect(page.locator('.quiz-ring__text strong')).toHaveText(`${total - 1}/${total}`);
+  await expect(page.locator('.quiz-topic')).toHaveCount(12);
   await expect(page.locator('.quiz-topic').first()).toContainText('1 Python basics');
   await expect(page.locator('.quiz-missed')).toHaveCount(1);
   await page.screenshot({ path: `${SHOTS}/results.png`, fullPage: true });
   const py = JSON.parse((await stored(page, PY.progress))!);
-  expect(py.history.at(-1)).toMatchObject({ kind: 'mock', score: total - 1, total, byModule: { 1: [total - 1, total] } });
+  expect(py.history.at(-1)).toMatchObject({ kind: 'mock', score: total - 1, total });
+  expect(Object.keys(py.history.at(-1).byModule)).toHaveLength(12);
   expect(JSON.stringify(py)).not.toMatch(/def |print\(/);
   expect(await stored(page, TS.progress)).toBeNull();
   // the start page lists it
@@ -119,10 +126,12 @@ test('a TypeScript test and a Python test in progress at the same time stay apar
   await page.getByRole('button', { name: 'Next question' }).click();
   await page.reload();
   await expect(page.locator('.quiz-bar__count')).toHaveText(`Question 2 of ${PRACTICE}`);
-  expect(QUESTIONS.some((q) => q.id === tsId)).toBe(false);
+  // (both banks use ids like m01-q01, so compare what is on screen: the TypeScript prompt)
+  const tsPrompt = TS_QUESTIONS.find((q) => q.id === tsId)!.prompt.replace(/`/g, '');
   await page.goto('./#/learn/typescript/interview/run');
   await expect(page.locator('.quiz-bar__count')).toHaveText('Question 1 of 1');
   expect(await qid(page)).toBe(tsId);
+  await expect(page.locator('.quiz-prompt')).toHaveText(tsPrompt);
   // Python's start page offers to resume its own test
   await page.goto('./#/learn/python/interview');
   await expect(page.locator('p', { hasText: 'You have a test in progress' })).toContainText(`question 2 of ${PRACTICE}`);
@@ -144,19 +153,37 @@ test('blocked storage: the Python quiz still works for the visit', async ({ page
   await expect(page.locator('.quiz-feedback')).toContainText('Right');
 });
 
-test('phone: every Python question fits the screen (no sideways page scroll)', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+for (let module = 1; module <= 12; module++) {
+  test(`phone: every Module ${module} question fits the screen (no sideways page scroll)`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./#/learn/python');
+    const wide: string[] = [];
+    for (const q of QUESTIONS.filter((x) => x.module === module)) {
+      await page.evaluate((id) => {
+        localStorage.setItem('stepviz.learnpy.session.v1', JSON.stringify({ version: 1, mode: 'practice', ids: [id], answers: {}, checked: {}, flagged: {}, current: 0, startedAt: Date.now() }));
+      }, q.id);
+      await page.goto('./#/learn/python/interview/run');
+      await page.reload();
+      await expect(page.locator('.quiz-question')).toHaveAttribute('data-qid', q.id);
+      // the answered state too: explanations under every option
+      await page.locator('.quiz-option').nth(q.answer).click();
+      await page.getByRole('button', { name: 'Check answer' }).click();
+      if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 390) wide.push(q.id);
+    }
+    expect(wide).toEqual([]);
+  });
+}
+
+test('every module quiz has 8 questions of its own module', async ({ page }) => {
   await page.goto('./#/learn/python');
-  const wide: string[] = [];
-  for (const q of QUESTIONS) {
-    await page.evaluate((id) => {
-      localStorage.setItem('stepviz.learnpy.session.v1', JSON.stringify({ version: 1, mode: 'practice', ids: [id], answers: {}, checked: {}, flagged: {}, current: 0, startedAt: Date.now() }));
-    }, q.id);
-    await page.goto('./#/learn/python/interview/run');
-    await page.reload();
-    await expect(page.locator('.quiz-question')).toHaveAttribute('data-qid', q.id);
-    if ((await page.evaluate(() => document.documentElement.scrollWidth)) > 390) wide.push(q.id);
+  await page.evaluate(() => localStorage.clear());
+  for (const slug of ['control-flow-functions', 'real-projects']) {
+    const n = slug === 'real-projects' ? 12 : 2;
+    await page.goto(`./#/learn/python/quiz/${slug}`);
+    await page.getByRole('button', { name: 'Start the quiz' }).click();
+    await expect(page.locator('.quiz-bar__count')).toHaveText('Question 1 of 8');
+    expect((await question(page)).module).toBe(n);
+    await page.goto('./#/learn/python/interview');
+    await page.evaluate(() => localStorage.removeItem('stepviz.learnpy.session.v1'));
   }
-  expect(wide).toEqual([]);
-  await page.screenshot({ path: `${SHOTS}/phone-question.png`, fullPage: true });
 });

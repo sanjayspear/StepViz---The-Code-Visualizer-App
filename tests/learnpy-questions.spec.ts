@@ -36,6 +36,18 @@ test('every question: a known module, four different options, every option expla
   }
 });
 
+test('the full bank: 120 questions, 10 per module, every kind, both levels, a full 60-question mock', () => {
+  expect(QUESTIONS).toHaveLength(120);
+  for (const m of MODULES) expect(QUESTIONS.filter((q) => q.module === m.n), `module ${m.n}`).toHaveLength(10);
+  for (const kind of KINDS) expect(QUESTIONS.filter((q) => q.kind === kind).length, kind).toBeGreaterThanOrEqual(5);
+  expect(QUESTIONS.filter((q) => q.difficulty === 'staff').length).toBeGreaterThan(20);
+  expect(QUESTIONS.filter((q) => q.difficulty === 'senior').length).toBeGreaterThan(40);
+  // every question links to a lesson, and every module's lessons are tested somewhere
+  for (const m of PY_LESSONS) expect(QUESTIONS.some((q) => q.lesson.slug === m.slug), m.slug).toBe(true);
+  const engine = createQuiz({ modules: PY_META.modules, sessionKey: PY_META.sessionKey });
+  expect(engine.drawMock(QUESTIONS, rng(1))).toHaveLength(INTERVIEW.mockQuestions);
+});
+
 test('the bank: 10 questions per written module, answers spread over A-D', () => {
   const written = [...new Set(QUESTIONS.map((q) => q.module))];
   for (const n of written) expect(QUESTIONS.filter((q) => q.module === n), `module ${n}`).toHaveLength(10);

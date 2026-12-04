@@ -1027,6 +1027,23 @@ Playwright tests. Static build for GitHub Pages.
   width (tests/learnpy-app.spec.ts); the audit covers a decorators lesson and a hand-written one.
   Known: practice-c Q286 (coinChange) takes 1.6 s of its 2 s per-test limit, so it can time out when
   the full suite loads the CPU; it passes alone.
+  Phase 5 (done): the bank has 120 questions, 10 per module (src/learn/py/questions/m01-...m12-*.ts):
+  output prediction 38, debugging 35, best practice 24, trade-off 17, performance 6; senior 80, staff
+  40; right answers A 33 / B 31 / C 28 / D 28. Classic senior topics covered: mutable defaults, late
+  binding, scope, MRO and cooperative super, `__eq__` / `__hash__`, descriptors and lookup order,
+  `__slots__`, generator exhaustion and laziness, copy semantics, hashing and equality (1 / True /
+  1.0 keys, NaN in containers), import caching and cycles, the GIL, races, asyncio pitfalls
+  (un-awaited coroutines, blocking calls, fire-and-forget tasks), security (SQL / shell / pickle /
+  log injection, secrets, password hashing). Every snippet's stated output or exception and every
+  check behind an answer runs with real CPython (snippets that import write their own module files
+  into the temporary folder); only trade-offs may have no check (10 of 17 have none). Proven with
+  the standard library where the topic is a package (unittest.mock for pytest-style questions,
+  asyncio for FastAPI, sqlite3 for SQL). Version care: explanations that name versions say so
+  (batched 3.12+, StrEnum 3.11+, asyncio.timeout / TaskGroup 3.11+, PEP 686 planned for 3.15); a
+  check reading module `__annotations__` was replaced (3.14 makes them lazy). Fixed a wrong lint
+  citation while checking (un-awaited coroutines: mypy unused-coroutine, not ruff RUF006). The mock
+  is now a full 60 questions in 90 minutes. Tests: tests/learnpy-questions.spec.ts (full-bank test),
+  tests/learnpy-quiz-app.spec.ts (every question at phone width, checked; module quizzes).
 - Progress you control (LPR, owner's bug report 2026-12-04: the hub showed Python "Completed, 12 of 12"
   with no module button, and TypeScript "0 of 12" with "Continue: Module 1"). Root cause, from the
   stored data: opening a lesson marked it seen, and opening every lesson of a module completed it, so
