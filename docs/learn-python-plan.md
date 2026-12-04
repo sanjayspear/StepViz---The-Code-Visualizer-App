@@ -56,12 +56,14 @@ before; its tests keep passing (only the nav tests change, because the nav item 
 Python really runs in StepViz, so a runnable lesson's steps come from the engine, not from the author:
 
 - A lesson has `code` and, when runnable, no hand-written steps. `npm run learnpy` runs every runnable
-  lesson through StepViz's own tracer (src/runner/tracer.py, the same file the browser worker runs)
-  under real CPython and writes the trace (line, variables of the running frame, output) to a generated
-  data file. The lesson page shows those steps instantly, with no 6 MB Python download.
+  lesson through StepViz's own engine (src/runner/tracer.py in Pyodide, exactly what the visualiser
+  runs) and writes the recording (line, frames, output, step kind) to src/learn/py/lessons/traces.json.
+  The lesson page shows those steps at once, with no 6 MB Python download. Real CPython then runs the
+  same code and must print the same output, so the engine and CPython 3.12+ agree.
 - The author adds only the "What happens" words for chosen steps (`notes: { 4: '...' }`); other steps
-  use StepViz's rule-based explainer, as in the visualiser. Boxes come from the trace (the running
-  frame's variables that changed or matter, plus output).
+  use StepViz's rule-based explainer, as in the visualiser. Boxes come from the recording: the running
+  frame's variables that are new or changed on that step (names without a value yet are left out), and
+  what that step printed.
 - A test re-runs every lesson and fails when the generated file is out of date, so the words can never
   drift from what the code does.
 - Lessons that cannot run in the browser (threads, asyncio timing, files, third-party packages) use
@@ -73,8 +75,11 @@ Python really runs in StepViz, so a runnable lesson's steps come from the engine
 - tests/learnpy/python.ts runs `python3` (3.12+). Every lesson snippet, mistake (Avoid / Better),
   landing card, question snippet and question check runs or compiles with real Python; a check states
   the exact output, or the exception, that proves the right option.
-- No python3 locally: those tests are skipped with a clear message. In CI they are required: a new
-  workflow runs them with Python 3.12 (actions/setup-python), and fails if python3 is missing.
+- No python3 locally: those tests are skipped with a clear message. In CI they are required:
+  .github/workflows/learn-python.yml runs them with Python 3.12 (actions/setup-python) with CI set, so a
+  missing python3 fails instead of skipping.
+- Mistakes: each Avoid states the exception it raises or what it prints, each Better what it prints
+  (with optional hidden `context` before and `after` it); a guard test proves a wrong claim is caught.
 - No answer may depend on the Python version unless the question states the version.
 
 ## 5. Phases (one commit each; stop after each for "continue")
@@ -93,3 +98,8 @@ Python really runs in StepViz, so a runnable lesson's steps come from the engine
   standard library", 7 "Iterators, generators, decorators".
 - Hub badge: NEW (nothing started), IN PROGRESS (anything seen or taken), COMPLETED (all 12 done).
 - "Suggest a course" shows the same "Coming soon" note as Sign in until there is somewhere to send it.
+- Lesson headings: "Module 7: Iterators, generators, decorators" (the module's name, like TypeScript),
+  not the mockup's lesson name ("Module 7: Decorators"); the lesson's name is in the tabs and the
+  "Lesson 4 of 6: ..." line. Asked the owner in Phase 1; kept consistent with TypeScript until told
+  otherwise.
+- Until a course has questions, its quiz and challenge pages say "being written".

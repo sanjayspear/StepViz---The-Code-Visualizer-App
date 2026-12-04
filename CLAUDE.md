@@ -975,6 +975,21 @@ Playwright tests. Static build for GitHub Pages.
   mockup's names (6 "Modules and the standard library", 7 "Iterators, generators, decorators");
   #/learn/python shows "being written" until Phase 2. Tests: tests/learn-framework.spec.ts,
   tests/learn-hub-app.spec.ts; the accessibility audit covers the hub.
+  Phase 2 (done): Python landing (py-2-landing.png: "Learn Python the way it actually runs.", the
+  Decorators card, values checked by real Python stopping at its running line) and Module 1, Python
+  basics (src/learn/py/lessons/m01-python-basics.ts: Setup, Variables, Numbers, Strings, Input and
+  output, Truthiness and None). Content model src/learn/py/types.ts: runnable lessons have no
+  hand-written steps; `npm run learnpy` records each run with StepViz's own tracer (Pyodide) into
+  src/learn/py/lessons/traces.json (a test fails when stale); src/learn/py/steps.ts turns it into
+  steps (author `notes` per step, else the rule-based explainer; boxes = the running frame's new or
+  changed variables, then what the step printed; no type label on boxes). `runs: false` lessons carry
+  hand-written steps. Real CPython 3.12+ (tests/learnpy/python.ts + check.py, PYTHONHASHSEED=0, input()
+  echoed like the tracer) runs every lesson (same output as StepViz), every mistake (Avoid raises /
+  prints what it says, Better prints what it says) and the landing card; skipped locally without
+  python3, required in CI (.github/workflows/learn-python.yml, Python 3.12). Headings use the module
+  name like TypeScript (not the mockup's lesson name). Python's quiz and challenge pages say "being
+  written" until it has questions. LearnPyCourse is its own chunk. Tests: tests/learnpy-content.spec.ts,
+  tests/learnpy-app.spec.ts; the accessibility audit covers the Python landing and lessons.
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this

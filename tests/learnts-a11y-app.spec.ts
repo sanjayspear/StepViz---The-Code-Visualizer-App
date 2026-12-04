@@ -109,6 +109,9 @@ for (const phone of [false, true]) {
       ['lesson with tsx', './#/learn/typescript/m/in-real-projects/2'],
       ['interview start', './#/learn/typescript/interview'],
       ['module quiz intro', './#/learn/typescript/quiz/generics'],
+      ['Python landing', './#/learn/python'],
+      ['Python lesson', './#/learn/python/m/python-basics'],
+      ['Python input lesson', './#/learn/python/m/python-basics/5'],
     ];
     for (const [name, url] of pages) {
       await page.goto(url);

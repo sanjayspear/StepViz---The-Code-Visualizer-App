@@ -1,0 +1,31 @@
+name: Learn Python checks
+
+# Every Learn Python snippet, mistake and answer runs with real CPython (tests/learnpy/python.ts).
+# Locally these tests are skipped when python3 is missing; here they are required: CI is set, so a
+# missing python3 fails the run instead of skipping.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  learn-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 --version
+      - run: npm ci
+      - run: npx playwright test --project=tracer learnpy-content
+        env:
+          CI: 'true'

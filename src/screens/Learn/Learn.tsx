@@ -25,6 +25,7 @@ import './Lesson.css';
 /** Each course's content, its own chunk. A course not listed here is still being written. */
 const LOADERS: Partial<Record<CourseId, () => Promise<Course>>> = {
   typescript: () => import('../../learn/ts/LearnTsCourse').then((m) => m.COURSE),
+  python: () => import('../../learn/py/LearnPyCourse').then((m) => m.COURSE),
 };
 const loaded = new Map<CourseId, Course>();
 
@@ -96,6 +97,16 @@ export default function Learn({ address }: { address: LearnAddress }) {
 
 function CourseScreen({ route }: { route: LearnRoute }) {
   const course = useCourse();
+  // A course whose question bank is not written yet: its quiz and challenge pages say so.
+  const noBank = course.questionCount === 0 && route.screen !== 'landing' && route.screen !== 'lesson';
+  if (noBank) {
+    return (
+      <div className="learn">
+        <SiteHeader current="learn" />
+        <BeingWritten meta={course.meta} route={route} />
+      </div>
+    );
+  }
   // The question page has its own top bar (mockup 3); every other screen has the site header.
   if (route.screen === 'interview-run') {
     return (
