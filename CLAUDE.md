@@ -1339,6 +1339,12 @@ Playwright tests. Static build for GitHub Pages.
   "Build order", the AI-explained card and "or we detect it" are left out.
   "Back to home screen" goes to Home. Phones: a "How it works" link at the
   bottom of Home (owner's choice). Tests: tests/how-app.spec.ts.
+  Updated 2026-12-04 (owner: "How it works is outdated"): the exact-trace pill lists TypeScript
+  (checked by the real compiler first); Safety and limits adds "Run (output only)" (no step cap, the
+  5-second limit and Stop remain) and "Your data" (code never saved; a share link carries it after
+  the #, which is not sent; progress stays in the browser); a new "4 · Practice and Learn" says
+  answers are tested in the same sandbox and course content is checked with the real TypeScript
+  compiler or real Python. README rewritten for the app as built.
 - Share link (SH1, 2026-12-02; spec section 8: "code packed into the URL"):
   #/share?lang=python&step=12&code=...&input=... (src/share/shareLink.ts; code
   and input are deflate-raw + base64url, "z...", or plain base64url "u..." when

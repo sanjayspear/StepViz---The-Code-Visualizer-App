@@ -6,10 +6,10 @@ test('Home links to How it works; the page has the pipeline, exact traces and sa
   await page.getByRole('link', { name: 'How it works' }).click();
   await expect(page).toHaveURL(/#\/how-it-works$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('How StepViz works');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['1 · The pipeline', '2 · Exact trace in every language', '3 · Safety and limits']);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['1 · The pipeline', '2 · Exact trace in every language', '3 · Safety and limits', '4 · Practice and Learn']);
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Paste', 'Run safely', 'Record the trace', 'Explain', 'Animate']);
-  await expect(page.getByText('Exact trace · Python, JavaScript, Java, C++, C')).toBeVisible();
-  await expect(page.locator('.how-safety__row strong')).toHaveText(['Sandboxed:', 'Infinite loops:', 'Input and big programs:']);
+  await expect(page.getByText('Exact trace · Python, JavaScript, TypeScript, Java, C++, C')).toBeVisible();
+  await expect(page.locator('.how-safety__row strong')).toHaveText(['Sandboxed:', 'Infinite loops:', 'Input and big programs:', 'Run (output only):', 'Your data:', 'Practice:', 'Learn:']);
   // Nothing that is not true of the app: no AI, no server function, no build notes.
   const text = await page.locator('main').innerText();
   expect(text).not.toMatch(/\bAI\b|Claude|serverless|Suggested tech|Build order|beta/);
