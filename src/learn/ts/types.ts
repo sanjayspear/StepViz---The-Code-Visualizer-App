@@ -112,6 +112,8 @@ export interface QuestionCheck {
   tsx?: boolean;
   /** what the check shows, for people reading the data */
   shows: string;
+  /** also run the code (types removed) in StepViz's JavaScript tracer: what it must print */
+  output?: string;
 }
 
 export interface Question {

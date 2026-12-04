@@ -36,6 +36,7 @@ test('practice: choose, check, see why each option is right or wrong, and a link
   await expect(page.locator('.quiz-bar__count')).toHaveText(/^Question 1 of \d+$/);
   const check = page.getByRole('button', { name: 'Check answer' });
   await expect(check).toBeDisabled();
+  const lastId = await qid(page);
   const right = await answerOf(page);
   const wrong = (right + 1) % 4;
   await option(page, wrong).click();
@@ -46,7 +47,9 @@ test('practice: choose, check, see why each option is right or wrong, and a link
   await expect(option(page, right)).toContainText('Correct answer');
   await expect(option(page, wrong)).toContainText('Your answer');
   await expect(page.locator('.quiz-option__explain')).toHaveCount(4);
-  await expect(page.locator('.quiz-feedback').getByRole('link')).toHaveAttribute('href', /#\/learn\/typescript\/m\/foundations/);
+  // The link goes to the lesson that teaches this question.
+  const q = QUESTIONS.find((x) => x.id === lastId)!;
+  await expect(page.locator('.quiz-feedback').getByRole('link')).toHaveAttribute('href', `#/learn/typescript/m/${q.lesson.slug}${q.lesson.lesson > 1 ? `/${q.lesson.lesson}` : ''}`);
   // Locked once checked.
   await expect(page.locator('.quiz-option input').first()).toBeDisabled();
   await page.screenshot({ path: `${SHOTS}/explained.png`, fullPage: true });

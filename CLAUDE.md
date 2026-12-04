@@ -923,6 +923,20 @@ Playwright tests. Static build for GitHub Pages.
   may have no boxes; code wider than 44 characters is stacked above the explanation
   (desktop), so no lesson's code is cut off (a test opens all 72). Course chunk
   LearnTs: 255 kB JS (73 kB gzip) + 29 kB CSS, loaded only on #/learn/typescript.
+  Phase 5 (done): the bank has 120 questions, 10 per module
+  (src/learn/ts/questions/m01-...m12-*.ts): code reading, debugging, trade-offs and
+  best practice at senior / staff level (Module 9's first is the mockup's payment
+  question). Every snippet compiles with its exact error codes; every question except
+  trade-offs (9 of them, documented behaviour with no compilable fact) has compiler
+  checks that prove the right option, many also ruling out wrong ones; question checks
+  may set compiler options, `tsx`, and `output` (run in StepViz's tracer, e.g. what
+  JSON.stringify prints for private vs #private). The checks corrected several drafts:
+  merged interface overloads keep declaration order here (so ReturnType gave number,
+  not string), `out T` with a method-syntax setter is not an error (bivariant methods;
+  the question now uses a function property and says so), TypeScript 5.8+ reports a
+  conditional-return error once per ternary branch, and about ten error codes. Tests:
+  every question compiles as stated; 120 in all, 10 per module, every kind, both
+  levels, a full 60-question mock; right answers spread over A-D.
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this
