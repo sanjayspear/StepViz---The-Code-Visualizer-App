@@ -24,6 +24,11 @@ export interface PyMistake extends BaseMistake {
   avoidOutput?: string;
   /** what the Better code prints (with context and after); the Better code must never raise */
   betterOutput?: string;
+  /**
+   * Only in lessons that do not run (third-party packages such as pytest or FastAPI, which the checks
+   * cannot install): both snippets are compiled by real Python, not run.
+   */
+  compileOnly?: true;
 }
 
 export interface PyExtra {
@@ -54,6 +59,8 @@ export interface PyLesson {
   steps?: BaseStep[];
   /** the words for chosen steps (1-based step number -> text); other steps use the explainer */
   notes?: Record<number, string>;
+  /** the words for the first step on a line (line number -> text), when `notes` has none for that step */
+  lineNotes?: Record<number, string>;
   mistakes: PyMistake[];
   recap: string[];
 }

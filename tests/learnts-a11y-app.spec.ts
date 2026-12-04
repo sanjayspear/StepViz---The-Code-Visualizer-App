@@ -112,6 +112,8 @@ for (const phone of [false, true]) {
       ['Python landing', './#/learn/python'],
       ['Python lesson', './#/learn/python/m/python-basics'],
       ['Python input lesson', './#/learn/python/m/python-basics/5'],
+      ['Python decorators lesson', './#/learn/python/m/iterators-generators-decorators/4'],
+      ['Python hand-written lesson', './#/learn/python/m/concurrency-async/5'],
       ['Python interview start', './#/learn/python/interview'],
       ['Python module quiz intro', './#/learn/python/quiz/python-basics'],
       ['Python question', './#/learn/python/interview/new/sample'],

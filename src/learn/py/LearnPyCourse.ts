@@ -12,7 +12,7 @@ export const COURSE = defineCourse({
   meta: PY_META,
   landing: PY_LANDING,
   preview: PY_LANDING_PREVIEW,
-  lessons: toLessons(PY_LESSONS, TRACES as RecordedTraces),
+  lessons: toLessons(PY_LESSONS, TRACES as unknown as RecordedTraces),
   questions: PY_QUESTIONS,
   boxKindLabel: { value: '', output: '' },
   challengeIntro:

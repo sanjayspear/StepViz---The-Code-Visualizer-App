@@ -44,6 +44,22 @@ test('Python: lists of objects, an object inside an object (Node {…}), and a c
   expect(python('a = [1, (2,), {"k": "v"}]').steps[0].frames[0].vars.a).toBe("[1, (2,), {'k': 'v'}]");
 });
 
+test('Python: class annotations (dataclasses) add no hidden __annotate__ frames (Python 3.14+), every step is on a program line', () => {
+  const src = 'from dataclasses import dataclass\n\n@dataclass\nclass P:\n    x: int\n    y: int = 0\n\np = P(1)\nprint(p)';
+  const r = python(src);
+  const lines = src.split('\n').length;
+  expect(r.steps.every((s) => s.line >= 1 && s.line <= lines)).toBe(true);
+  expect(r.steps.some((s) => s.frames.some((f) => f.name.startsWith('__annotate__')))).toBe(false);
+  expect(r.steps.at(-1)!.output).toBe('P(x=1, y=0)\n');
+});
+
+test('Python: a call made by library code (contextlib running a generator for a with block) is shown on the program\'s own line', () => {
+  const src = 'from contextlib import contextmanager\n\n@contextmanager\ndef tag():\n    print("<")\n    yield\n    print(">")\n\nwith tag():\n    print("x")';
+  const r = python(src);
+  expect(r.steps.filter((s) => s.kind === 'call').map((s) => s.line)).toEqual([9, 9]);
+  expect(r.steps.at(-1)!.output).toBe('<\nx\n>\n');
+});
+
 test('JavaScript: new Dog("Rex") with this, rex.birthday(), field changes read like Java', () => {
   const src = 'class Dog {\n  constructor(name) {\n    this.name = name;\n    this.age = 0;\n  }\n  birthday() {\n    this.age++;\n    return this.age;\n  }\n}\nconst rex = new Dog("Rex");\nconst n = rex.birthday();\nconsole.log(rex.age);';
   const r = runJs(src, { maxSteps: 2000, maxSeconds: 5 });

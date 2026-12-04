@@ -27,7 +27,8 @@ let py: PyodideAPI;
 let traceRun: (source: string, inputs: string) => string;
 
 test.beforeAll(async () => {
-  py = await loadPyodide();
+  // the same fixed hash seed as the app's worker (src/runner/python.worker.ts), so set and hash values repeat
+  py = await loadPyodide({ env: { PYTHONHASHSEED: '0' } });
   py.runPython(readFileSync(join(import.meta.dirname, '../src/runner/tracer.py'), 'utf8'));
   py.runPython('lock_down()');
   traceRun = py.globals.get('run');
@@ -36,8 +37,11 @@ test.beforeAll(async () => {
 const lessons = () => PY_LESSONS.flatMap((m) => m.lessons.map((l, i) => ({ key: traceKey(m.slug, i + 1), lesson: l })));
 const runnable = () => lessons().filter((x) => x.lesson.runs !== false);
 
+/** Memory addresses (`<generator object f at 0x18036a8>`) change from run to run: leave them out. */
+const noAddress = (text: string) => text.replace(/ at 0x[0-9a-f]+/g, '');
+
 function record(l: PyLesson) {
-  const r = JSON.parse(traceRun(l.code, JSON.stringify(l.inputs ?? [])));
+  const r = JSON.parse(noAddress(traceRun(l.code, JSON.stringify(l.inputs ?? []))));
   const steps: RecordedStep[] = r.steps.map((s: RecordedStep) => ({
     line: s.line,
     ...(s.kind ? { kind: s.kind } : {}),
@@ -59,7 +63,14 @@ test('recorded runs are up to date (npm run learnpy rewrites them)', () => {
   const json = JSON.stringify(fresh, null, 1) + '\n';
   if (WRITE) writeFileSync(TRACES_FILE, json);
   const saved = readFileSync(TRACES_FILE, 'utf8');
-  expect(saved === json, 'src/learn/py/lessons/traces.json is out of date: run `npm run learnpy`').toBe(true);
+  if (saved !== json) {
+    const old = JSON.parse(saved) as RecordedTraces;
+    const differ = Object.keys({ ...old, ...fresh }).filter((k) => JSON.stringify(old[k]) !== JSON.stringify(fresh[k]));
+    const first = differ[0];
+    const step = first && old[first] && fresh[first] ? fresh[first].steps.findIndex((st, i) => JSON.stringify(st) !== JSON.stringify(old[first].steps[i])) : -1;
+    const detail = step >= 0 ? `\nfirst difference in ${first}, step ${step + 1}:\n saved ${JSON.stringify(old[first].steps[step])}\n fresh ${JSON.stringify(fresh[first].steps[step])}` : '';
+    expect(differ, `src/learn/py/lessons/traces.json is out of date: run \`npm run learnpy\`${detail}`).toEqual([]);
+  }
 });
 
 test('each runnable lesson: no crash, the stated output, a short run, notes on real steps', () => {
@@ -74,8 +85,15 @@ test('each runnable lesson: no crash, the stated output, a short run, notes on r
     for (const n of Object.keys(lesson.notes ?? {}).map(Number)) {
       expect.soft(n >= 1 && n <= rec.steps.length, `${key}: note for step ${n} of ${rec.steps.length}`).toBe(true);
     }
+    for (const n of Object.keys(lesson.lineNotes ?? {}).map(Number)) {
+      expect.soft(rec.steps.some((st) => st.line === n), `${key}: line note for line ${n}, which has no step`).toBe(true);
+    }
+    if (process.env.LEARNPY_DUMP && (process.env.LEARNPY_DUMP === 'all' || key.startsWith(process.env.LEARNPY_DUMP))) {
+      const shown = stepsFromRun(lesson.code, rec.steps, lesson.notes, lesson.lineNotes);
+      console.log(`== ${key} (${shown.length} steps)\n` + shown.map((s, i) => `${i + 1} L${s.line} ${s.text} | ${s.boxes.map((b) => `${b.name}=${b.value}`).join('; ')}`).join('\n'));
+    }
     // every step has words (the explainer covers what notes leave out)
-    for (const [i, s] of stepsFromRun(lesson.code, rec.steps, lesson.notes).entries()) expect.soft(s.text.trim(), `${key} step ${i + 1} text`).not.toBe('');
+    for (const [i, s] of stepsFromRun(lesson.code, rec.steps, lesson.notes, lesson.lineNotes).entries()) expect.soft(s.text.trim(), `${key} step ${i + 1} text`).not.toBe('');
   }
 });
 
@@ -96,11 +114,19 @@ test('the content model: tabs, words, recap, two or more mistakes, every mistake
       expect.soft(l.recap.length, l.tab).toBeGreaterThan(0);
       expect.soft(l.mistakes.length, l.tab).toBeGreaterThanOrEqual(2);
       for (const mk of l.mistakes) {
+        if (mk.compileOnly) {
+          expect.soft(l.runs, `${l.tab} / ${mk.title}: only lessons that do not run may have compile-only mistakes`).toBe(false);
+          continue;
+        }
         expect.soft(mk.avoidRaises !== undefined || mk.avoidOutput !== undefined, `${l.tab} / ${mk.title}: the Avoid code needs a checked result`).toBe(true);
         expect.soft(mk.betterOutput, `${l.tab} / ${mk.title}: the Better code needs a checked output`).toBeDefined();
       }
+      // hand-written steps: printed boxes must be part of what the program prints
+      if (l.runs === false && l.output) {
+        for (const st of l.steps ?? []) for (const b of st.boxes.filter((x) => x.kind === 'output')) expect.soft(l.output, `${l.tab}: output box "${b.value}"`).toContain(b.value);
+      }
       // `backtick` code marks come in pairs
-      for (const t of [...l.plain, l.comparison.text, ...l.recap, ...l.mistakes.map((x) => x.why), ...Object.values(l.notes ?? {})]) {
+      for (const t of [...l.plain, l.comparison.text, ...l.recap, ...l.mistakes.map((x) => x.why), ...Object.values(l.notes ?? {}), ...Object.values(l.lineNotes ?? {}), ...(l.steps ?? []).map((x) => x.text)]) {
         expect.soft(t.split('`').length % 2, `${l.tab}: unpaired backtick in "${t}"`).toBe(1);
       }
     }
@@ -141,10 +167,13 @@ test('real Python: every lesson prints what the course says, as StepViz does', (
 test('real Python: every mistake does what its card says', () => {
   needPython(test.skip);
   const all = lessons().flatMap(({ key, lesson }) => lesson.mistakes.map((mk) => ({ key, mk })));
-  const results = runPython(all.flatMap(({ mk }): PyJob[] => [{ mode: 'run', code: program(mk, mk.avoid) }, { mode: 'run', code: program(mk, mk.better) }]));
+  const mode = (mk: PyMistake) => (mk.compileOnly ? 'compile' : 'run');
+  const results = runPython(all.flatMap(({ mk }): PyJob[] => [{ mode: mode(mk), code: program(mk, mk.avoid) }, { mode: mode(mk), code: program(mk, mk.better) }]));
   all.forEach(({ key, mk }, i) => {
     expect.soft(mistakeProblems(mk, results[2 * i], results[2 * i + 1]), `${key} / ${mk.title}`).toEqual([]);
   });
+  const compiled = all.filter((x) => x.mk.compileOnly).length;
+  test.info().annotations.push({ type: 'compile-only mistakes', description: `${compiled} of ${all.length} (third-party packages)` });
 });
 
 test('real Python: the landing card shows the values at its running line', () => {

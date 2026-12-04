@@ -103,3 +103,6 @@ Python really runs in StepViz, so a runnable lesson's steps come from the engine
   "Lesson 4 of 6: ..." line. Asked the owner in Phase 1; kept consistent with TypeScript until told
   otherwise.
 - Until a course has questions, its quiz and challenge pages say "being written".
+- Lessons that cannot run in StepViz still have their code run by real Python wherever the standard
+  library allows (files in a temporary folder, threads, asyncio with outputs that repeat); code that
+  needs a package (pytest, Playwright, FastAPI, pandas) is compiled only, and so are 3 of its mistakes.

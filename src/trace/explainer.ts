@@ -372,6 +372,13 @@ function whatVariants(sub: SubKind, f: Facts): string[] {
   switch (sub) {
     case 'define': {
       const name = d.targets?.[0] ?? 'it';
+      // A class (Python shows its value as "class"): a blueprint, not a function.
+      if (f.top.vars[name] === 'class') {
+        return [
+          `${f.words.lang} saves the class ${name} for later. Its methods run only when they are called.`,
+          `The class ${name} is defined now: a blueprint for making ${name} objects.`,
+        ];
+      }
       return [
         `${f.words.lang} saves the ${f.words.fn} ${name} for later. Nothing inside it runs yet.`,
         `${name} is defined now, but its code waits until it is called.`,

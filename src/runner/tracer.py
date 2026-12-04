@@ -783,10 +783,16 @@ def run(source, inputs_json="[]", max_steps=2000, max_seconds=5.0):
         name = frame.f_code.co_name
         if name.startswith("<"):  # lambdas, generator expressions
             return None
+        if name == "__annotate__":  # Python 3.14+ works out annotations lazily in a hidden function (PEP 649)
+            return None
         if not frame.f_code.co_flags & 0x02:  # a class body (no CO_NEWLOCALS): no frame, like Java and C++
             return None
         stack.append([frame, _frame_label(frame), None, False, set(), False])
+        # The line that made the call: the nearest frame of the program (library code, such as contextlib
+        # calling a generator for a with block, has its own line numbers).
         caller = frame.f_back
+        while caller is not None and caller.f_code.co_filename != USER_FILE:
+            caller = caller.f_back
         record(caller.f_lineno if caller is not None else frame.f_lineno, kind="call")
         return local_trace
 

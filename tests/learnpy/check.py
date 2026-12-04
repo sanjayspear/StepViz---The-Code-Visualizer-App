@@ -7,11 +7,14 @@
 #       time and reports those names' values there (repr, a function as its __name__) and the output so far
 #
 # input() behaves like StepViz's tracer: it prints the prompt, then the typed line and a newline.
+# Each job runs in a new empty temporary folder, so file lessons can really write files.
 import builtins
 import contextlib
 import io
 import json
+import os
 import sys
+import tempfile
 import types
 
 FILE = "<lesson>"
@@ -86,9 +89,29 @@ def _job(job):
     return result
 
 
+def _in_temp(job):
+    home = os.getcwd()
+    with tempfile.TemporaryDirectory() as d:
+        os.chdir(d)
+        try:
+            return _job(job)
+        finally:
+            os.chdir(home)
+            # a snippet's logging set-up must not leak into the next one
+            if "logging" in sys.modules:
+                import logging
+
+                logging.root.handlers.clear()
+                logging.root.setLevel(logging.WARNING)
+                logging.Logger.manager.loggerDict.clear()
+
+
 def main():
     jobs = json.load(sys.stdin)
-    print(json.dumps({"version": list(sys.version_info[:3]), "results": [_job(j) for j in jobs]}))
+    real_stdout = sys.stdout
+    results = [_in_temp(j) for j in jobs]
+    sys.stdout = real_stdout
+    print(json.dumps({"version": list(sys.version_info[:3]), "results": results}))
 
 
 main()

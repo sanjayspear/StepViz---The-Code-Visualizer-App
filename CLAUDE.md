@@ -1003,6 +1003,30 @@ Playwright tests. Static build for GitHub Pages.
   course's screens for one render (a TypeScript test showed on Python's start page); the course
   screens now remount per course. With storage blocked a started test now works for the visit
   (kept in memory; before, the question page said "No test in progress").
+  Phase 4 (done): Modules 2-12 written, 6 lessons each (72 in all), src/learn/py/lessons/m02-...m12-*.ts
+  (Module 7 lesson 4 is the mockup's decorators lesson and mistakes). Runnable lessons are recorded
+  from StepViz's tracer; threads, processes, asyncio, files, logging and third-party tools (pytest,
+  Playwright, FastAPI, pandas, build, CI) are `runs: false` with hand-written steps, and real CPython
+  runs their code in an empty temporary folder (tests/learnpy/check.py: one folder per job, logging
+  reset between jobs) or compiles it when it needs a package (output ''). Every mistake runs with
+  real Python except 3 marked `compileOnly` (Playwright, FastAPI, pandas code; allowed only in
+  lessons that do not run). Content additions: `lineNotes` (words for the first step on a line),
+  lesson-only clearer words for lines the explainer leaves generic (imports, decorator lines,
+  match / case, comprehension rounds; src/learn/py/steps.ts lessonWords), boxes compared with the
+  same frame's previous step (a call step shows all its new frame's values; functions and classes
+  hidden when nothing changed), memory addresses dropped from recordings, Pyodide in the tests uses
+  PYTHONHASHSEED=0 like the app's worker (hash values in recordings were changing between runs).
+  The checks caught content errors while writing (fib(6) has 4 cache hits, not 5; 10 * 1.1 == 11.0
+  is True; a set's order happened to match). Fixes found on the way, all with tests: the Python
+  tracer no longer steps into Python 3.14's hidden __annotate__ functions (a dataclass lesson showed
+  steps on line 1132); a call made by library code (contextlib running a generator) is shown on the
+  program's own line; the explainer says "the class Dog" for class definitions (it said "the function
+  Dog"); lesson tabs of lessons already seen widened the page on phones in both courses (their
+  visually hidden "(seen)" escaped the tab strip; .lesson-tab is now position: relative). Course chunk
+  LearnPyCourse 367 kB (90 kB gzip). Tests: every lesson of every module opens at desktop and phone
+  width (tests/learnpy-app.spec.ts); the audit covers a decorators lesson and a hand-written one.
+  Known: practice-c Q286 (coinChange) takes 1.6 s of its 2 s per-test limit, so it can time out when
+  the full suite loads the CPU; it passes alone.
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this

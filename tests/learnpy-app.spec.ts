@@ -31,7 +31,7 @@ test('landing: the hero, the Decorators step card, the path and the challenge; o
   await expect(card.locator('.learn-box__name')).toHaveText(['fn', 'args', 'output']);
   await expect(card.locator('.learn-box__value')).toHaveText(['add', '(2, 3)', 'calling add']);
   await expect(card.locator('.learn-why')).toContainText('Think of gift wrapping: same gift, extra ribbon.');
-  await expect(page.locator('.learn-stats li')).toHaveText(['12 modules', `${BASICS.lessons.length} step-through lessons`, `${COURSE.questionCount} senior-level MCQs`]);
+  await expect(page.locator('.learn-stats li')).toHaveText(['12 modules', `${COURSE.lessonCount} step-through lessons`, `${COURSE.questionCount} senior-level MCQs`]);
   await expect(page.getByRole('link', { name: 'Start Module 1' })).toHaveAttribute('href', '#/learn/python/m/python-basics');
   await expect(page.locator('.learn-stage__label')).toHaveText(['Stage 1 · Foundations', 'Stage 2 · Core', 'Stage 3 · Advanced', 'Stage 4 · Professional']);
   await expect(page.locator('.learn-module__title')).toHaveCount(12);
@@ -104,8 +104,8 @@ test('progress is Python\'s own: all 6 lessons complete Module 1, the hub and th
   const stored = await page.evaluate(([py, ts]) => [localStorage.getItem(py), localStorage.getItem(ts)], [PY_KEY, TS_KEY]);
   expect(JSON.parse(stored[0]!).completed).toEqual({ 'python-basics': true });
   expect(stored[1]).toBeNull();
-  // Last lesson: Next goes nowhere yet (Module 2 is being written), Previous goes back a lesson.
-  await expect(page.getByRole('navigation', { name: 'Previous and next' }).getByRole('link')).toHaveText([/Lesson 5: Input and output/]);
+  // Last lesson: Previous goes back a lesson, Next goes on to Module 2.
+  await expect(page.getByRole('navigation', { name: 'Previous and next' }).getByRole('link')).toHaveText([/Lesson 5: Input and output/, /Module 2: Control flow and functions/]);
   await page.goto('./#/learn/python');
   await expect(page.locator('.learn-module__title').first()).toContainText('(completed)');
   await page.goto('./#/learn');
@@ -114,12 +114,6 @@ test('progress is Python\'s own: all 6 lessons complete Module 1, the hub and th
   await expect(py.getByText('1 of 12 modules complete')).toBeVisible();
   await expect(py.getByRole('link', { name: /^Continue: Module 2, Control flow and functions/ })).toBeVisible();
   await expect(page.getByRole('article', { name: 'TypeScript' }).locator('.learn-course__badge')).toHaveText('New');
-});
-
-test('parts not written yet say so: Module 2', async ({ page }) => {
-  await page.goto('./#/learn/python/m/control-flow-functions');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Module 2: Control flow and functions');
-  await expect(page.getByText('This part of the course is being written and arrives soon.')).toBeVisible();
 });
 
 test('a lesson address survives a refresh', async ({ page }) => {
@@ -147,4 +141,36 @@ test('phone: steps first, the fixed Back / Next bar, nothing wider than the scre
   expect(order).toBe(true);
   for (const b of await page.locator('.lesson-controls button').filter({ visible: true }).all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({ path: `${SHOTS}/phone-lesson-5.png`, fullPage: true });
+});
+
+// Phase 4: all 12 modules are written.
+for (const m of COURSE.meta.modules) {
+  test(`Module ${m.n}, ${m.title}: every lesson opens with its steps, at desktop and phone width, nothing wider than the screen`, async ({ page }) => {
+    const content = COURSE.lessonsFor(m.slug)!;
+    expect(content.lessons.length).toBeGreaterThanOrEqual(6);
+    for (const [w, h] of [[1280, 900], [390, 844]]) {
+      await page.setViewportSize({ width: w, height: h });
+      for (const [i, lesson] of content.lessons.entries()) {
+        await page.goto(`./#/learn/python/m/${m.slug}/${i + 1}`);
+        await expect(page.locator('.lesson-kicker')).toHaveText(`Lesson ${i + 1} of ${content.lessons.length}: ${lesson.title}`);
+        await expect(page.locator('.lesson-stepper__where')).toHaveText(`Step 1 of ${lesson.steps.length} · line ${lesson.steps[0].line} is running`);
+        await expect(page.locator('.lesson-stepper__code .learn-code__row--active')).toHaveCount(1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${m.slug}/${i + 1} at ${w}px`).toBeLessThanOrEqual(w);
+      }
+    }
+  });
+}
+
+test('phone: tabs of lessons already seen do not widen the page, in either course (their hidden "(seen)" stays in the tab strip)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [key, slug, course] of [['stepviz.learnpy.v1', 'python-basics', 'python'], ['stepviz.learnts.v1', 'foundations', 'typescript']]) {
+    await page.goto('./#/learn');
+    await page.evaluate(
+      ([k, s]) => localStorage.setItem(k, JSON.stringify({ version: 1, seen: Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`${s}/${n}`, true])), completed: {}, history: [] })),
+      [key, slug],
+    );
+    await page.goto(`./#/learn/${course}/m/${slug}/1`);
+    await expect(page.locator('.lesson-tab .visually-hidden')).toHaveCount(5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), course).toBeLessThanOrEqual(390);
+  }
 });
