@@ -1,7 +1,7 @@
 // Learn TypeScript content, checked with the real TypeScript compiler (no unverified claims), and
 // the progress storage (owner, 2026-12-04).
 import { test, expect } from '@playwright/test';
-import { compile, typeOf, callParams } from './learnts/compiler';
+import { compile, typeOf, callParams, callInfo } from './learnts/compiler';
 import { LANDING_PREVIEW } from '../src/learn/ts/landing';
 import { MODULES, STAGES, moduleBySlug } from '../src/learn/ts/curriculum';
 import { parseLearnHash, lessonHref } from '../src/learn/ts/route';
@@ -84,51 +84,74 @@ function trace(code: string) {
   return r.steps;
 }
 
-/** The step where a line first finishes running (the visualiser shows the state after each line). */
+/**
+ * The state when a line has finished the first time it runs (the visualiser shows the state after
+ * each line). A line that calls a function is first recorded as the call starts (kind "call", the
+ * callee's frame already open); the step after the call returns is the finished line.
+ */
 function after(steps: ReturnType<typeof trace>, line: number) {
-  const s = steps.find((x) => x.line === line);
-  if (!s) throw new Error(`line ${line} never runs`);
+  // Callbacks on the same line (map, reduce, filter) run in deeper frames: the line itself finishes
+  // in the outermost frame that runs it.
+  const here = steps.filter((x) => x.line === line);
+  const depth = Math.min(...here.map((x) => x.frames.length));
+  const s = here.find((x) => x.kind !== 'call' && x.frames.length === depth);
+  if (!s) throw new Error(`line ${line} never finishes`);
   return s;
 }
 
 const inline = (text: string) => (text.split("`").length - 1) % 2;
 
-function checkLesson(slug: string, i: number, lesson: Lesson) {
+function checkLesson(slug: string, i: number, lesson: Lesson, soft = true) {
+  // soft: report every mismatch in a module at once; hard (the guard test): stop at the first.
+  const check = soft ? expect.soft : expect;
   const where = `${slug} lesson ${i + 1} (${lesson.tab})`;
-  const c = compile(lesson.code);
+  const opts = lesson.options ?? {};
+  const as = { tsx: lesson.tsx };
+  const c = compile(lesson.code, opts, as);
   expect(c.errors, `${where}: the step-through code must compile`).toEqual([]);
   const lines = lesson.code.split('\n').length;
-  const steps = trace(lesson.code);
+  const runs = lesson.runs !== false;
+  const steps = runs ? trace(lesson.code) : [];
+  if (!runs) {
+    const runtimeBoxes = lesson.steps.flatMap((st) => st.boxes).filter((b) => b.kind === 'value' || b.kind === 'output');
+    expect(runtimeBoxes, `${where}: code that does not run in the tracer has no value / output boxes`).toEqual([]);
+  }
   expect(lesson.steps.length, where).toBeGreaterThanOrEqual(3);
   for (const step of lesson.steps) {
     expect(step.line, where).toBeGreaterThanOrEqual(1);
     expect(step.line, where).toBeLessThanOrEqual(lines);
     for (const box of step.boxes) {
       const what = `${where}, line ${step.line}, ${box.kind} box ${box.name}`;
-      if (box.kind === 'type') expect(typeOf(c, box.name, box.at ?? step.line), what).toBe(box.value);
+      if (box.kind === 'type') check(typeOf(c, box.name, box.at ?? step.line, box.expand, box.shape), what).toBe(box.value);
+      if (box.kind === 'type-arg') check(callInfo(c, box.at ?? step.line).typeArgs[box.name], what).toBe(box.value);
+      if (box.kind === 'param') check(callInfo(c, box.at ?? step.line).params[box.name], what).toBe(box.value);
+      expect(box.kind, `${what}: note boxes are not checked; use a checked kind`).not.toBe('note');
+      expect(box.value.includes('…'), `${what}: a value cut short by the tracer; use a shorter example`).toBe(false);
       if (box.kind === 'value') {
-        // The line has finished once the name has a value there (a call line is also recorded as
-        // the call starts, with the name still "?").
-        const shown = steps
-          .filter((x) => x.line === step.line)
-          .map((x) => [...x.frames].reverse().find((f) => box.name in f.vars)?.vars[box.name])
-          .find((v) => v !== undefined && v !== '?');
-        expect(shown, what).toBe(box.value);
+        const frames = after(steps, step.line).frames;
+        const shown = [...frames].reverse().find((f) => box.name in f.vars)?.vars[box.name];
+        check(shown, what).toBe(box.value);
       }
-      if (box.kind === 'output') expect(after(steps, step.line).output.trimEnd(), what).toBe(box.value);
+      if (box.kind === 'output') check(after(steps, step.line).output.trimEnd(), what).toBe(box.value);
     }
   }
   for (const m of lesson.mistakes) {
     const ctx = m.context ? `${m.context}\n` : '';
-    const avoid = compile(ctx + m.avoid).errors;
-    if (m.avoidError) expect(avoid.some((e) => e.includes(`TS${m.avoidError} `)), `${where}: "${m.title}" Avoid should fail with TS${m.avoidError}, got ${JSON.stringify(avoid)}`).toBe(true);
-    else expect(avoid, `${where}: "${m.title}" Avoid compiles (it is a bad idea, not an error)`).toEqual([]);
-    expect(compile(ctx + m.better).errors, `${where}: "${m.title}" Better must compile`).toEqual([]);
+    const mOpts = { ...opts, ...(m.options ?? {}) };
+    const avoid = compile(ctx + m.avoid, mOpts, as).errors;
+    if (m.avoidError) check(avoid.some((e) => e.includes(`TS${m.avoidError} `)), `${where}: "${m.title}" Avoid should fail with TS${m.avoidError}, got ${JSON.stringify(avoid)}`).toBe(true);
+    else check(avoid, `${where}: "${m.title}" Avoid compiles (it is a bad idea, not an error)`).toEqual([]);
+    check(compile(ctx + m.better, mOpts, as).errors, `${where}: "${m.title}" Better must compile`).toEqual([]);
   }
   for (const block of lesson.extra ?? []) {
+    if (block.lang === 'ts' || block.lang === 'dts') {
+      expect(compile(block.code, opts, { dts: block.lang === 'dts' }).errors, `${where}: "${block.label}" compiles`).toEqual([]);
+      continue;
+    }
     if (block.lang !== 'json') continue;
     const parsed = ts.parseConfigFileTextToJson('tsconfig.json', block.code);
-    expect(parsed.error, `${where}: tsconfig is valid JSON`).toBeUndefined();
+    expect(parsed.error, `${where}: "${block.label}" is valid JSON`).toBeUndefined();
+    if (!('compilerOptions' in parsed.config)) continue;
     // Options only: an empty file system (no scan of the disk for input files).
     const noFiles: ts.ParseConfigHost = { useCaseSensitiveFileNames: true, readDirectory: () => [], fileExists: () => false, readFile: () => undefined };
     const config = ts.parseJsonConfigFileContent(parsed.config, noFiles, '/project');
@@ -153,11 +176,11 @@ test('the lesson check catches wrong claims (a wrong type, a wrong value, a wron
   const base = LESSONS[0].lessons[2];
   const wrongType = structuredClone(base);
   wrongType.steps[0].boxes[0] = { name: 'title', value: 'number', kind: 'type' };
-  expect(() => checkLesson('test', 0, wrongType)).toThrow();
+  expect(() => checkLesson('test', 0, wrongType, false)).toThrow();
   const wrongValue = structuredClone(base);
   wrongValue.steps[1].boxes[1] = { name: 'pages', value: '41', kind: 'value' };
-  expect(() => checkLesson('test', 0, wrongValue)).toThrow();
+  expect(() => checkLesson('test', 0, wrongValue, false)).toThrow();
   const wrongError = structuredClone(base);
   wrongError.mistakes[0].avoidError = 2345;
-  expect(() => checkLesson('test', 0, wrongError)).toThrow();
+  expect(() => checkLesson('test', 0, wrongError, false)).toThrow();
 });

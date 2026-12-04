@@ -12,11 +12,18 @@ export interface StepBox {
    * type:   the type the compiler gives `name` on the step's line (checked with the compiler);
    * value:  what `name` holds after the step's line runs (checked by running the code);
    * output: what the program has printed so far (checked by running the code);
-   * note:   anything else (the test checks nothing; use sparingly, e.g. "T = number" at a call)
+   * type-arg: what a type parameter (`name`, e.g. T) became at the generic call on the step's line
+   *         (checked with the compiler);
+   * param:  the type of parameter `name` as instantiated at the call on the step's line (checked);
+   * note:   anything else (the test checks nothing; avoid)
    */
-  kind: 'type' | 'value' | 'output' | 'note';
+  kind: 'type' | 'value' | 'output' | 'type-arg' | 'param' | 'note';
   /** type boxes: the line the name is on, when it is not the step's line */
   at?: number;
+  /** type boxes on a type alias: show what the alias stands for, not its name */
+  expand?: boolean;
+  /** type boxes: show the object type's resolved properties, e.g. Partial<Post> as { title?: string; } */
+  shape?: boolean;
 }
 
 export interface LessonStep {
@@ -36,14 +43,22 @@ export interface Mistake {
   better: string;
   /** code the Avoid / Better snippets need (declarations), compiled with them but not shown */
   context?: string;
+  /** compiler options for this mistake (over the lesson's), e.g. { moduleDetection: "legacy" } */
+  options?: CompilerOptionsJson;
 }
 
-/** A block that is not TypeScript code: terminal commands or a tsconfig.json. */
+/**
+ * A block shown after the plain-English part: terminal commands, a tsconfig.json / package.json,
+ * or TypeScript (`ts` must compile; `dts` is compiled as a .d.ts declaration file).
+ */
 export interface ExtraBlock {
   label: string;
-  lang: 'shell' | 'json';
+  lang: 'shell' | 'json' | 'ts' | 'dts';
   code: string;
 }
+
+/** Compiler options in tsconfig.json form, e.g. { "jsx": "react-jsx", "types": ["jest"] }. */
+export type CompilerOptionsJson = Record<string, unknown>;
 
 export interface Lesson {
   /** the short name on the lesson tabs ("Generic classes") */
@@ -57,6 +72,15 @@ export interface Lesson {
   extra?: ExtraBlock[];
   /** the code to step through; it must compile with strict settings */
   code: string;
+  /** compile the code (and the mistakes) as .tsx (React) */
+  tsx?: boolean;
+  /** extra compiler options for this lesson's code and mistakes */
+  options?: CompilerOptionsJson;
+  /**
+   * false: the code uses packages or features StepViz's tracer cannot run (imports, async I/O);
+   * its steps then show types and notes only, no value or output boxes.
+   */
+  runs?: boolean;
   steps: LessonStep[];
   mistakes: Mistake[];
   recap: string[];
@@ -83,8 +107,9 @@ export type Difficulty = 'senior' | 'staff';
 export interface QuestionCheck {
   code: string;
   errors?: number[];
-  /** extra compiler options for this check, e.g. { noUncheckedIndexedAccess: true } */
-  options?: Record<string, boolean | string>;
+  /** extra compiler options for this check (tsconfig.json form), e.g. { noUncheckedIndexedAccess: true } */
+  options?: CompilerOptionsJson;
+  tsx?: boolean;
   /** what the check shows, for people reading the data */
   shows: string;
 }
@@ -103,7 +128,9 @@ export interface Question {
   code?: string;
   /** the TypeScript error codes the snippet gives as shown (none when left out) */
   codeErrors?: number[];
-  codeOptions?: Record<string, boolean | string>;
+  codeOptions?: CompilerOptionsJson;
+  /** the snippet is a .tsx file */
+  tsx?: boolean;
   options: [string, string, string, string];
   /** index of the right option (0 = A) */
   answer: 0 | 1 | 2 | 3;

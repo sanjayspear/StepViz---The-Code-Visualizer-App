@@ -286,8 +286,17 @@
 }
 
 .lesson-stepper__code {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.95;
+}
+
+/* Wide code: full width, the explanation and boxes below it (boxes side by side). */
+.lesson-stepper__grid--stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lesson-stepper__grid--stacked .lesson-boxes {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 
 .lesson-happens {

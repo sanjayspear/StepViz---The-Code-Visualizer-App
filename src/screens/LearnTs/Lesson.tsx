@@ -262,11 +262,14 @@ function LessonBody({ lesson, at, total }: { lesson: Lesson; at: number; total: 
   );
 }
 
-const KIND_LABEL: Record<StepBox['kind'], string> = { type: 'type', value: 'value', output: 'printed', note: '' };
+/** Longest line (characters) that fits beside the explanation; wider code is stacked above it. */
+const WIDE_CODE = 44;
+
+const KIND_LABEL: Record<StepBox['kind'], string> = { type: 'type', value: 'value', output: 'printed', 'type-arg': 'type at this call', param: 'parameter type here', note: '' };
 
 function Box({ box }: { box: StepBox }) {
   return (
-    <li className={`lesson-box${box.value.length > 22 ? ' lesson-box--wide' : ''}`}>
+    <li className={`lesson-box${box.value.length > 14 ? ' lesson-box--wide' : ''}`}>
       <span className="lesson-box__name">
         {box.name}
         {KIND_LABEL[box.kind] && <span className="lesson-box__kind"> · {KIND_LABEL[box.kind]}</span>}
@@ -282,6 +285,8 @@ function Stepper({ lesson }: { lesson: Lesson }) {
   const step: LessonStep = lesson.steps[pb.index];
   const lines = useMemo(() => highlightLines(lesson.code, 'typescript'), [lesson.code]);
   const last = lesson.steps.length - 1;
+  // Wide code (real code often is) gets the full width, with the explanation and boxes below it.
+  const wide = Math.max(...lesson.code.split('\n').map((l) => l.length)) > WIDE_CODE;
   return (
     <section aria-labelledby="lesson-step" className="lesson-stepper">
       <div className="lesson-stepper__head">
@@ -292,7 +297,7 @@ function Stepper({ lesson }: { lesson: Lesson }) {
           Step {pb.index + 1} of {lesson.steps.length} · line {step.line} is running
         </p>
       </div>
-      <div className="lesson-stepper__grid">
+      <div className={`lesson-stepper__grid${wide ? ' lesson-stepper__grid--stacked' : ''}`}>
         <pre className="learn-code code-area lesson-stepper__code" aria-label="The lesson's code">
           <code>
             {lines.map((tokens, i) => (
@@ -313,11 +318,13 @@ function Stepper({ lesson }: { lesson: Lesson }) {
             </span>
             <strong>What happens:</strong> <Rich text={step.text} />
           </div>
-          <ul className="lesson-boxes" aria-label="Boxes at this step">
-            {step.boxes.map((b, i) => (
-              <Box key={`${b.name}-${b.kind}-${i}`} box={b} />
-            ))}
-          </ul>
+          {step.boxes.length > 0 && (
+            <ul className="lesson-boxes" aria-label="Boxes at this step">
+              {step.boxes.map((b, i) => (
+                <Box key={`${b.name}-${b.kind}-${i}`} box={b} />
+              ))}
+            </ul>
+          )}
           <div className="lesson-controls">
             <button type="button" className="learn-btn learn-btn--outline lesson-controls__btn" onClick={pb.back} disabled={pb.index === 0}>
               <Icon name="arrow-left" size={18} /> Back

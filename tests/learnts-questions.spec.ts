@@ -28,12 +28,12 @@ for (const q of QUESTIONS) {
     if (lessons) expect(q.lesson.lesson).toBeLessThanOrEqual(lessons.lessons.length);
     expect(MODULES.find((m) => m.n === q.module)!.slug).toBe(q.lesson.slug);
     if (q.code !== undefined) {
-      const c = compile(q.code, q.codeOptions ?? {});
+      const c = compile(q.code, q.codeOptions ?? {}, { tsx: q.tsx });
       expect(codes(c.errors), `${q.id} snippet: ${c.errors.join(' | ')}`).toEqual(q.codeErrors ?? []);
     }
     expect(q.checks.length, `${q.id}: at least one compiler check`).toBeGreaterThanOrEqual(q.kind === 'trade-off' ? 0 : 1);
     for (const check of q.checks) {
-      const c = compile(PRELUDE + check.code, check.options ?? {});
+      const c = compile(PRELUDE + check.code, check.options ?? {}, { tsx: check.tsx });
       const shifted = c.errors.map((e) => e.replace(/^line (\d+)/, (_, n) => `line ${Number(n) - PRELUDE_LINES}`));
       expect(codes(c.errors), `${q.id} check "${check.shows}": ${shifted.join(' | ')}`).toEqual(check.errors ?? []);
     }

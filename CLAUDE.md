@@ -900,6 +900,29 @@ Playwright tests. Static build for GitHub Pages.
   every snippet (exact error codes) and every check (with Equal / Expect type tests and
   per-check options such as noUncheckedIndexedAccess), and keeps right answers spread
   across A-D. Tests: tests/learnts-quiz.spec.ts (engine), tests/learnts-quiz-app.spec.ts.
+  Phase 4 (done): Modules 2-12 written, 6 lessons each (72 lessons in all), in
+  src/learn/ts/lessons/m02-...m12-*.ts. Dev dependencies added for checking only, never
+  bundled (owner's approval): zod, @types/express, @types/jest (React and Playwright
+  types were already there). Content model additions: per-lesson `tsx`, `options`
+  (compiler options in tsconfig form, e.g. jsx, lib ESNext for using, types jest,
+  verbatimModuleSyntax, isolatedModules, erasableSyntaxOnly), `runs: false` for code the
+  tracer cannot run (package imports, JSX, decorators, using: those steps show
+  compiler-checked types only, never values); per-mistake `options`; extra blocks
+  `ts` / `dts` (compiled; dts as a declaration file); box kinds `type-arg` (what T
+  became at the call on that line, via getTypeArgumentsForResolvedSignature, or the
+  made object's type arguments for new) and `param` (a parameter's instantiated type);
+  type-box flags `expand` (show a type alias's definition) and `shape` (resolved
+  properties of a mapped type such as Partial<Post>). Checks: soft assertions report
+  every mismatch per module; `note` boxes are not allowed (every box is checked); no
+  value may be cut short by the tracer ("…"); the compiler helper compiles inside the
+  project (packages resolve) and includes declaration diagnostics when `declaration`
+  is on. The checks caught real content errors while writing: wrong error codes
+  (TS2820, TS2614, TS7053, TS1270...), `typeof Dog` vs `Dog`, a false claim about
+  const type parameters with mutable constraints (TS 5.9 accepts it), a false claim
+  about .d.ts emit of local classes; both replaced with true ones. Lesson page: steps
+  may have no boxes; code wider than 44 characters is stacked above the explanation
+  (desktop), so no lesson's code is cut off (a test opens all 72). Course chunk
+  LearnTs: 255 kB JS (73 kB gzip) + 29 kB CSS, loaded only on #/learn/typescript.
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this

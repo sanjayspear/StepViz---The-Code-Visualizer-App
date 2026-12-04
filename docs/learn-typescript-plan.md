@@ -86,7 +86,11 @@ and their explanations stick to documented TypeScript behaviour.
 - Progress key: `stepviz.learnts.v1` (lessons seen, modules done, quiz and mock history; never code).
 - Stage colors: green / blue / red / purple labels from the mockup, each at least 4.5:1.
 
-## Needed before Phase 4 (not blocking now)
+## Status
+
+Phases 1 to 4 are done (landing, lesson template, quiz engine and screens, all 12 modules).
+
+## Needed before Phase 4 (approved and done)
 
 Modules 9 and 12 use Zod, React, Express and Jest. To compile those snippets against the real
 libraries, the tests need their types as dev dependencies (not shipped to the site): `zod`,

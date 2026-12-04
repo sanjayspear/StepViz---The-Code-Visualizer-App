@@ -66,8 +66,9 @@ test('lesson tabs, previous / next, and progress: all 6 lessons seen completes M
     await expect(page).toHaveURL(new RegExp(`/m/foundations/${i}$`));
     await expect(page.getByRole('navigation', { name: 'Lessons in this module' }).getByRole('link').nth(i - 1)).toHaveAttribute('aria-current', 'page');
   }
-  // The last lesson of the last written module has no Next; Previous goes back.
-  await expect(page.locator('.lesson-pager__link--next')).toHaveCount(0);
+  // The last lesson's Next goes on to Module 2.
+  await expect(page.locator('.lesson-pager__link--next')).toContainText('Next module');
+  await expect(page.locator('.lesson-pager__link--next')).toContainText('Module 2: Functions and objects');
   await expect(page.getByRole('progressbar', { name: '1 of 12 modules complete' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('complementary', { name: 'Modules' }).getByRole('link', { name: /Foundations \(completed\)/ })).toBeVisible();
@@ -111,9 +112,23 @@ test('phone: module and lesson count on top, the code and boxes, Up next, a Back
   await expect(page.locator('.lesson-stepper__where')).toContainText('Step 2 of');
 });
 
-test('a module that is not written yet still says so', async ({ page }) => {
-  await page.goto('./#/learn/typescript/m/generics');
-  await expect(page.getByText('This part of the course is being written and arrives soon.')).toBeVisible();
+test('every module is written: each lesson opens with its tabs, code and steps', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { LESSONS } = await import('../src/learn/ts/lessons');
+  const { MODULES } = await import('../src/learn/ts/curriculum');
+  expect(LESSONS.map((m) => m.slug)).toEqual(MODULES.map((m) => m.slug));
+  for (const mod of LESSONS) {
+    const m = MODULES.find((x) => x.slug === mod.slug)!;
+    for (let i = 1; i <= mod.lessons.length; i++) {
+      await page.goto(`./#/learn/typescript/m/${mod.slug}/${i}`);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Module ${m.n}: ${m.title}`);
+      await expect(page.locator('.lesson-kicker')).toHaveText(`Lesson ${i} of ${mod.lessons.length}: ${mod.lessons[i - 1].title}`);
+      await expect(page.locator('.lesson-stepper__code [aria-current="step"]')).toHaveCount(1);
+      await expect(page.locator('.lesson-mistake').first()).toBeVisible();
+    }
+  }
+  // Module 12's last lesson is the end of the course: no Next.
+  await expect(page.locator('.lesson-pager__link--next')).toHaveCount(0);
 });
 
 test('desktop: Back, Next step and Auto-play sit on one row', async ({ page }) => {
@@ -122,4 +137,24 @@ test('desktop: Back, Next step and Auto-play sit on one row', async ({ page }) =
   await expect(page.locator('.lesson-controls > button')).toHaveCount(3);
   const ys = await page.locator('.lesson-controls > button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(ys).size).toBe(1);
+});
+
+test('desktop: every lesson\'s step code fits its panel, and long box values get a full-width box', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { LESSONS } = await import('../src/learn/ts/lessons');
+  test.setTimeout(120_000);
+  const cut: string[] = [];
+  for (const mod of LESSONS) {
+    for (let i = 1; i <= mod.lessons.length; i++) {
+      await page.goto(`./#/learn/typescript/m/${mod.slug}/${i}`);
+      await expect(page.locator('.lesson-stepper__code')).toBeVisible();
+      const s = await page.locator('.lesson-stepper__code').evaluate((e) => ({ cw: e.clientWidth, sw: e.scrollWidth }));
+      if (s.sw > s.cw) cut.push(`${mod.slug}/${i}`);
+    }
+  }
+  // Every lesson's code fits (wide code is stacked above the explanation).
+  expect(cut).toEqual([]);
+  await page.goto('./#/learn/typescript/m/generics');
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await expect(page.locator('.lesson-box').filter({ hasText: 'number | undefined' })).toHaveClass(/lesson-box--wide/);
 });

@@ -59,14 +59,12 @@ test('a completed module shows a check (and says so to screen readers); the prog
   await expect(page.locator('.learn-module__num--done svg')).toHaveCount(1);
 });
 
-test('deep addresses work on a refresh; unbuilt parts say they are being written', async ({ page }) => {
-  await page.goto('./#/learn/typescript/m/generics');
+test('deep addresses work on a refresh', async ({ page }) => {
+  await page.goto('./#/learn/typescript/m/generics/4');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Module 5: Generics');
-  await expect(page.getByText('This part of the course is being written and arrives soon.')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Module 5: Generics');
-  await page.getByRole('link', { name: 'Back to Learn TypeScript' }).click();
-  await expect(page).toHaveURL(/#\/learn\/typescript$/);
+  await expect(page.getByRole('navigation', { name: 'Lessons in this module' }).getByRole('link').nth(3)).toHaveAttribute('aria-current', 'page');
   await page.goto('./#/learn/typescript/interview');
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Senior Interview Challenge');
