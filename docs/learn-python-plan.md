@@ -82,7 +82,7 @@ Python really runs in StepViz, so a runnable lesson's steps come from the engine
   (with optional hidden `context` before and `after` it); a guard test proves a wrong claim is caught.
 - No answer may depend on the Python version unless the question states the version.
 
-## 5. Phases (one commit each; stop after each for "continue")
+## 5. Phases (one commit each; stop after each for "continue") — all six done (2026-12-04)
 
 1. Framework refactor (TypeScript unchanged, all its tests pass) + the Learn hub + nav "Learn".
 2. Python landing page (py-2-landing.png, "Learn Python the way it actually runs." with the Decorators

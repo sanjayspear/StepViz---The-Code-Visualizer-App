@@ -270,7 +270,7 @@ function LessonBody({ lesson, at, total, stepperFirst }: { lesson: Lesson; at: n
         {lesson.extra?.map((b) => (
           <figure key={b.label} className="lesson-extra">
             <figcaption className="lesson-extra__label">{b.label}</figcaption>
-            <pre className="lesson-extra__code">
+            <pre className="lesson-extra__code" tabIndex={0} aria-label={b.label}>
               <code>{b.code}</code>
             </pre>
           </figure>
@@ -290,13 +290,13 @@ function LessonBody({ lesson, at, total, stepperFirst }: { lesson: Lesson; at: n
               </p>
               <div className="lesson-code-tag lesson-code-tag--avoid">
                 <span className="lesson-code-tag__label">Avoid</span>
-                <pre>
+                <pre tabIndex={0} aria-label={`Avoid: ${mk.title}`}>
                   <code>{mk.avoid}</code>
                 </pre>
               </div>
               <div className="lesson-code-tag lesson-code-tag--better">
                 <span className="lesson-code-tag__label">Better</span>
-                <pre>
+                <pre tabIndex={0} aria-label={`Better: ${mk.title}`}>
                   <code>{mk.better}</code>
                 </pre>
               </div>

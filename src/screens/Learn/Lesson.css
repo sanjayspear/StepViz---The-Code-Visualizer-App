@@ -429,12 +429,50 @@
   font-size: 13px;
 }
 
+/* Code is never wrapped (the owner's long-lines rule: wrapping makes indentation misleading, which matters
+   most in Python); a long line scrolls sideways inside its block, with an always-visible thin scrollbar. */
 .lesson-code-tag pre {
+  flex: 1;
   margin: 0;
   min-width: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  padding-bottom: 4px;
+  overflow-x: auto;
+  white-space: pre;
   font-variant-ligatures: none;
+}
+
+.lesson-code-tag pre:focus-visible,
+.lesson-extra__code:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.lesson-code-tag pre::-webkit-scrollbar,
+.lesson-extra__code::-webkit-scrollbar {
+  height: 8px;
+}
+
+.lesson-code-tag pre::-webkit-scrollbar-thumb {
+  border-radius: 6px;
+  background: var(--color-text-muted);
+}
+
+.lesson-extra__code::-webkit-scrollbar-thumb {
+  border: 2px solid var(--color-code-bg);
+  border-radius: 6px;
+  background: var(--color-code-muted);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .lesson-code-tag pre {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-text-muted) transparent;
+  }
+
+  .lesson-extra__code {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-code-muted) transparent;
+  }
 }
 
 .lesson-code-tag__label {
@@ -663,6 +701,13 @@
   .lesson-quiz {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* a long module name ("Take the Iterators, generators, decorators quiz") wraps inside the button */
+  .lesson-quiz .learn-btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
   }
 
   .lesson-pager {

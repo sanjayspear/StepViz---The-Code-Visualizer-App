@@ -1044,6 +1044,18 @@ Playwright tests. Static build for GitHub Pages.
   citation while checking (un-awaited coroutines: mypy unused-coroutine, not ruff RUF006). The mock
   is now a full 60 questions in 90 minutes. Tests: tests/learnpy-questions.spec.ts (full-bank test),
   tests/learnpy-quiz-app.spec.ts (every question at phone width, checked; module quizzes).
+  Phase 6 (done): phone and accessibility pass. Phone review of the longest Python screens found and
+  fixed (both courses, shared screens): the module quiz button cut off long module names ("Take the
+  Iterators, generators, decorators quiz"; it now wraps inside the button); Avoid / Better and
+  terminal / config blocks wrapped long lines, breaking Python's indentation, against the owner's
+  long-lines rule (CL1), so they now never wrap, scroll sideways with a thin always-visible scrollbar,
+  and are keyboard-focusable with a name ("Avoid: <title>", the block's label) so arrow keys scroll
+  them. The audit helpers moved to tests/learn/audit.ts (shared); tests/learnpy-a11y-app.spec.ts
+  audits, at desktop and phone width, the hub, the landing page, the last lesson of every module, the
+  interview start, a module quiz intro, a question before and after checking, results, all answers
+  and the clear-results dialog; keyboard tests answer a question and finish / unfinish a lesson with
+  the keyboard (focus ring, announcement); tests prove code blocks never wrap and scroll by keyboard,
+  and the quiz button fits. Learn Python is complete: 12 modules, 72 lessons, 120 questions.
 - Progress you control (LPR, owner's bug report 2026-12-04: the hub showed Python "Completed, 12 of 12"
   with no module button, and TypeScript "0 of 12" with "Continue: Module 1"). Root cause, from the
   stored data: opening a lesson marked it seen, and opening every lesson of a module completed it, so
