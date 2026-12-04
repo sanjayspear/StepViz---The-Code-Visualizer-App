@@ -160,6 +160,12 @@
   white-space: pre;
 }
 
+.learn-code code {
+  /* As wide as the longest line, so the running-line highlight spans it when the code scrolls. */
+  display: inline-block;
+  min-width: 100%;
+}
+
 .learn-code__row {
   display: block;
   padding: 0 16px 0 20px;

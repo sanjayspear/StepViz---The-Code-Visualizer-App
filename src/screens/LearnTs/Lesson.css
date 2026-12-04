@@ -202,6 +202,7 @@
 .lesson-happens code,
 .lesson-mistake__why code,
 .lesson-quiz__text code {
+  overflow-wrap: anywhere;
   padding: 1px 6px;
   border-radius: 6px;
   background: var(--color-accent-soft);
@@ -617,6 +618,21 @@
   }
 
   .lesson-stepper__code {
+    font-size: 13px;
+  }
+
+  /* The step-through comes first on phones: no big gap above it. */
+  .lesson-kicker + .lesson-stepper .lesson-stepper__head {
+    margin-top: 8px;
+  }
+
+  .lesson-stepper__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .lesson-stepper__where {
     font-size: 13px;
   }
 

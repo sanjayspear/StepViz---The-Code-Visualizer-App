@@ -191,6 +191,11 @@
   padding: 36px 40px 64px;
 }
 
+.quiz-question {
+  /* A grid item may shrink below its widest code line; the code block scrolls instead. */
+  min-width: 0;
+}
+
 .quiz-tags {
   display: flex;
   flex-wrap: wrap;
@@ -229,6 +234,8 @@
 .quiz-option code,
 .quiz-missed code,
 .quiz-chip code {
+  /* Long code in a sentence may break, so it never makes the page wider than a phone. */
+  overflow-wrap: anywhere;
   padding: 1px 6px;
   border-radius: 6px;
   background: var(--color-accent-soft);
@@ -330,6 +337,10 @@
 
 .quiz-option__verdict--wrong {
   color: var(--color-error-text);
+}
+
+.quiz-option__text {
+  display: block;
 }
 
 .quiz-option__explain {
@@ -853,5 +864,22 @@
 
   .quiz-nav__grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .quiz-nav--folded {
+    padding: 0;
+  }
+
+  .quiz-nav__summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--button-min-height);
+    padding: 12px 18px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .quiz-nav__body {
+    padding: 0 18px 18px;
   }
 }

@@ -17,6 +17,7 @@ import { go } from '../../practice/route';
 import { highlightLines } from '../../code/highlight';
 import { colored } from '../../code/Colored';
 import { Rich } from './Lesson';
+import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 
 const MODE_LABEL: Record<QuizMode, string> = { mock: 'Timed mock', practice: 'Practice mode', module: 'Module quiz', sample: 'Sample question', retake: 'Weak topics' };
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -354,8 +355,10 @@ export function RunScreen() {
                     {LETTERS[i]}
                   </span>
                   <span className="quiz-option__body">
-                    <span className="visually-hidden">{LETTERS[i]}. </span>
-                    <Rich text={text} />
+                    <span className="quiz-option__text">
+                      <span className="visually-hidden">{LETTERS[i]}. </span>
+                      <Rich text={text} />
+                    </span>
                     {revealed && (isRight || isChosen) && (
                       <span className={`quiz-option__verdict quiz-option__verdict--${isRight ? 'right' : 'wrong'}`}>
                         <Icon name={isRight ? 'check' : 'cross'} size={14} /> {isRight ? 'Correct answer' : 'Your answer'}
@@ -427,9 +430,31 @@ export function RunScreen() {
 }
 
 function Navigator({ session: s, onGo, onFinish }: { session: Session; onGo: (i: number) => void; onFinish: () => void }) {
+  const phone = useMediaQuery(PHONE_QUERY);
+  const answered = s.ids.length - unanswered(s);
+  const body = <NavigatorBody session={s} onGo={onGo} onFinish={onFinish} />;
+  // Phones: folded away (60 buttons are a long scroll); the summary says how far you are.
+  if (phone) {
+    return (
+      <details className="quiz-nav quiz-nav--folded">
+        <summary className="quiz-nav__summary">
+          Question navigator · {answered} of {s.ids.length} answered{Object.keys(s.flagged).length ? `, ${Object.keys(s.flagged).length} flagged` : ''}
+        </summary>
+        <div className="quiz-nav__body">{body}</div>
+      </details>
+    );
+  }
   return (
     <aside className="quiz-nav" aria-label="Question navigator">
       <h2 className="quiz-nav__title">Question navigator</h2>
+      {body}
+    </aside>
+  );
+}
+
+function NavigatorBody({ session: s, onGo, onFinish }: { session: Session; onGo: (i: number) => void; onFinish: () => void }) {
+  return (
+    <>
       <ol className="quiz-nav__grid">
         {s.ids.map((id, i) => {
           const answered = s.answers[id] !== undefined;
@@ -477,7 +502,7 @@ function Navigator({ session: s, onGo, onFinish }: { session: Session; onGo: (i:
       <button type="button" className="learn-btn learn-btn--outline quiz-nav__finish" onClick={onFinish}>
         Finish test
       </button>
-    </aside>
+    </>
   );
 }
 

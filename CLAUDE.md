@@ -937,6 +937,22 @@ Playwright tests. Static build for GitHub Pages.
   conditional-return error once per ternary branch, and about ten error codes. Tests:
   every question compiles as stated; 120 in all, 10 per module, every kind, both
   levels, a full 60-question mock; right answers spread over A-D.
+  Phase 6 (done): phones: the lesson's step-through comes first (mockup 5), so the fixed
+  Back / Next bar controls what is on screen; its heading and step count stack; wide code
+  scrolls inside its panel with a visible scrollbar and the running-line highlight
+  spanning the line; the question navigator is a folded <details> "Question navigator ·
+  N of 60 answered, F flagged"; long inline code may break (overflow-wrap) and the
+  question column may shrink (min-width 0), so no question makes the page wider than
+  390 px (a test opens all 120 on a phone). Fixed on the way (all sizes): inline code in
+  quiz options was laid out as separate blocks. Accessibility audit in
+  tests/learnts-a11y-app.spec.ts, no new dependency: on every course screen (landing,
+  lessons incl. React, interview start, module quiz intro, a question before and after
+  checking, results and all answers) at desktop and phone width, every visible text's
+  contrast against its layered real background is at least 4.5:1 (3:1 large text),
+  every button / link / field has a name, one h1, 44 px targets on phones; a guard test
+  proves the audit catches faint text, a nameless button and a small target. Keyboard
+  tests: a question answered, checked and left by keyboard with visible focus rings;
+  lesson steps and tabs by keyboard, the heading takes focus on a new lesson.
 - Run (RN1, 2026-12-02, owner's brief): run the code for its output only, no
   steps. Home: a secondary "Run" button (outline, play icon) beside the main
   "Visualize my code"; worked answers: "Run this answer" beside "Visualize this

@@ -151,12 +151,14 @@
    scrolls sideways with an always-visible scrollbar, the line numbers stay on the left, and a fade
    at the right edge shows there is more (.code-scroll--more, src/hooks/useMoreRight.ts). */
 .code-lines::-webkit-scrollbar,
+.learn-code::-webkit-scrollbar,
 .cm-scroller::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
 .code-lines::-webkit-scrollbar-thumb,
+.learn-code::-webkit-scrollbar-thumb,
 .cm-scroller::-webkit-scrollbar-thumb {
   border: 2px solid var(--color-code-bg);
   border-radius: 6px;
@@ -171,6 +173,7 @@
 
 @supports not selector(::-webkit-scrollbar) {
   .code-lines,
+  .learn-code,
   .cm-scroller {
     scrollbar-width: thin;
     scrollbar-color: var(--color-code-muted) transparent;

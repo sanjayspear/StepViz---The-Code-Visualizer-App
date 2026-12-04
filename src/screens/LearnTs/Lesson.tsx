@@ -98,7 +98,7 @@ export function LessonPage({ module: m, lesson: n }: { module: Module; lesson: n
           ))}
         </nav>
 
-        <LessonBody key={`${m.slug}/${at}`} lesson={lesson} at={at} total={total} />
+        <LessonBody key={`${m.slug}/${at}`} lesson={lesson} at={at} total={total} stepperFirst={phone} />
 
         <section className="lesson-quiz" aria-labelledby="lesson-quiz-title">
           <div>
@@ -188,12 +188,15 @@ function ModuleNav({ current, progress }: { current: Module; progress: Progress 
   );
 }
 
-function LessonBody({ lesson, at, total }: { lesson: Lesson; at: number; total: number }) {
+function LessonBody({ lesson, at, total, stepperFirst }: { lesson: Lesson; at: number; total: number; stepperFirst: boolean }) {
   return (
     <>
       <p className="lesson-kicker">
         Lesson {at} of {total}: {lesson.title}
       </p>
+      {/* Phones (mockup 5): the code to step through comes first, so the Back / Next bar at the bottom of
+          the screen controls what is on screen. */}
+      {stepperFirst && <Stepper lesson={lesson} />}
       <section aria-labelledby="lesson-plain">
         <h2 id="lesson-plain" className="lesson-h2">
           In plain English
@@ -218,7 +221,7 @@ function LessonBody({ lesson, at, total }: { lesson: Lesson; at: number; total: 
           </figure>
         ))}
       </section>
-      <Stepper lesson={lesson} />
+      {!stepperFirst && <Stepper lesson={lesson} />}
       <section aria-labelledby="lesson-mistakes">
         <h2 id="lesson-mistakes" className="lesson-h2">
           Mistakes people make

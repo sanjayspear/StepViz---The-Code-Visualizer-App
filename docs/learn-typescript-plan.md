@@ -88,7 +88,7 @@ and their explanations stick to documented TypeScript behaviour.
 
 ## Status
 
-Phases 1 to 5 are done (landing, lesson template, quiz engine and screens, all 12 modules, the 120 questions).
+All six phases are done (landing, lesson template, quiz engine and screens, all 12 modules, the 120 questions, mobile polish and the accessibility pass).
 
 ## Needed before Phase 4 (approved and done)
 
