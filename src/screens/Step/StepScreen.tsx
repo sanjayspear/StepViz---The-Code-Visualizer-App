@@ -19,6 +19,8 @@ import { rawErrorText } from '../../trace/explain';
 import { ListPanel, LoopVarCards, passStarts } from './ListPanel';
 import { isHandWritten } from '../../trace/getTrace';
 import { AiPanel, AI_PHONE_NOTE, useAi } from './AiPanel';
+import { stepFactsOf } from '../../ai/facts';
+import { factsText } from '../../ai/prompt';
 import './StepScreen.css';
 
 interface Props {
@@ -453,7 +455,13 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
               </div>
             ))}
         </section>
-        {aiOn && <AiPanel eligible={aiEligible(pb.index)} explanation={aiText} />}
+        {aiOn && (
+          <AiPanel
+            eligible={aiEligible(pb.index)}
+            explanation={aiText}
+            facts={ai.status.kind === 'ready' && aiEligible(pb.index) ? factsText(stepFactsOf(trace, pb.index)) : null}
+          />
+        )}
 
         {(question || feedbackNow) && (
           <section className="quiz-card" ref={quizRef} aria-label="Predict the next step" aria-live="polite">

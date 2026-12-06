@@ -83,6 +83,11 @@ test('connected: "Explain with AI" says Connected, skips the card and the guide,
   await expect(page.locator('.ai-tag')).toHaveText('AI-explained (beta)');
   expect(seen).toContain('GET /api/tags');
   expect(seen).toContain('POST /api/chat');
+  // the facts the AI was given are one click away
+  await page.getByText('Show facts').click();
+  await expect(page.getByRole('region', { name: 'AI explanations' }).locator('.ai-facts__text')).toContainText('Step 1 of 3 (assign), line 1: let a = 2;');
+  // In real life: no pattern fits "let a = 2", so no analogy at all (never AI-written text)
+  await expect(page.locator('.life-box')).toHaveCount(0);
   // remembered: on the next visit AI is on without asking
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('stepviz.ai.v1')!).enabled)).toBe(true);
   // turn it off: the built-in text is back

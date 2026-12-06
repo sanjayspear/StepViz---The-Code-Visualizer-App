@@ -1,6 +1,7 @@
 // Screen 3 (spec section 4): the list panel that replaces the call stack when
 // a list changes inside a loop, and the loop-variable cards under the code.
 import type { ListView, Trace, TraceFrame, TraceStep } from '../../trace/types';
+import { arrayOf } from '../../ai/facts';
 
 /** 20 px per unit, scaled down when values are large (spec section 4). */
 const PX_PER_UNIT = 20;
@@ -36,7 +37,12 @@ export function ListPanel({ trace, index, maxBar }: PanelProps) {
     ...trace.steps.flatMap((s) => (s.list?.values ?? []).map((v) => numeric(v) ?? 0)),
   );
   const unit = Math.min(PX_PER_UNIT, maxBar / largest);
-  const barArea = Math.ceil(largest * unit);
+  const hasNumbers = trace.steps.some((s) => (s.list?.values ?? []).some((v) => (numeric(v) ?? 0) > 0));
+  const barArea = hasNumbers ? Math.ceil(largest * unit) : 0;
+  // index variables pointing into the list (left / right, i / j, low / high...), drawn under their boxes
+  const pointers = new Map<number, string[]>();
+  const listFacts = arrayOf(trace, index);
+  if (listFacts?.name === view.list) for (const p of listFacts.indexes) pointers.set(p.index, [...(pointers.get(p.index) ?? []), p.name]);
 
   return (
     <section className="list-card" aria-labelledby="list-title">
@@ -44,11 +50,11 @@ export function ListPanel({ trace, index, maxBar }: PanelProps) {
         <h2 id="list-title" className="list-card__title">
           {view.list}, as a list
         </h2>
-        <p className="list-card__hint">Taller bar = bigger number</p>
+        {hasNumbers && <p className="list-card__hint">Taller bar = bigger number</p>}
       </div>
 
       <div className="list-chart" role="list" aria-label={`${view.list}: ${listText(values)}`}>
-        <div className="list-chart__columns" style={{ ['--bar-area' as string]: `${barArea}px` }}>
+        <div className="list-chart__columns" style={{ ['--bar-area' as string]: `${barArea}px`, ['--n' as string]: Math.max(values.length, 1) }}>
           {swap && <SwapArrow from={swap[0]} to={swap[1]} />}
           {values.map((v, i) => {
             const n = numeric(v);
@@ -58,7 +64,22 @@ export function ListPanel({ trace, index, maxBar }: PanelProps) {
               <div key={i} role="listitem" className={`list-col${looked ? ' list-col--compared' : ''}`}>
                 <div className="list-col__value">{v}</div>
                 <div className="list-col__bar" style={{ height }} />
-                <div className="list-col__index">index {i}</div>
+                <div className="list-col__index">
+                  <span className="list-col__word">index </span>
+                  {i}
+                </div>
+                {/* every column keeps the same row, so the bars stay on one baseline */}
+                <div className="list-col__pointers">
+                  {(pointers.get(i) ?? []).map((name) => (
+                    <span key={name} className="list-pointer">
+                      <span aria-hidden="true">↑</span>
+                      <span>
+                        {name}
+                        <span className="visually-hidden"> points here</span>
+                      </span>
+                    </span>
+                  ))}
+                </div>
               </div>
             );
           })}

@@ -925,20 +925,23 @@
   text-align: right;
 }
 
+/* The chart sits at the top of the card (no empty space above it), and its columns shrink to fit the card so
+   every item is visible (owner, 2026-12-06): between 32 px and the usual width, from the card's own width. */
 .list-chart {
-  flex: 1;
+  container-type: inline-size;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   overflow-x: auto;
 }
 
 .list-chart__columns {
+  --fit-w: calc((100cqw - (var(--n, 1) - 1) * var(--col-gap)) / var(--n, 1));
+  --col-w-fit: clamp(32px, var(--fit-w), var(--col-w));
   position: relative;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--col-gap);
   width: max-content;
-  min-height: calc(52px + var(--box-h) + 6px + var(--bar-area, 0px) + 22px);
   margin: 0 auto;
   padding-top: 52px;
 }
@@ -947,7 +950,57 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  width: var(--col-w);
+  justify-content: flex-end;
+  width: var(--col-w-fit);
+  min-height: calc(var(--box-h) + 6px + var(--bar-area, 0px) + 22px + 38px);
+}
+
+/* narrow columns: text sized from the column width, so "index 6" and the values fit on one line */
+.list-chart .list-col__value {
+  /* 100cqw here is the column's own width (each column is a container) */
+  font-size: clamp(14px, calc(100cqw / 3.4), 24px);
+}
+
+.list-chart .list-col__index {
+  font-size: clamp(11px, calc(100cqw / 5.4), 14px);
+  white-space: nowrap;
+}
+
+/* a narrow column shows just the number; "index" stays for screen readers */
+.list-col {
+  container: listcol / inline-size;
+}
+
+@container listcol (max-width: 60px) {
+  .list-col__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.list-col__pointers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 38px;
+  margin-top: 2px;
+}
+
+/* the arrow above the name, so a narrow column still shows "right" in full */
+.list-pointer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: clamp(10px, calc(100cqw / 5), 13px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--color-accent);
+  white-space: nowrap;
 }
 
 .list-col__value {
@@ -993,8 +1046,8 @@
 .swap-arrow {
   position: absolute;
   top: 18px;
-  left: calc(var(--from) * (var(--col-w) + var(--col-gap)) + var(--col-w) / 2);
-  width: calc(var(--span) * (var(--col-w) + var(--col-gap)));
+  left: calc(var(--from) * (var(--col-w-fit) + var(--col-gap)) + var(--col-w-fit) / 2);
+  width: calc(var(--span) * (var(--col-w-fit) + var(--col-gap)));
   height: 36px;
   overflow: visible;
   fill: none;

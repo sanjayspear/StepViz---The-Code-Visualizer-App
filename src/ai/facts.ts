@@ -301,7 +301,8 @@ function changesOf(trace: Trace, index: number): StepFacts['changes'] {
     .map(([name, after]) => ({ name, ...(before && before[name] !== undefined && before[name] !== '?' ? { before: before[name] } : {}), after }));
 }
 
-function arrayOf(trace: Trace, index: number): StepFacts['array'] {
+/** The list a step looks at and the index variables pointing into it (also drawn under the list's boxes). */
+export function arrayOf(trace: Trace, index: number): StepFacts['array'] {
   const step = trace.steps[index];
   const vars = step.frames[step.frames.length - 1]?.vars ?? {};
   const listName = trace.listView?.list && vars[trace.listView.list] !== undefined ? trace.listView.list : undefined;

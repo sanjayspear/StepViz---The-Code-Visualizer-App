@@ -19,7 +19,7 @@ export function useAi() {
 }
 
 /** `eligible`: this step may get an AI explanation (live trace, not a crash step). */
-export function AiPanel(props: { eligible: boolean; explanation: AiExplanation | undefined }) {
+export function AiPanel(props: { eligible: boolean; explanation: AiExplanation | undefined; facts: string | null }) {
   const [guide, setGuide] = useState(false);
   // The guide keeps one place in the tree, so it stays open while the panel above it changes (e.g. on connecting).
   return (
@@ -30,7 +30,7 @@ export function AiPanel(props: { eligible: boolean; explanation: AiExplanation |
   );
 }
 
-function AiPanelBody({ eligible, explanation, openGuide }: { eligible: boolean; explanation: AiExplanation | undefined; openGuide: () => void }) {
+function AiPanelBody({ eligible, explanation, facts, openGuide }: { eligible: boolean; explanation: AiExplanation | undefined; facts: string | null; openGuide: () => void }) {
   const ai = useAi();
   const settings = useAiSettings();
   const status = ai.status;
@@ -76,6 +76,19 @@ function AiPanelBody({ eligible, explanation, openGuide }: { eligible: boolean; 
           <p className="ai-panel__message" role="status">
             {AI_UNAVAILABLE}
           </p>
+        )}
+        {eligible && facts && (
+          <details className="ai-facts">
+            <summary className="ai-link">Show facts</summary>
+            <p className="ai-facts__note">
+              {explanation?.state === 'done'
+                ? 'The AI was given only these facts from the run, and its explanation was checked against them.'
+                : 'The facts of this step, from the run. The built-in explanation is shown because the AI explanation did not pass the check.'}
+            </p>
+            <pre className="ai-facts__text" tabIndex={0} aria-label="Facts of this step">
+              {facts}
+            </pre>
+          </details>
         )}
         <p className="ai-panel__footer">
           AI explanations: on ({settings.model}), checked against the trace before they are shown.{' '}
