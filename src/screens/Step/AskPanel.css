@@ -466,3 +466,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.ai-settings__startup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}

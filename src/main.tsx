@@ -4,9 +4,11 @@ import './styles/tokens.css';
 import './styles/global.css';
 import './styles/code.css';
 import App from './App';
+import { OllamaPrompt } from './components/OllamaPrompt';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    <OllamaPrompt />
   </StrictMode>,
 );

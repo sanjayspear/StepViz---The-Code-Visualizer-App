@@ -108,7 +108,7 @@ Playwright tests. Static build for GitHub Pages.
   "Your program ran for a very long time, so we stopped it. Check that every loop can end."
 - Touch targets at least 44 px. Visible 2 px accent focus ring. Frame status always has
   a text label, never color alone.
-- Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices, the code
+- Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices, the Ollama popup's "Do not show again" (stepviz.ollamaPrompt.dismissed = "1"), the code
   panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme), the AI explanations choice (stepviz.ai.v1: on or off, "Not now" to the setup card, the model), Learn course progress (stepviz.learnts.v1 for TypeScript, stepviz.learnpy.v1 for Python: lessons finished, modules marked complete, quiz scores; the test in progress in stepviz.learnts.session.v1 / stepviz.learnpy.session.v1) and the Practice progress (ticks, bookmarks, opened questions, the last question and its language), stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
   score are never stored.)
 
@@ -1494,6 +1494,18 @@ Playwright tests. Static build for GitHub Pages.
   output box 5-12 lines then scrolls; call stack fits its frames (min 2, about 6 then scrolls; replaces the
   spec's 360 px); only the newest answer open, older ones fold to one line. Tests: tests/step-polish-app.spec.ts,
   tests/ask-markdown.spec.ts.
+- Install Ollama popup (OP1, owner 2026-12-06): src/components/OllamaPrompt.tsx, mounted once beside App
+  (every route). Desktop only (900 px+ and pointer: fine), once per page load, after load, unless the student
+  has typed or a program is showing; first GET /api/tags with a 2 s limit (src/ai/startupPrompt.ts): not shown
+  when Ollama answers with at least one model, nor after "Do not show again" + Close / Set up later / Escape
+  (stepviz.ollamaPrompt.dismissed = "1"; sessionStorage, then memory, when storage is blocked). Windows | macOS
+  | Linux tabs (the user's preselected, arrows work), the owner's steps with Copy on every command and the
+  real window.location.origin; Test connection reuses the guide's results, Connected adds "All set" and turns
+  AI on. AI settings: "Show the install popup on startup" (on clears the flag) and "Show the Ollama setup
+  guide again". This reverses "nothing is contacted until asked" for desktop visitors: the startup check calls
+  localhost on load (on the https site Chrome may ask about local network access). Automation
+  (navigator.webdriver) sees the popup only with window.__stepvizOllamaPromptTest = true, so the other tests
+  are unaffected. Tests: tests/ollama-prompt-app.spec.ts.
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

@@ -29,7 +29,7 @@ const STEP_TITLE: Record<StepId, string> = {
 };
 
 /** A command with a copy button; copying is announced through the guide's status line. */
-function Command({ command, label, announce }: { command: string; label: string; announce: (text: string) => void }) {
+export function Command({ command, label, announce }: { command: string; label: string; announce: (text: string) => void }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -53,8 +53,8 @@ function Command({ command, label, announce }: { command: string; label: string;
   );
 }
 
-/** What the last check found, in plain words. */
-function ResultBox({ result, model, hasOrigins, goTo, announce }: { result: CheckResult | null; model: string; hasOrigins: boolean; goTo: (s: StepId) => void; announce: (t: string) => void }) {
+/** What the last check found, in plain words (also used by the startup popup, src/components/OllamaPrompt.tsx). */
+export function ResultBox({ result, model, hasOrigins, goTo, announce }: { result: CheckResult | null; model: string; hasOrigins: boolean; goTo: (s: StepId) => void; announce: (t: string) => void }) {
   if (!result) return <p className="ai-result">Not checked yet.</p>;
   switch (result.kind) {
     case 'connected':

@@ -3,9 +3,11 @@
 // qwen2.5-coder:7b). The choices are this device's defaults (stepviz.ai.v1). A native modal <dialog>: focus stays
 // inside, Escape closes it, focus returns to the button that opened it.
 import { useEffect, useId, useRef } from 'react';
+import '../../components/OllamaPrompt.css';
 import { setAiSettings, useAiSettings } from '../../ai/settings';
 import { AI_MODELS, DEFAULT_CODE_MODEL, DEFAULT_MODEL } from '../../ai/config';
 import { useAi } from './AiPanel';
+import { dismissPrompt, notifyPromptChange, openOllamaPrompt, undismissPrompt, usePromptDismissed } from '../../ai/startupPrompt';
 
 export function AiSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -14,6 +16,7 @@ export function AiSettingsDialog({ open, onClose }: { open: boolean; onClose: ()
   const settings = useAiSettings();
   const ai = useAi();
   const installed = ai.installed();
+  const promptDismissed = usePromptDismissed();
 
   useEffect(() => {
     const d = ref.current;
@@ -72,6 +75,32 @@ export function AiSettingsDialog({ open, onClose }: { open: boolean; onClose: ()
           Recommended: {DEFAULT_CODE_MODEL}, better at code. {installed.some((m) => m === settings.codeModel || m.startsWith(`${settings.codeModel}-`)) ? '' : `It is not installed, so ${settings.model} writes code for now (ollama pull ${settings.codeModel} installs it).`}
         </span>
       </label>
+      <div className="ai-settings__startup">
+        <label className="ollama-prompt__check">
+          <input
+            type="checkbox"
+            checked={!promptDismissed}
+            onChange={(e) => {
+              if (e.target.checked) undismissPrompt();
+              else {
+                dismissPrompt();
+                notifyPromptChange();
+              }
+            }}
+          />
+          <span>Show the install popup on startup</span>
+        </label>
+        <button
+          type="button"
+          className="ai-link"
+          onClick={() => {
+            ref.current?.close();
+            window.setTimeout(openOllamaPrompt, 0);
+          }}
+        >
+          Show the Ollama setup guide again
+        </button>
+      </div>
       <div className="ai-guide__nav">
         <span className="ai-guide__spacer" />
         <button type="button" className="ai-btn ai-btn--primary" onClick={() => ref.current?.close()}>

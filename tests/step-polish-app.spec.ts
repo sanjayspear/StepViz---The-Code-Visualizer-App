@@ -205,10 +205,14 @@ test('polish: the AI line sits in the Ask header; the output box is 5 to 12 line
   const code = 'def f(n):\n    return n + 1\n\nfor i in range(20):\n    print(f(i))';
   await open(page, code, 'python', true);
   // the AI line shares one row with the title
-  const title = (await page.getByRole('heading', { name: 'Ask about this' }).boundingBox())!;
-  const models = (await page.locator('.ask-panel__models').boundingBox())!;
-  expect(Math.abs(models.y + models.height / 2 - (title.y + title.height / 2))).toBeLessThan(12);
-  expect(models.x).toBeGreaterThan(title.x + title.width);
+  await page.evaluate(() => document.fonts.ready);
+  await expect
+    .poll(async () => {
+      const title = (await page.getByRole('heading', { name: 'Ask about this' }).boundingBox())!;
+      const models = (await page.locator('.ask-panel__models').boundingBox())!;
+      return Math.abs(models.y + models.height / 2 - (title.y + title.height / 2)) < 12 && models.x > title.x + title.width;
+    })
+    .toBe(true);
   // output: at least 5 lines before anything prints, at most 12 lines of output, then it scrolls
   const out = page.locator('.output-box');
   expect((await out.boundingBox())!.height).toBeGreaterThanOrEqual(5 * 27);

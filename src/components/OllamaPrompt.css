@@ -1,0 +1,90 @@
+/* The "Install Ollama" popup (owner, 2026-12-06). Built on the setup guide's styles (src/screens/Step/AiPanel.css). */
+
+.ollama-prompt {
+  width: min(680px, calc(100vw - 32px));
+}
+
+/* dims the page without hiding it: the code stays readable around the popup */
+.ai-guide.ollama-prompt::backdrop {
+  background: rgb(23 23 43 / 30%);
+}
+
+.ollama-prompt .ai-guide__intro {
+  margin-bottom: 14px;
+}
+
+.ollama-prompt__steps {
+  margin: 12px 0 0;
+  padding-left: 22px;
+}
+
+.ollama-prompt__steps > li {
+  margin-top: 10px;
+}
+
+.ollama-prompt__steps > li > p {
+  margin: 0 0 4px;
+}
+
+.ollama-prompt__steps a {
+  color: var(--color-accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ollama-prompt__after,
+.ollama-prompt__note {
+  margin: 4px 0 0;
+  color: var(--color-text-small);
+  font-size: 14px;
+}
+
+.ollama-prompt__note {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.ollama-prompt__result {
+  margin-top: 8px;
+}
+
+.ollama-prompt__all-set {
+  margin: 0 0 6px;
+  color: var(--color-success-text);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.ollama-prompt__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.ollama-prompt__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding-right: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ollama-prompt__check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.ollama-prompt__check input:focus-visible,
+.ollama-prompt__steps a:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
