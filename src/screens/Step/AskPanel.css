@@ -291,8 +291,18 @@
 }
 
 .ask-card__badge--unchecked,
-.ask-card__badge--general {
+.ask-card__badge--general,
+.ask-card__badge--notrun {
   border: 1px dashed var(--color-accent);
+}
+
+.ask-card__badge--notrun {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.ask-card__convert {
+  margin-top: 8px;
 }
 
 .ask-card__footer {

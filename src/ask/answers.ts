@@ -100,6 +100,7 @@ export function builtInAnswer(intent: Intent, trace: Trace, index: number): Answ
       return { title: intent.symbol, sentences: [`${intent.symbol} means ${meaning}.`, ...(seen.length ? [`Your program uses it on line${seen.length > 1 ? 's' : ''} ${seen.join(', ')}.`] : [])], seen };
     }
     case 'code':
+    case 'convert':
     case 'general':
       return { sentences: [NEED_AI], setup: true, ...(intent.kind === 'general' && intent.suggest ? { suggest: intent.suggest } : {}) };
   }

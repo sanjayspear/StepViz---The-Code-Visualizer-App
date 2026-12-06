@@ -89,8 +89,8 @@ test('general questions: the question, the program as background and recent Q&A;
 test('code requests: the program is run in StepViz; one retry with the error; a second failure is marked, not hidden', async () => {
   const good = 'Here is a program.\n```javascript\nlet a = 0, b = 1;\nfor (let i = 0; i < 5; i++) { console.log(a); [a, b] = [b, a + b]; }\n```';
   const bad = 'Here.\n```javascript\nconsole.log(fib(5));\n```';
-  expect(extractCode(good, 'javascript')).toEqual({ code: 'let a = 0, b = 1;\nfor (let i = 0; i < 5; i++) { console.log(a); [a, b] = [b, a + b]; }', note: 'Here is a program.' });
-  const run = async (code: string) => {
+  expect(extractCode(good, 'javascript')).toEqual({ code: 'let a = 0, b = 1;\nfor (let i = 0; i < 5; i++) { console.log(a); [a, b] = [b, a + b]; }', note: 'Here is a program.', tag: 'javascript' });
+  const run = async (code: string, _lang?: string) => {
     const r = runJs(code, { maxSteps: 2000, maxSeconds: 5 });
     return r.status === 'ok' ? { ok: true as const, output: r.steps.at(-1)?.output ?? '' } : { ok: false as const, error: JSON.stringify(r).slice(0, 80) };
   };

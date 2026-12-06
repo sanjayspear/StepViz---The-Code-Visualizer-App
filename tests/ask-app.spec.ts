@@ -262,12 +262,13 @@ test('with Ollama: "write program to print fibonacci number" gives a program tha
   await askBox(page).fill('write program to print fibonacci number');
   await askBox(page).press('Enter');
   const card = cards(page).first();
-  await expect(card.locator('.ask-card__label')).toHaveText('Program · ran in StepViz without errors', { timeout: 20_000 });
+  await expect(card.locator('.ask-card__label')).toHaveText('JavaScript · ran in StepViz without errors', { timeout: 20_000 });
   await expect(card.locator('.ask-card__badge')).toHaveText('AI-written, not checked against your run');
   await expect(card).toContainText('Answered by qwen2.5-coder:7b.');
   // the first program failed in StepViz, so the model was asked once more with the error
   expect(asked).toHaveLength(2);
   expect(asked[1].messages.at(-1)!.content).toMatch(/^StepViz ran your program and it failed: .*fibb/);
+  expect(asked[0].messages.at(-1)!.content).toContain('Write the program in JavaScript. Do not use any other language.');
   expect(asked[0].model).toBe('qwen2.5-coder:7b');
   await card.getByRole('button', { name: 'Load into StepViz' }).click();
   await expect(page.locator('.cm-content')).toContainText('console.log(a);');
@@ -284,6 +285,44 @@ test('with Ollama: a program that still fails is shown, marked "Could not verify
   await expect(card.locator('.ask-card__label')).toHaveText('Could not verify, may contain errors', { timeout: 20_000 });
   await expect(card).toContainText('StepViz could not run it without errors');
   await expect(card.locator('.ask-card__badge')).not.toHaveText('AI-written, checked against your run');
+});
+
+const TS_PROGRAM = 'function add(a: number, b: number): number {\n  return a + b;\n}\nconsole.log(add(2, 3));';
+const JAVA_REVERSE = 'public class Main {\n  public static void main(String[] args) {\n    String s = "hello";\n    String r = new StringBuilder(s).reverse().toString();\n    System.out.println(r);\n  }\n}';
+
+test('with Ollama: "using java prgram" in a TypeScript editor gives a Java program, run by StepViz\'s Java runner; leaked [P] tags are gone', async ({ page }) => {
+  const asked = await fakeOllama(page, () => `[P]Here is a simple Java program that reverses a string. [P]This program uses a StringBuilder.\n\`\`\`java\n${JAVA_REVERSE}\n\`\`\``);
+  await open(page, TS_PROGRAM, 'typescript', true);
+  await askBox(page).fill('write program to print reverse a given string using java prgram');
+  await askBox(page).press('Enter');
+  const card = cards(page).first();
+  await expect(card.locator('.ask-card__label')).toHaveText('Java · ran in StepViz without errors', { timeout: 30_000 });
+  await expect(card).toContainText('Here is a simple Java program that reverses a string.');
+  await expect(card).not.toContainText('[P]');
+  await expect(card).not.toContainText('TypeScript');
+  expect(asked[0].messages.at(-1)!.content).toContain('Write the program in Java. Do not use any other language.');
+  await card.getByRole('button', { name: 'Load into StepViz' }).click();
+  await expect(page.locator('select').first()).toHaveValue('java');
+  await expect(page.locator('.cm-content')).toContainText('StringBuilder(s).reverse()');
+});
+
+test('with Ollama: a language StepViz cannot run (C#) is shown "not runnable", never run; Convert turns it into the editor\'s language', async ({ page }) => {
+  const cs = 'using System;\nclass Program {\n  static void Main() {\n    Console.WriteLine("olleh");\n  }\n}';
+  await fakeOllama(page, (m) => (m.at(-1)!.content.startsWith('Translate this C# program into TypeScript') ? `Here it is.\n\`\`\`typescript\n${TS_PROGRAM}\n\`\`\`` : `Here is a C# program.\n\`\`\`csharp\n${cs}\n\`\`\``));
+  await open(page, TS_PROGRAM, 'typescript', true);
+  await askBox(page).fill('write a program to reverse a string in C#');
+  await askBox(page).press('Enter');
+  const card = cards(page).first();
+  await expect(card.locator('.ask-card__label')).toHaveText('C#, not runnable in StepViz', { timeout: 20_000 });
+  await expect(card.locator('.ask-card__badge')).toHaveText('AI-written, not run');
+  await expect(card).toContainText('StepViz cannot run C#, so this program was not run or checked.');
+  await expect(card).not.toContainText('ran in StepViz');
+  await expect(card.getByRole('button', { name: 'Load into StepViz' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Copy' })).toBeVisible();
+  await card.getByRole('button', { name: 'Convert to TypeScript to visualize' }).click();
+  const converted = cards(page).first();
+  await expect(converted.locator('.ask-card__label')).toHaveText('TypeScript · ran in StepViz without errors', { timeout: 30_000 });
+  await expect(converted.getByRole('button', { name: 'Load into StepViz' })).toBeVisible();
 });
 
 test('with Ollama: a question about a variable is checked; an invented variable is rejected there, but not in a general answer', async ({ page }) => {

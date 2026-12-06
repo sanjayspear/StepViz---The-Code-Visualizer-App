@@ -1469,6 +1469,19 @@ Playwright tests. Static build for GitHub Pages.
   llama3.2:3b), one for code (recommended qwen2.5-coder:7b; llama is used when it is not installed); stored in
   stepviz.ai.v1 (model, codeModel; any well-formed model name). Still: only the question, the program and
   recent Q&A go to the local Ollama; a new question cancels; last 10 answers.
+- Code requests in the right language (AK3, owner 2026-12-06: "using java prgram" gave TypeScript, with raw
+  [P] tags). src/ask/codegen.ts: the language named in the question wins (typos and case: javva, pyhton, JS;
+  short names like c / go / rust / swift / ruby only with "in / using / ... program / code"), else the
+  editor's; the prompt says "Write the program in <language>. Do not use any other language." and leaves the
+  student's own program out unless the request is about it (its language had leaked into answers). The reply
+  must look like that language (fence tag + signs, e.g. Java's class / public static void main); otherwise one
+  stricter retry, then "May not be in the requested language" (not run). Runnable = StepViz's six languages
+  (Python, JavaScript, TypeScript, Java, C++, C: the owner's brief said only TypeScript / JavaScript / Python,
+  but StepViz runs Java, C++ and C too, so they keep running); anything else (C#, Go, Rust, Kotlin, Swift, PHP,
+  Ruby, SQL, Bash) is shown as "C#, not runnable in StepViz" with Copy, badge "AI-written, not run", never run,
+  plus "Convert to <editor language> to visualize" (translated, then checked and loadable). Every AI answer is
+  cleaned of leaked tags ([P], [/P], [BR], [CODE]...; never inside code fences); sentences naming another
+  language are dropped from a program's explanation. Tests: tests/ask-codegen.spec.ts, ask-app.
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import type { Trace } from '../../trace/types';
 import { routeQuestion, type AskMode, type Intent } from '../../ask/intent';
 import { builtInAnswer, MODE_QUESTION, type Answer } from '../../ask/answers';
-import { askForCode, askWithCheck, cleanGeneral, generalMessages, topicTag, type Background, type Chat, type CheckedKind, type DryRun } from '../../ask/ai';
+import { askForCode, convertCode, askWithCheck, cleanGeneral, generalMessages, topicTag, type Background, type Chat, type CheckedKind, type CodeResult, type DryRun } from '../../ask/ai';
+import { CODE_LANG_NAMES, isRunnable, type CodeLang } from '../../ask/codegen';
 import { lineFactsOf } from '../../ask/lineFacts';
 import { namesOf } from '../../ask/programFacts';
 import { conceptById } from '../../ask/glossary';
@@ -28,12 +29,14 @@ export const ASK_PLACEHOLDER = 'Ask about this line, your code, or anything else
 export const MAX_CARDS = 10;
 export const BADGE = {
   builtin: 'Built-in answer',
+  notrun: 'AI-written, not run',
   checked: 'AI-written, checked against your run',
   unchecked: 'AI-written, not checked against your run',
   general: 'AI-written, general answer',
 } as const;
 export const GENERAL_FOOTER = 'General answer from a small local model. It can be wrong, so double-check important facts.';
 export const CODE_UNVERIFIED = 'Could not verify, may contain errors';
+export const CODE_WRONG_LANGUAGE = 'May not be in the requested language';
 
 type Badge = keyof typeof BADGE;
 
@@ -45,8 +48,8 @@ export interface AskCard extends Answer {
   badge: Badge | null;
   /** the model's own text (general questions), shown with code blocks */
   rich?: string;
-  /** a program the model wrote, and whether it ran in StepViz */
-  program?: { code: string; verified: boolean; output?: string; error?: string };
+  /** a program the model wrote, its language, and what StepViz did with it */
+  program?: { code: string; lang: CodeLang; status: 'verified' | 'unverified' | 'not-runnable' | 'wrong-language'; output?: string; error?: string };
   /** the model that wrote the AI part */
   model?: string;
   /** an AI answer is being written */
@@ -84,6 +87,7 @@ function cacheFor(trace: Trace) {
 
 /** Run a program in StepViz's own sandbox (the Run button's runner), with no input. */
 async function dryRun(code: string, language: Trace['language']): Promise<DryRun> {
+  // (the runners exist for StepViz's own languages only; askForCode never calls this for others)
   try {
     const check = await checkSource(code, language);
     if (!check.ok) return { ok: false, error: `line ${check.line}: ${check.message}` };
@@ -96,6 +100,18 @@ async function dryRun(code: string, language: Trace['language']): Promise<DryRun
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'StepViz could not run it' };
   }
+}
+
+/** The card for a program the model wrote: what StepViz did with it, said plainly. */
+function programCard(r: CodeResult, model: string): Partial<AskCard> {
+  const name = CODE_LANG_NAMES[r.lang];
+  if (r.state === 'none') return { rich: r.reply || 'The model did not write a program. Try asking again.', model };
+  const note = r.note ? [r.note] : [];
+  const program = { code: r.code, lang: r.lang, status: r.state };
+  if (r.state === 'verified') return { sentences: [...note, `StepViz ran this ${name} program without errors${r.output.trim() ? '.' : ' (it printed nothing).'}`], program: { ...program, output: r.output }, model };
+  if (r.state === 'unverified') return { sentences: [...note, `StepViz could not run it without errors (${r.error}), even after asking the model to fix it.`], program: { ...program, error: r.error }, model };
+  if (r.state === 'not-runnable') return { sentences: [...note, `StepViz cannot run ${name}, so this program was not run or checked.`], program, badge: 'notrun', model };
+  return { sentences: [`The model did not write it in ${name}, even when asked again, so StepViz did not run it.`], program, badge: 'notrun', model };
 }
 
 /** How much of the screen the on-screen keyboard covers (phones), from the visual viewport. */
@@ -230,14 +246,10 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
       };
     } else if (aiReady && intent.kind === 'code') {
       Object.assign(card, { sentences: [], setup: false, badge: 'unchecked' });
-      job = async () => {
-        const r = await askForCode(intent.task, trace.language, bg, chat, (code) => dryRun(code, trace.language));
-        if (r.state === 'none') return { rich: r.reply || 'The model did not write a program. Try asking again.', model: codeModel };
-        const note = r.note ? [r.note] : [];
-        return r.state === 'verified'
-          ? { sentences: [...note, `StepViz ran it without errors${r.output.trim() ? '.' : ' (it printed nothing).'}`], program: { code: r.code, verified: true, output: r.output }, model: codeModel }
-          : { sentences: [...note, `StepViz could not run it without errors (${r.error}), even after asking the model to fix it.`], program: { code: r.code, verified: false, error: r.error }, model: codeModel };
-      };
+      job = async () => programCard(await askForCode(intent.task, trace.language, bg, chat, dryRun), codeModel);
+    } else if (aiReady && intent.kind === 'convert') {
+      Object.assign(card, { sentences: [], setup: false, badge: 'unchecked' });
+      job = async () => programCard(await convertCode(intent.code, intent.from, trace.language, chat, dryRun), codeModel);
     }
     if (job) card.pending = true;
     setCards((cs) => [card, ...cs].slice(0, MAX_CARDS));
@@ -262,6 +274,11 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
   };
 
   const ctx = () => ({ selected, lineCount, stepCount: trace.steps.length, names });
+  /** "Convert to Python to visualize": a program in a language StepViz does not run. */
+  const convert = (c: AskCard) => {
+    if (!c.program) return;
+    add(`Convert the ${CODE_LANG_NAMES[c.program.lang]} program to ${CODE_LANG_NAMES[trace.language]}`, { kind: 'convert', code: c.program.code, from: c.program.lang });
+  };
   const ask = (question: string) => add(question, routeQuestion(question, ctx()));
   const askMode = (mode: AskMode) => add(MODE_QUESTION[mode], selected === null ? { kind: 'need-line' } : { kind: 'program', target: { kind: 'line', line: selected, mode } });
   const askLine = (line: number) => add(`${MODE_QUESTION.explain} (line ${line})`, { kind: 'program', target: { kind: 'line', line, mode: 'explain' } });
@@ -352,6 +369,8 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
                 onLoadCode={onLoadCode}
                 onSetup={() => setGuide(true)}
                 onRegenerate={() => add(c.question, c.intent, { regenerate: true })}
+                onConvert={() => convert(c)}
+                editorLanguage={trace.language}
                 onConcept={(id) => {
                   const concept = conceptById(id);
                   if (concept) add(`What is ${concept.title}?`, { kind: 'concept', id });
@@ -475,7 +494,9 @@ function Rich({ text, language }: { text: string; language: string }) {
   return <div className="ask-card__text">{parts}</div>;
 }
 
-function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConcept, onRegenerate }: {
+function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConcept, onRegenerate, onConvert, editorLanguage }: {
+  onConvert: () => void;
+  editorLanguage: Trace['language'];
   card: AskCard;
   trace: Trace;
   phone: boolean;
@@ -517,16 +538,24 @@ function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConce
       )}
       {card.pending && (
         <p className="ask-card__pending">
-          {card.intent.kind === 'code' ? 'Writing the program, then running it in StepViz to check it…' : card.sentences.length || card.title ? 'Writing an AI version…' : 'Writing an answer…'}
+          {card.intent.kind === 'code' || card.intent.kind === 'convert' ? 'Writing the program, then checking it…' : card.sentences.length || card.title ? 'Writing an AI version…' : 'Writing an answer…'}
         </p>
       )}
       {card.program && (
         <figure className="ask-card__example ask-card__program code-area">
-          <figcaption className="ask-card__label">{card.program.verified ? 'Program · ran in StepViz without errors' : <span className="ask-card__warn">{CODE_UNVERIFIED}</span>}</figcaption>
-          <CodeBlock code={card.program.code} language={trace.language} label="The program" />
+          <figcaption className="ask-card__label">
+            {card.program.status === 'verified' ? (
+              `${CODE_LANG_NAMES[card.program.lang]} · ran in StepViz without errors`
+            ) : card.program.status === 'not-runnable' ? (
+              `${CODE_LANG_NAMES[card.program.lang]}, not runnable in StepViz`
+            ) : (
+              <span className="ask-card__warn">{card.program.status === 'wrong-language' ? CODE_WRONG_LANGUAGE : CODE_UNVERIFIED}</span>
+            )}
+          </figcaption>
+          <CodeBlock code={card.program.code} language={card.program.lang} label={`The ${CODE_LANG_NAMES[card.program.lang]} program`} />
           <div className="ask-card__actions">
-            {onLoadCode && (
-              <button type="button" className="ai-btn ai-btn--small" onClick={() => onLoadCode(card.program!.code, trace.language)}>
+            {onLoadCode && isRunnable(card.program.lang) && (card.program.status === 'verified' || card.program.status === 'unverified') && (
+              <button type="button" className="ai-btn ai-btn--small" onClick={() => onLoadCode(card.program!.code, card.program!.lang as Trace['language'])}>
                 Load into StepViz
               </button>
             )}
@@ -535,6 +564,11 @@ function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConce
             </button>
           </div>
         </figure>
+      )}
+      {card.program?.status === 'not-runnable' && !phone && (
+        <button type="button" className="ai-btn ai-btn--small ask-card__convert" onClick={onConvert}>
+          Convert to {CODE_LANG_NAMES[editorLanguage]} to visualize
+        </button>
       )}
       {(card.example || card.analogy) && (
         <>

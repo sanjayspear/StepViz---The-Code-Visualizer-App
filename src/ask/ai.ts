@@ -10,6 +10,7 @@ import type { ChatMessage } from '../ai/prompt';
 import { sentencesIn } from '../ai/validate';
 import type { LineFacts } from './lineFacts';
 import type { AskMode } from './intent';
+import { CODE_LANG_NAMES, FENCE_TAGS, explanationFor, isRunnable, languageIn, looksLike, sanitizeAnswer, type CodeLang } from './codegen';
 
 export type CheckedKind = { kind: 'line'; mode: AskMode; facts: LineFacts } | { kind: 'program' };
 
@@ -178,9 +179,9 @@ export function generalMessages(question: string, bg: Background): ChatMessage[]
   return [{ role: 'system', content: GENERAL_SYSTEM }, ...backgroundMessages(bg), { role: 'user', content: question }];
 }
 
-/** The model's plain-text answer, trimmed (without its [P] / [G] tag); null if empty. */
+/** The model's plain-text answer without its [P] / [G] tag and any other leaked tags; null if empty. */
 export function cleanGeneral(reply: string): string | null {
-  const t = reply.replace(/\r/g, '').trim().replace(/^\[(P|G)\]\s*/i, '');
+  const t = sanitizeAnswer(reply.replace(/\r/g, '').trim().replace(/^\[(P|G)\]\s*/i, ''));
   return t ? t.slice(0, 4000) : null;
 }
 
@@ -190,69 +191,110 @@ export function topicTag(reply: string): 'programming' | 'other' | null {
   return m ? (m[1].toUpperCase() === 'P' ? 'programming' : 'other') : null;
 }
 
-// ---- code requests (run in StepViz to check them) --------------------------------------------------------------
+// ---- code requests (run in StepViz when StepViz can run that language) --------------------------------------
 
-const FENCE_LANG: Record<Trace['language'], string[]> = {
-  python: ['python', 'py'],
-  javascript: ['javascript', 'js'],
-  typescript: ['typescript', 'ts'],
-  java: ['java'],
-  cpp: ['cpp', 'c++', 'cc'],
-  c: ['c'],
-};
+export type DryRun = { ok: true; output: string } | { ok: false; error: string };
+export type Runner = (code: string, language: Trace['language']) => Promise<DryRun>;
 
-export function codeMessages(task: string, language: Trace['language'], bg: Background): ChatMessage[] {
-  const name = LANGUAGE_NAMES[language];
-  const shape =
-    language === 'java'
-      ? ' Put it in public class Main with a public static void main(String[] args) method.'
-      : language === 'cpp' || language === 'c'
-        ? ' Include the headers it needs and an int main() that returns 0.'
-        : '';
+export type CodeResult =
+  /** ran in StepViz without errors */
+  | { state: 'verified'; lang: CodeLang; code: string; note: string; output: string }
+  /** a StepViz language, but it still failed after one retry with the error */
+  | { state: 'unverified'; lang: CodeLang; code: string; note: string; error: string }
+  /** a language StepViz does not run: shown, never run */
+  | { state: 'not-runnable'; lang: CodeLang; code: string; note: string }
+  /** still not in the requested language after one stricter retry: shown, not run */
+  | { state: 'wrong-language'; lang: CodeLang; code: string; note: string }
+  | { state: 'none'; lang: CodeLang; reply: string };
+
+const CODE_SYSTEM = `You are a friendly programming teacher inside StepViz, an app where beginners step through their code.
+When asked for a program, write one complete, runnable program for a beginner.
+- Do not read any input from the user: put example values in the code. Print the results.
+- Reply with one or two short plain sentences that describe the program, then the whole program in one fenced code block marked with its language.
+- No other formatting: no tags, no headings, no lists.`;
+
+function shapeFor(lang: CodeLang): string {
+  if (lang === 'java') return ' Put everything in public class Main with a public static void main(String[] args) method.';
+  if (lang === 'cpp' || lang === 'c') return ' Include the headers it needs and an int main() that returns 0.';
+  if (lang === 'go') return ' Use package main and func main().';
+  if (lang === 'csharp') return ' Use a static void Main method.';
+  return '';
+}
+
+/** "Write the program in Java. Do not use any other language." with the student's request. */
+export function codeMessages(task: string, lang: CodeLang, bg: Background): ChatMessage[] {
+  const name = CODE_LANG_NAMES[lang];
+  const about = /\b(my|this|the)\s+(code|program)\b/i.test(task);
+  const history: ChatMessage[] = bg.history.slice(-3).flatMap((h) => [
+    { role: 'user' as const, content: h.question },
+    { role: 'assistant' as const, content: h.answer },
+  ]);
+  // the student's own program only when the request is about it (its language must not leak into the answer)
+  const program: ChatMessage[] = about
+    ? [
+        { role: 'user', content: `Background (it may be in another language; do not copy its language): the student's ${LANGUAGE_NAMES[bg.language]} program:\n\`\`\`${bg.language}\n${bg.source.slice(0, 6000)}\n\`\`\`` },
+        { role: 'assistant', content: 'Thanks.' },
+      ]
+    : [];
   return [
-    { role: 'system', content: `${GENERAL_SYSTEM}\nWhen asked for code: write one complete, runnable ${name} program for a beginner.${shape} Do not read any input from the user: put example values in the code. Print the results. Reply with one or two short sentences, then the whole program in one \`\`\`${FENCE_LANG[language][0]} code block.` },
-    ...backgroundMessages(bg),
-    { role: 'user', content: `${task}\n(Write it in ${name}.)` },
+    { role: 'system', content: CODE_SYSTEM },
+    ...program,
+    ...history,
+    { role: 'user', content: `${task}\n\nWrite the program in ${name}. Do not use any other language.${shapeFor(lang)} Mark the code block as \`\`\`${FENCE_TAGS[lang][0]}.` },
   ];
 }
 
-/** The program in the model's reply: the first fenced block (preferring one marked with the language). */
-export function extractCode(reply: string, language: Trace['language']): { code: string; note: string } | null {
-  const blocks = [...reply.matchAll(/```([\w+#-]*)[^\n]*\n([\s\S]*?)```/g)].map((m) => ({ lang: m[1].toLowerCase(), code: m[2].replace(/\s+$/, '') }));
-  if (!blocks.length) return null;
-  const pick = blocks.find((b) => FENCE_LANG[language].includes(b.lang)) ?? blocks[0];
-  const note = reply.replace(/```[\s\S]*?```/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
-  return pick.code.trim() ? { code: pick.code, note } : null;
+/** The program in the model's reply: the block marked with the language, else the first block. */
+export function extractCode(reply: string, lang: CodeLang): { code: string; note: string; tag: string } | null {
+  const text = sanitizeAnswer(reply);
+  const blocks = [...text.matchAll(/```([\w+#-]*)[^\n]*\n([\s\S]*?)(?:```|$)/g)].map((m) => ({ tag: m[1].toLowerCase(), code: m[2].replace(/\s+$/, '') }));
+  if (!blocks.length || !blocks.some((b) => b.code.trim())) return null;
+  const pick = blocks.find((b) => FENCE_TAGS[lang].includes(b.tag) && b.code.trim()) ?? blocks.find((b) => b.code.trim())!;
+  const note = text.replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400);
+  return { code: pick.code, note: explanationFor(note, lang), tag: pick.tag };
 }
 
-export type DryRun = { ok: true; output: string } | { ok: false; error: string };
-
-export type CodeResult =
-  | { state: 'verified'; code: string; note: string; output: string }
-  | { state: 'unverified'; code: string; note: string; error: string }
-  | { state: 'none'; reply: string };
-
-/** Ask for a program, run it in StepViz, and on an error ask once more with the error. */
-export async function askForCode(task: string, language: Trace['language'], bg: Background, chat: Chat, run: (code: string) => Promise<DryRun>): Promise<CodeResult> {
-  const messages = codeMessages(task, language, bg);
-  const first = await chat(messages, 1, { json: false });
-  const a = extractCode(first, language);
-  let lastError = 'the answer had no code block';
-  if (a) {
-    const r = await run(a.code);
-    if (r.ok) return { state: 'verified', code: a.code, note: a.note, output: r.output };
-    lastError = r.error;
+/** Write (or translate) a program in `lang`: check the language, run it when StepViz can, one retry each. */
+async function writeProgram(messages: ChatMessage[], lang: CodeLang, chat: Chat, run: Runner): Promise<CodeResult> {
+  const name = CODE_LANG_NAMES[lang];
+  let convo = messages;
+  let reply = await chat(convo, 1, { json: false });
+  let got = extractCode(reply, lang);
+  if (!got || !looksLike(got.code, lang, got.tag)) {
+    // stricter, once
+    convo = [...convo, { role: 'assistant', content: reply }, { role: 'user', content: got ? `That program is not in ${name}. Write the whole program again in ${name} only, in one \`\`\`${FENCE_TAGS[lang][0]} code block. Do not use any other language.` : `Please reply with the whole program in one \`\`\`${FENCE_TAGS[lang][0]} code block, in ${name}.` }];
+    reply = await chat(convo, 2, { json: false });
+    const again = extractCode(reply, lang);
+    if (again) got = again;
+    if (!got) return { state: 'none', lang, reply: sanitizeAnswer(reply) };
+    if (!looksLike(got.code, lang, got.tag)) return { state: 'wrong-language', lang, code: got.code, note: got.note };
   }
-  const retry = a
-    ? `StepViz ran your program and it failed: ${lastError}. Fix it and reply with the whole corrected program in one code block.`
-    : `Please reply with the whole program in one \`\`\`${FENCE_LANG[language][0]} code block.`;
-  const second = await chat([...messages, { role: 'assistant', content: first }, { role: 'user', content: retry }], 2, { json: false });
-  const b = extractCode(second, language) ?? a;
-  if (!b) return { state: 'none', reply: cleanGeneral(second) ?? cleanGeneral(first) ?? '' };
-  if (b !== a) {
-    const r = await run(b.code);
-    if (r.ok) return { state: 'verified', code: b.code, note: b.note || a?.note || '', output: r.output };
-    lastError = r.error;
+  if (!isRunnable(lang)) return { state: 'not-runnable', lang, code: got.code, note: got.note };
+  const r = await run(got.code, lang);
+  if (r.ok) return { state: 'verified', lang, code: got.code, note: got.note, output: r.output };
+  // once more, with the error
+  convo = [...convo, { role: 'assistant', content: reply }, { role: 'user', content: `StepViz ran your program and it failed: ${r.error}. Fix it and reply with the whole corrected ${name} program in one code block.` }];
+  const fixedReply = await chat(convo, 2, { json: false });
+  const fixed = extractCode(fixedReply, lang);
+  if (fixed && looksLike(fixed.code, lang, fixed.tag)) {
+    const r2 = await run(fixed.code, lang);
+    if (r2.ok) return { state: 'verified', lang, code: fixed.code, note: fixed.note || got.note, output: r2.output };
+    return { state: 'unverified', lang, code: fixed.code, note: fixed.note || got.note, error: r2.error };
   }
-  return { state: 'unverified', code: b.code, note: b.note || a?.note || '', error: lastError };
+  return { state: 'unverified', lang, code: got.code, note: got.note, error: r.error };
+}
+
+/** A code request: the language named in it, else the editor's (`editorLang`). */
+export async function askForCode(task: string, editorLang: Trace['language'], bg: Background, chat: Chat, run: Runner): Promise<CodeResult> {
+  const lang = languageIn(task) ?? editorLang;
+  return writeProgram(codeMessages(task, lang, bg), lang, chat, run);
+}
+
+/** "Convert to Python to visualize": translate a program into a language StepViz runs, then check it the same way. */
+export async function convertCode(code: string, from: CodeLang, to: Trace['language'], chat: Chat, run: Runner): Promise<CodeResult> {
+  const messages: ChatMessage[] = [
+    { role: 'system', content: CODE_SYSTEM },
+    { role: 'user', content: `Translate this ${CODE_LANG_NAMES[from]} program into ${CODE_LANG_NAMES[to]}, keeping what it does and prints:\n\`\`\`${FENCE_TAGS[from][0]}\n${code}\n\`\`\`\n\nWrite the program in ${CODE_LANG_NAMES[to]}. Do not use any other language.${shapeFor(to)} Mark the code block as \`\`\`${FENCE_TAGS[to][0]}.` },
+  ];
+  return writeProgram(messages, to, chat, run);
 }

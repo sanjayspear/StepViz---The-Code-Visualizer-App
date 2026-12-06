@@ -31,6 +31,8 @@ export type Intent =
   | { kind: 'symbol'; symbol: string; id?: string }
   /** "write a program to ..." */
   | { kind: 'code'; task: string }
+  /** "Convert to Python to visualize" on a program in a language StepViz does not run */
+  | { kind: 'convert'; code: string; from: import('./codegen').CodeLang }
   /** b) programming (or c) anything else); `suggest` = glossary near misses, for when AI is off */
   | { kind: 'general'; topic: 'programming' | 'other'; suggest?: string[] };
 
@@ -66,7 +68,7 @@ const THIS_STEP = /\b(this|current|that)\s+step\b/i;
 /** asking for a change (fix, improve...): general (b) with the program as background, never checked */
 const CHANGE = /\b(improve|improvement|better|faster|slower|optimi[sz]e|refactor|clean\s*up|simplif(y|ier)|rewrite|fix|bugs?|wrong|correct|mistakes?|best practice|shorter|readab(le|ility)|style|alternative|instead)\b/i;
 const CODE_REQUEST = [
-  /\b(write|create|make|generate|build|implement|code|give me|show me|need|want)\b[^?.]*\b(program|code|function|script|snippet|class|method|algorithm|example)\b/i,
+  /\b(write|create|make|generate|build|implement|code|give me|show me|need|want)\b[^?.]*\b(program|prgram|progam|programme|code|function|script|snippet|class|method|algorithm|example)\b/i,
   /^(write|implement|code|program)\b/i,
 ];
 // words that make a question a programming one (badge "not checked against your run" vs "general answer")
