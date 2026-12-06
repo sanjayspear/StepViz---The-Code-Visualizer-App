@@ -2,6 +2,7 @@
 // programming concept. Works without Ollama (built-in answers); with Ollama, AI answers are checked first.
 import { test, expect, type Page } from '@playwright/test';
 import { REVERSE_DESTRUCTURE } from './ai/programs';
+import { audit } from './learn/audit';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -224,4 +225,66 @@ test('with Ollama: a concept the glossary does not know gets a checked AI answer
   await askBox(page).press('Enter');
   await expect(cards(page).first()).toContainText('Memoization means saving answers');
   await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('AI-written, checked against your run');
+});
+
+// ---- accessibility and phones ------------------------------------------------------------------------------
+
+test('desktop: the panel is labelled, reachable by keyboard, announces answers, and passes the audit', async ({ page }) => {
+  await open(page, REVERSE_DESTRUCTURE);
+  await expect(page.getByRole('region', { name: 'Ask about this' })).toBeVisible();
+  // pick a line by keyboard, then Tab on to the chip and press it
+  await page.getByRole('listbox', { name: 'Code lines: pick one to ask about it' }).getByRole('option').first().focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Explain this line (line 7)' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: /^Answer: Line 7/ })).toHaveCount(1);
+  // the question box by keyboard
+  await askBox(page).focus();
+  await page.keyboard.type('what is a regex?');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: /^Answer: Regular expression/ })).toHaveCount(1);
+  await audit(page, 'Ask panel with answers', false);
+});
+
+test('phone: tap a line, the chip opens the bottom sheet with the answer; the sheet sits above the controls and closes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, REVERSE_DESTRUCTURE);
+  await expect(page.locator('.ask-panel:not(.ask-sheet)')).toHaveCount(0);
+  const askButton = page.getByRole('button', { name: 'Ask', exact: true });
+  await expect(askButton).toBeVisible();
+  await line(page, 7).click();
+  const chip = page.locator('.ask-launcher').getByRole('button', { name: 'Explain this line (line 7)' });
+  await expect(chip).toBeVisible();
+  // the chip and the Ask button sit just above the controls bar, inside the screen
+  const bar = (await page.locator('.controls-card').boundingBox())!;
+  const c = (await chip.boundingBox())!;
+  expect(c.y + c.height).toBeLessThanOrEqual(bar.y);
+  expect(c.height).toBeGreaterThanOrEqual(44);
+  await chip.click();
+  const sheet = page.getByRole('region', { name: 'Ask about this' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.ask-card').first()).toContainText('Line 7 asks whether arr[left] does not contain one letter');
+  await expect(askBox(page)).toBeFocused();
+  const box = (await sheet.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(844 + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await audit(page, 'Ask sheet on a phone', true);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Ask (1)' })).toBeFocused();
+});
+
+test('phone: with the on-screen keyboard open, the sheet moves above it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, REVERSE_DESTRUCTURE);
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  // a stand-in keyboard: the visual viewport shrinks by 300 px
+  await page.evaluate(() => {
+    const vv = window.visualViewport!;
+    Object.defineProperty(vv, 'height', { configurable: true, get: () => window.innerHeight - 300 });
+    vv.dispatchEvent(new Event('resize'));
+  });
+  const box = (await page.locator('.ask-sheet').boundingBox())!;
+  expect(Math.round(box.y + box.height)).toBe(844 - 300);
 });

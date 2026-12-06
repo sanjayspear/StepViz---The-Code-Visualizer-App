@@ -49,6 +49,24 @@ interface Props {
 
 let nextId = 1;
 
+/** How much of the screen the on-screen keyboard covers (phones), from the visual viewport. */
+function useKeyboardInset(on: boolean): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!on || !vv) return;
+    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, [on]);
+  return inset;
+}
+
 /** AI answers already checked, per program: key = what was asked (line, step, question). */
 const cache = new WeakMap<Trace, Map<string, { state: 'done'; answer: string } | { state: 'rejected' }>>();
 function cacheFor(trace: Trace) {
@@ -64,6 +82,22 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
   const [text, setText] = useState('');
   const [guide, setGuide] = useState(false);
   const [announce, setAnnounce] = useState('');
+  const [sheet, setSheet] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const kb = useKeyboardInset(phone);
+  const openSheet = () => {
+    setSheet(true);
+    // after it is shown: the question box (the on-screen keyboard opens over the page, the sheet moves above it)
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  };
+  const closeSheet = () => {
+    setSheet(false);
+    window.setTimeout(() => launcherRef.current?.focus(), 0);
+  };
+  useEffect(() => {
+    if (!phone) setSheet(false);
+  }, [phone]);
   const lineCount = trace.source.split('\n').length;
   const ai = useAi();
   const settings = useAiSettings();
@@ -172,17 +206,19 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
     setText('');
   };
 
-  return (
-    <section className="ask-panel" aria-labelledby="ask-title">
-      <h2 id="ask-title" className="ask-panel__title">
-        Ask about this
-      </h2>
+  const content = (
+    <>
+      {!phone && (
+        <h2 id="ask-title" className="ask-panel__title">
+          Ask about this
+        </h2>
+      )}
       <p className="ask-panel__hint">{selected !== null ? `Line ${selected} is picked: ask about it, or about any concept.` : 'Click a line in the code to ask about it, or ask about any concept.'}</p>
       <form className="ask-panel__form" onSubmit={submit}>
         <label className="visually-hidden" htmlFor="ask-input">
           Your question
         </label>
-        <input id="ask-input" className="ask-panel__input" type="text" value={text} maxLength={200} autoComplete="off" placeholder={ASK_PLACEHOLDER} onChange={(e) => setText(e.target.value)} />
+        <input ref={inputRef} id="ask-input" className="ask-panel__input" type="text" value={text} maxLength={200} autoComplete="off" placeholder={ASK_PLACEHOLDER} onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="ai-btn ai-btn--primary">
           Ask
         </button>
@@ -230,7 +266,64 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
         </>
       )}
       {!phone && <AiGuide open={guide} onClose={() => setGuide(false)} />}
-    </section>
+    </>
+  );
+
+  if (!phone)
+    return (
+      <section className="ask-panel" aria-labelledby="ask-title">
+        {content}
+      </section>
+    );
+
+  // Phones: a bottom sheet, opened from the "Ask" button (or the "Explain this line" chip) above the controls;
+  // it sits above the on-screen keyboard while typing.
+  return (
+    <>
+      {!sheet && (
+        <div className="ask-launcher" style={{ ['--kb' as string]: `${kb}px` }}>
+          {selected !== null && (
+            <button type="button" className="line-chip line-chip--phone" aria-label={`Explain this line (line ${selected})`} onClick={() => {
+              openSheet();
+              add(`${MODE_QUESTION.explain} (line ${selected})`, { kind: 'line', line: selected, mode: 'explain' });
+            }}>
+              Explain this line
+            </button>
+          )}
+          <button ref={launcherRef} type="button" className="ai-btn ai-btn--primary ask-launcher__open" aria-expanded={false} aria-controls="ask-sheet" onClick={openSheet}>
+            Ask{cards.length ? ` (${cards.length})` : ''}
+          </button>
+        </div>
+      )}
+      <section
+        id="ask-sheet"
+        className="ask-panel ask-sheet"
+        aria-labelledby="ask-title"
+        hidden={!sheet}
+        style={{ ['--kb' as string]: `${kb}px` }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            closeSheet();
+          }
+        }}
+      >
+        <div className="ask-sheet__head">
+          <h2 id="ask-title" className="ask-panel__title">
+            Ask about this
+          </h2>
+          {selected !== null && (
+            <button type="button" className="line-chip line-chip--inline" aria-label={`Explain this line (line ${selected})`} onClick={() => add(`${MODE_QUESTION.explain} (line ${selected})`, { kind: 'line', line: selected, mode: 'explain' })}>
+              Explain this line
+            </button>
+          )}
+          <button type="button" className="ask-sheet__close icon-btn" aria-label="Close Ask" onClick={closeSheet}>
+            ×
+          </button>
+        </div>
+        {content}
+      </section>
+    </>
   );
 }
 

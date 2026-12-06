@@ -1240,10 +1240,11 @@
 }
 
 .code-line--selected .code-line__text {
+  /* a block (not flex), so the line keeps its spaces; as tall as the row */
   align-self: stretch;
-  display: flex;
-  align-items: center;
+  display: block;
   flex: 1;
+  line-height: var(--row-h);
   background: var(--color-selected-line);
   box-shadow: inset 4px 0 0 var(--color-selected-bar);
 }

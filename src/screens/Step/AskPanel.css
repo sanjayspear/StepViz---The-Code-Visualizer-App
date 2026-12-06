@@ -179,3 +179,98 @@
   gap: 8px;
   margin-top: 8px;
 }
+
+/* ---- phones: a bottom sheet ---- */
+
+.ask-launcher {
+  position: fixed;
+  right: 12px;
+  bottom: max(calc(var(--bottom-bar-h, 102px) + 10px + env(safe-area-inset-bottom, 0px)), calc(var(--kb, 0px) + 10px));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ask-launcher__open {
+  box-shadow: 0 4px 14px rgb(23 23 43 / 0.25);
+}
+
+/* (more specific than the code panel's chip, which is placed beside the picked line) */
+.ask-launcher .line-chip--phone,
+.ask-sheet .line-chip--inline {
+  position: static;
+  white-space: nowrap;
+}
+
+.ask-launcher .line-chip--phone {
+  box-shadow: 0 4px 14px rgb(23 23 43 / 0.25);
+}
+
+.ask-sheet .line-chip--inline {
+  margin-left: auto;
+  box-shadow: none;
+}
+
+.ask-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--kb, 0px);
+  z-index: 30;
+  max-height: min(75vh, calc(100dvh - var(--kb, 0px) - 56px));
+  margin: 0;
+  padding: 0 var(--step-page-padding, 16px) calc(16px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -6px 24px rgb(23 23 43 / 0.25);
+}
+
+.ask-sheet[hidden] {
+  display: none;
+}
+
+.ask-sheet__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -4px 4px;
+  padding: 10px 4px 6px;
+  background: var(--color-surface);
+}
+
+.ask-sheet__close {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.line-chip--inline + .ask-sheet__close {
+  margin-left: 0;
+}
+
+.ask-sheet__close:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ask-sheet .ask-cards {
+  max-height: none;
+  overflow: visible;
+}
+
+@media (max-width: 899px) {
+  /* room for the Ask button above the controls bar */
+  .step-main:has(.ask-launcher, .ask-sheet) {
+    padding-bottom: calc(var(--bottom-bar-h) + 76px);
+  }
+}
