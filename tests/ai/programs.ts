@@ -101,3 +101,25 @@ while (low <= high) {
   }
 }
 console.log(at);`;
+
+/** The owner's "Ask about this" check (2026-12-06): reverseString with the regex if on line 7 and a destructuring swap on line 12. */
+export const REVERSE_DESTRUCTURE = `function reverseString(s) {
+  const arr = s.split('');
+  let left = 0;
+  let right = arr.length - 1;
+
+  while (left < right) {
+    if (!/[a-zA-Z]/.test(arr[left])) {
+      left++;
+    } else if (!/[a-zA-Z]/.test(arr[right])) {
+      right--;
+    } else {
+      [arr[left], arr[right]] = [arr[right], arr[left]];
+      left++;
+      right--;
+    }
+  }
+  return arr.join('');
+}
+
+console.log(reverseString("a@b#c$d"));`;

@@ -66,10 +66,10 @@ function isTyping(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-/** Controls where Space has its own meaning (press the button, open the select…). */
+/** Controls where Space has its own meaning (press the button, open the select, pick a code line…). */
 function isControl(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return isTyping(target) || target.closest('button, a[href], [role="button"]') !== null;
+  return isTyping(target) || target.closest('button, a[href], [role="button"], [role="option"]') !== null;
 }
 
 export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: Props) {
@@ -93,6 +93,16 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   // Long lines scroll sideways; a fade at the right edge while there is more.
   const codeLinesRef = useRef<HTMLDivElement>(null);
   const moreRight = useMoreRight(codeLinesRef, [trace, panel.mode]);
+  // Ask about this (owner, 2026-12-06): the line picked in the code (1-based), kept while stepping, cleared on
+  // Restart and for a new program; and the line that has keyboard focus in the code list.
+  const [selected, setSelected] = useState<number | null>(null);
+  const [focusLine, setFocusLine] = useState(1);
+  const [, setAskRequest] = useState<{ line: number; mode: 'explain' | 'skipped' | 'symbol'; n: number } | null>(null);
+  const lineRefs = useRef<(HTMLLIElement | null)[]>([]);
+  useEffect(() => {
+    setSelected(null);
+    setFocusLine(1);
+  }, [trace]);
 
   const step = trace.steps[pb.index];
   const listView = trace.listView;
@@ -212,6 +222,38 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   useEffect(() => {
     setMenuOpen(false);
   }, [phone]);
+
+  /** Pick a line (or drop it when it is picked already). */
+  const toggleLine = (line: number) => {
+    setFocusLine(line);
+    setSelected((cur) => (cur === line ? null : line));
+  };
+  const restart = () => {
+    pb.restart();
+    setSelected(null);
+  };
+  /** The code list's keys: Up / Down / Home / End move between lines, Enter or Space picks one. */
+  const onLinesKey = (e: React.KeyboardEvent) => {
+    const move = (line: number) => {
+      e.preventDefault();
+      const to = Math.max(1, Math.min(lines.length, line));
+      setFocusLine(to);
+      lineRefs.current[to - 1]?.focus();
+    };
+    if (e.key === 'ArrowDown') move(focusLine + 1);
+    else if (e.key === 'ArrowUp') move(focusLine - 1);
+    else if (e.key === 'Home') move(1);
+    else if (e.key === 'End') move(lines.length);
+    else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleLine(focusLine);
+    }
+  };
+  const picking = question?.kind === 'line';
+  /** Ask about a line (the Ask panel answers it). */
+  const askLine = (line: number, mode: 'explain' | 'skipped' | 'symbol') => {
+    setAskRequest({ line, mode, n: Date.now() });
+  };
 
   const skipButton = listView && (
     <button
@@ -344,21 +386,41 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
             <div className={`code-scroll${moreRight ? ' code-scroll--more' : ''}`}>
             <div
               ref={codeLinesRef}
-              className={`code-lines${question?.kind === 'line' ? ' code-lines--pick' : ''}`}
+              className={`code-lines${picking ? ' code-lines--pick' : ''}`}
               style={{ ['--active-index' as string]: step.line - 1 }}
             >
               {/* Long lines scroll sideways: the highlight spans the widest line, numbers stay put. */}
               <div className="code-lines__inner">
               <div className="code-lines__highlight" aria-hidden="true" />
-              <ol className="code-lines__list">
+              <ol
+                className="code-lines__list"
+                {...(picking
+                  ? {}
+                  : { role: 'listbox', 'aria-label': 'Code lines: pick one to ask about it', onKeyDown: onLinesKey })}
+              >
                 {lines.map((text, i) => (
                   <li
                     key={i}
-                    className={`code-line${i === step.line - 1 ? ' code-line--active' : ''}`}
+                    ref={(el) => {
+                      lineRefs.current[i] = el;
+                    }}
+                    className={`code-line${i === step.line - 1 ? ' code-line--active' : ''}${!picking && selected === i + 1 ? ' code-line--selected' : ''}`}
                     aria-current={i === step.line - 1 ? 'step' : undefined}
                     data-line={i + 1}
+                    {...(picking
+                      ? {}
+                      : {
+                          role: 'option',
+                          'aria-selected': selected === i + 1,
+                          tabIndex: focusLine === i + 1 ? 0 : -1,
+                          onClick: () => {
+                            // (dragging to copy code does not pick the line)
+                            if (window.getSelection()?.toString()) return;
+                            toggleLine(i + 1);
+                          },
+                        })}
                   >
-                    {question?.kind === 'line' ? (
+                    {picking ? (
                       <button type="button" className="code-line__pick" onClick={() => answer(i + 1)} aria-label={`Line ${i + 1}: ${text.trim() || 'blank'}`}>
                         <span className="code-line__num">{i + 1}</span>
                         <span className="code-line__text">{colored(tokens[i])}</span>
@@ -367,6 +429,8 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                       <>
                         <span className="code-line__num">{i + 1}</span>
                         <span className="code-line__text">{colored(tokens[i])}</span>
+                        {selected === i + 1 && <span className="visually-hidden"> (Selected)</span>}
+                        {i === step.line - 1 && <span className="visually-hidden"> (Running now)</span>}
                       </>
                     )}
                   </li>
@@ -374,6 +438,16 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
               </ol>
               </div>
             </div>
+            {selected !== null && !picking && !phone && (
+              <button
+                type="button"
+                className="line-chip"
+                style={{ ['--chip-index' as string]: selected - 1 }}
+                onClick={() => askLine(selected, 'explain')}
+              >
+                Explain this line
+              </button>
+            )}
             </div>
             {listView && <LoopVarCards view={listView} step={step} />}
             {/* On phone and in the loops view the output box appears once something is printed. */}
@@ -502,7 +576,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
           </div>
           <div className="controls">
             {!phone && (
-              <button type="button" className="ctrl-btn ctrl-btn--restart" onClick={pb.restart}>
+              <button type="button" className="ctrl-btn ctrl-btn--restart" onClick={restart}>
                 Restart
               </button>
             )}

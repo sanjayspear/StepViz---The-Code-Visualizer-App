@@ -50,6 +50,8 @@
   --color-code-muted: #5f5f7a;
   --color-active-line: #dcdcf5;
   --color-highlight: #8a5a00;
+  --color-selected-line: #d9f0ec;
+  --color-selected-bar: #0b6a6a;
   --tok-keyword: #8b1fa9;
   --tok-string: #a31515;
   --tok-number: #0f6b47;

@@ -16,6 +16,8 @@
   --color-code-muted: #9a9ab8;       /* Line numbers, muted on code */
   --color-active-line: #34347a;      /* Active line background */
   --color-highlight: #ffd84d;        /* Active line bar, compared items */
+  --color-selected-line: #1d3a42;    /* Ask about this: a picked code line (teal tint on the code panel) */
+  --color-selected-bar: #5fd8bc;     /* its bar and the "Explain this line" chip's edge */
   --color-success-bg: #ddf3ee;       /* Success bg (returning, Play) */
   --color-success-text: #0f5f55;     /* Success text */
   --color-success-border: #0f766e;   /* Success border */

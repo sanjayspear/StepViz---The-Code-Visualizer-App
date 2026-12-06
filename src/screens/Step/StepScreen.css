@@ -1222,3 +1222,60 @@
     margin: -8px 4px -4px 0;
   }
 }
+
+/* Ask about this (owner, 2026-12-06): a picked code line. Teal, not the running line's yellow, and a shape of
+   its own: a 4 px bar where the code starts (the running line's bar is at the left edge), plus "(Selected)"
+   for screen readers. */
+.code-lines__list[role='listbox'] .code-line {
+  cursor: pointer;
+}
+
+.code-lines__list[role='listbox'] .code-line:not(.code-line--selected):hover .code-line__text {
+  background: var(--code-hover);
+}
+
+.code-line:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.code-line--selected .code-line__text {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  background: var(--color-selected-line);
+  box-shadow: inset 4px 0 0 var(--color-selected-bar);
+}
+
+.code-line--selected.code-line--active .code-line__text {
+  background: transparent;
+}
+
+/* "Explain this line" next to the picked line, at the right of the code (44 px tall, centred on the row). */
+.line-chip {
+  position: absolute;
+  top: calc(var(--row-h) * var(--chip-index, 0) + var(--row-h) / 2 - 22px);
+  right: 12px;
+  z-index: 3;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--color-selected-bar);
+  border-radius: var(--radius-pill);
+  background: var(--color-code-card);
+  color: var(--color-code-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+
+.line-chip:hover {
+  background: var(--color-selected-line);
+}
+
+.line-chip:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
