@@ -9,7 +9,8 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self'",
-  "connect-src 'self'",
+  // Optional AI explanations (opt-in): Ollama on the student's own computer, nothing else.
+  "connect-src 'self' http://localhost:11434",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data:",
@@ -36,4 +37,7 @@ export default defineConfig({
   base: './',
   plugins: [react(), cspPlugin()],
   worker: { format: 'es' },
+  // The local preview server only (npm test): tests open the app as http://stepviz.test:4317, a non-localhost
+  // address, to check the AI setup guide's step 3. The published site is static files and is not affected.
+  preview: { allowedHosts: ['stepviz.test'] },
 });

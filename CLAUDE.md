@@ -109,7 +109,7 @@ Playwright tests. Static build for GitHub Pages.
 - Touch targets at least 44 px. Visible 2 px accent focus ring. Frame status always has
   a text label, never color alone.
 - Do not store pasted code anywhere. (Only the Beginner mode and Quiz mode choices, the code
-  panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme), Learn course progress (stepviz.learnts.v1 for TypeScript, stepviz.learnpy.v1 for Python: lessons seen, modules done, quiz scores; the test in progress in stepviz.learnts.session.v1 / stepviz.learnpy.session.v1) and the Practice progress (ticks, bookmarks, opened questions, the last question and its language), stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
+  panel layout (stepviz.panel.*), the code areas' light / dark choice (stepviz.codeTheme), the AI explanations choice (stepviz.ai.v1: on or off, "Not now" to the setup card, the model), Learn course progress (stepviz.learnts.v1 for TypeScript, stepviz.learnpy.v1 for Python: lessons finished, modules marked complete, quiz scores; the test in progress in stepviz.learnts.session.v1 / stepviz.learnpy.session.v1) and the Practice progress (ticks, bookmarks, opened questions, the last question and its language), stepviz.practice.v1, are kept, in localStorage; a Practice answer and a quiz
   score are never stored.)
 
 ## Decisions agreed with the product owner
@@ -1364,6 +1364,41 @@ Playwright tests. Static build for GitHub Pages.
   picks a random one per run) and a shared link shows the sender's run.
   Programs using random numbers or the time can still differ. Code put into
   the editor from outside (examples, share links) no longer counts as typing.
+- AI explanations on main (AI1, owner 2026-12-06: "bring AI to main, opt-in"; reverses the 2026-11-25
+  "AI stays off" only as an option the student turns on: the built-in explanations stay the default and
+  the 1-in-6 accuracy caveat still applies, hence the "AI-explained (beta)" tag and the guard). Ported
+  from wip/llama-ai onto today's main (src/ai/: config, settings, setup, aiClient, prompt with
+  TypeScript, guard): Ollama on the student's own computer only, CSP connect-src 'self'
+  http://localhost:11434 (nothing else; the code runners stay offline). Desktop step screens with live
+  traces get a panel under the explanation card (outside its live region): "Explain with AI" checks
+  Ollama (GET /api/tags); connected = "Connected to Ollama. AI explanations are on." (no card, no
+  guide; remembered, so later visits check by themselves) with "AI explanations: on (<model>)... Turn
+  off"; not found = the card "Get smarter explanations with Ollama (free, runs on your computer)" with
+  "Show me how" and "Not now, use basic explanations" ("Not now" is stored and the card never shows
+  again by itself; a small "Set up AI" link stays, which checks first and opens the guide if needed).
+  No settings page exists, so that link is the setting. The guide (src/screens/Step/AiGuide.tsx, a
+  native modal dialog: focus kept inside, Escape closes, focus returns): "Step n of N" + bar, step
+  buttons with Done ticks (revisit any step), OS tabs with the detected OS first and selected (platform
+  first, user-agent only as a fallback); 1 Install (macOS / Windows: a link to ollama.com/download;
+  Linux: copy `curl -fsSL https://ollama.com/install.sh | sh`), 2 Download a model (choice:
+  llama3.2:3b recommended, qwen2.5-coder:7b better at code but more memory; the command follows the
+  choice, which is stored), 3 Allow StepViz (commands built from window.location.origin: macOS
+  launchctl setenv OLLAMA_ORIGINS + reopen, Windows setx + reopen from the tray, Linux a systemd
+  override written with printf | sudo tee, daemon-reload and restart; skipped on localhost, which Ollama
+  allows already), 4 Check (Test connection, and a re-check every 3 s while the guide is open):
+  Connected (+ models), Model not downloaded (+ the pull command), Blocked by browser settings (Ollama
+  answers but not to this site: 403 or a hidden answer, found with a no-cors probe; "Go to step 3"),
+  Not running (+ the local-network permission hint). Copy buttons announce "Copied". Phones: no panel;
+  the ⋮ menu says "AI explanations need Ollama on a computer. Open StepViz on a desktop or laptop to
+  set it up." (no address field: an https site cannot call http on another computer, and the network
+  policy stays localhost-only). Turning AI off brings the built-in text back at once. Tests:
+  tests/ai-guard.spec.ts (ported), tests/ai-setup.spec.ts (OS detection, commands with the real
+  origin, the four results, stored choices), tests/ai-app.spec.ts (stand-in Ollama: nothing contacted
+  until asked, connected skips the guide, guard rejects invented facts, Not now remembered, the app
+  fully usable dismissed, the guide's steps / OS / model / Done / copy, each Test connection result,
+  the automatic re-check, keyboard and the audit, phone), tests/ai-origin-app.spec.ts (the app opened
+  as http://stepviz.test:4317: step 3 with that origin per OS; preview.allowedHosts allows that name
+  for the local preview server only).
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for
@@ -1403,6 +1438,7 @@ Paused on 2026-11-25.
 
 ### In progress
 - `wip/llama-ai`: optional AI explanations by Llama in Ollama on the student's own desktop (button "Explain with AI (Llama on this computer)", setup panel, accuracy guard, phone menu note, CSP allows only http://localhost:11434). Built and tested (with a stand-in Ollama and with real Llama 3.2 3B on all 5 languages: works, ~2 s per step, no errors). NOT merged because the text quality is not good enough: about 1 step in 6 is wrong in a way the guard cannot catch ("total is added to itself"), and many "In real life" lines do not fit. Left: try Llama 3.1 8B (about 5 GB; download was started and stopped, not on the Mac yet) on the same 20 programs; if clearly accurate, switch AI_MODEL to it and merge; otherwise keep AI off and leave the branch.
+  Superseded 2026-12-06: ported to main as opt-in AI explanations with a setup guide (see "AI explanations on main" under the decisions). The branch is kept for reference only.
 - `wip/ai-explanations`: the older paused in-browser AI (WebLLM + Qwen). Superseded by `wip/llama-ai`; keep for reference only.
 
 ### Next step

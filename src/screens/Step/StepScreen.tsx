@@ -17,6 +17,8 @@ import type { Trace, TraceFrame } from '../../trace/types';
 import { shareUrl, type SharedRun } from '../../share/shareLink';
 import { rawErrorText } from '../../trace/explain';
 import { ListPanel, LoopVarCards, passStarts } from './ListPanel';
+import { isHandWritten } from '../../trace/getTrace';
+import { AiPanel, AI_PHONE_NOTE, useAi } from './AiPanel';
 import './StepScreen.css';
 
 interface Props {
@@ -98,7 +100,17 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   const tokens = useMemo(() => highlightLines(trace.source, trace.language), [trace.source, trace.language]);
   const output = step.output.replace(/\n$/, '');
   const errorText = step.error ? rawErrorText(step.error) : '';
-  const showLife = beginner && step.explain.life !== '';
+  // AI (desktop only, opt-in): live traces, not the hand-written examples or a crash step. An AI explanation
+  // replaces the built-in text once it has passed the accuracy guard.
+  const ai = useAi();
+  const aiOn = !phone && !isHandWritten(trace);
+  const aiEligible = (k: number) => aiOn && !trace.steps[k].error;
+  // (only while AI is on and connected: turning it off brings the built-in text straight back)
+  const aiText = aiOn && ai.status.kind === 'ready' ? ai.explanationFor(trace, pb.index) : undefined;
+  const aiDone = aiText?.state === 'done' ? aiText : null;
+  const whatText = aiDone ? aiDone.what : step.explain.what;
+  const lifeText = aiDone ? aiDone.life : step.explain.life;
+  const showLife = beginner && lifeText !== '';
   const stepLabel = `Step ${pb.index + 1} of ${total}`;
   const kickerLabel = step.explain.label ?? stepLabel;
   const progress = total > 0 ? ((pb.index + 1) / total) * 100 : 0;
@@ -209,6 +221,12 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
     </button>
   );
 
+  // With AI on and connected, explain the step being viewed (and prepare the next ones).
+  useEffect(() => {
+    if (aiOn) ai.request(trace, pb.index, aiEligible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ai, aiOn, trace, pb.index, ai.status.kind]);
+
   const beginnerButton = (
     <button type="button" className="outline-btn" aria-pressed={beginner} onClick={toggleBeginner}>
       {beginner ? 'Beginner mode: on' : 'Beginner mode: off'}
@@ -267,6 +285,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                     {listView && <p className="topbar-menu__note">{listView.note ?? 'Loops view'}</p>}
                     {beginnerButton}
                     {quizButton}
+                    {!isHandWritten(trace) && <p className="topbar-menu__note">{AI_PHONE_NOTE}</p>}
                   </div>
                 )}
               </div>
@@ -415,21 +434,25 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
 
         <section className={`explain-card${showLife ? '' : ' explain-card--single'}`} aria-live="polite">
           <div>
-            <p className="explain-card__kicker">{phone ? kickerLabel : `What is happening · ${kickerLabel}`}</p>
-            <p className="explain-card__what">{step.explain.what}</p>
+            <p className="explain-card__kicker">
+              {phone ? kickerLabel : `What is happening · ${kickerLabel}`}
+              {aiDone && <span className="ai-tag">AI-explained (beta)</span>}
+            </p>
+            <p className="explain-card__what">{whatText}</p>
           </div>
           {showLife &&
             (phone ? (
               <p className="life-box life-box__text">
-                <strong>In real life:</strong> {lowerFirst(step.explain.life)}
+                <strong>In real life:</strong> {lowerFirst(lifeText)}
               </p>
             ) : (
               <div className="life-box">
                 <p className="life-box__kicker">In real life</p>
-                <p className="life-box__text">{step.explain.life}</p>
+                <p className="life-box__text">{lifeText}</p>
               </div>
             ))}
         </section>
+        {aiOn && <AiPanel eligible={aiEligible(pb.index)} explanation={aiText} />}
 
         {(question || feedbackNow) && (
           <section className="quiz-card" ref={quizRef} aria-label="Predict the next step" aria-live="polite">

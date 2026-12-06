@@ -23,6 +23,11 @@ account, and no code is ever sent anywhere.
   lessons, module quizzes, and a Senior Interview Challenge of 120 questions (a 60-question timed mock or
   practice mode, with scores by topic). Progress is kept per course and can be undone or reset.
 
+- **AI explanations (optional, off by default)**: on a desktop or laptop, "Explain with AI" can reword each
+  step with a model run by [Ollama](https://ollama.com) on your own computer (a setup guide walks through it).
+  Every AI sentence is checked against the trace before it is shown; the built-in explanations stay the
+  default. Nothing is sent anywhere except to Ollama on `localhost`.
+
 ## How it runs (no server)
 
 | Language   | How it is traced |
@@ -32,7 +37,8 @@ account, and no code is ever sent anywhere.
 | TypeScript | checked with the real TypeScript compiler, types removed with ts-blank-space, then run as JavaScript |
 | Java, C++, C | StepViz's own interpreters over [tree-sitter](https://tree-sitter.github.io) grammars |
 
-Each language runs in its own locked-down Web Worker with no network access. Every run is capped at 2,000
+Each language runs in its own locked-down Web Worker with no network access. The page itself may only connect
+to its own site and, for the optional AI explanations, to Ollama at `http://localhost:11434`. Every run is capped at 2,000
 recorded steps and 5 seconds (Run, which records no steps, keeps the 5-second limit), with a watchdog on the
 main thread. Pasted code is never stored. Only settings and progress are kept, in `localStorage` (the full
 list is in `CLAUDE.md`).
@@ -134,6 +140,7 @@ src/
   learn/ts/, learn/py/   the TypeScript and Python courses (content only)
   code/, components/     highlighting and the minimap; the shared header, Run output, Share button, icons
   share/, quiz/          share links; the "predict the next step" quiz
+  ai/                    optional AI explanations: Ollama client, setup checks, accuracy guard
   styles/tokens.css      design tokens (spec section 5)
 tests/                   Playwright tests (tests/learn/, tests/learnpy/, tests/learnts/: helpers)
 scripts/                 Pyodide / tree-sitter copy steps, the question builder, golden-output refresh
