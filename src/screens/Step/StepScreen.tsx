@@ -19,6 +19,7 @@ import { rawErrorText } from '../../trace/explain';
 import { ListPanel, LoopVarCards, passStarts } from './ListPanel';
 import { isHandWritten } from '../../trace/getTrace';
 import { AiPanel, AI_PHONE_NOTE, useAi } from './AiPanel';
+import { AskPanel, type AskRequest } from './AskPanel';
 import { stepFactsOf } from '../../ai/facts';
 import { factsText } from '../../ai/prompt';
 import './StepScreen.css';
@@ -97,7 +98,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   // Restart and for a new program; and the line that has keyboard focus in the code list.
   const [selected, setSelected] = useState<number | null>(null);
   const [focusLine, setFocusLine] = useState(1);
-  const [, setAskRequest] = useState<{ line: number; mode: 'explain' | 'skipped' | 'symbol'; n: number } | null>(null);
+  const [askRequest, setAskRequest] = useState<AskRequest | null>(null);
   const lineRefs = useRef<(HTMLLIElement | null)[]>([]);
   useEffect(() => {
     setSelected(null);
@@ -251,8 +252,14 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   };
   const picking = question?.kind === 'line';
   /** Ask about a line (the Ask panel answers it). */
-  const askLine = (line: number, mode: 'explain' | 'skipped' | 'symbol') => {
-    setAskRequest({ line, mode, n: Date.now() });
+  const askLine = (line: number, mode: AskRequest['mode']) => {
+    setAskRequest((r) => ({ line, mode, n: (r?.n ?? 0) + 1 }));
+  };
+  /** "Seen in your program: line 12": pick that line and bring it into view. */
+  const pickLine = (line: number) => {
+    setSelected(line);
+    setFocusLine(line);
+    lineRefs.current[line - 1]?.scrollIntoView({ block: 'nearest' });
   };
 
   const skipButton = listView && (
@@ -443,6 +450,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                 type="button"
                 className="line-chip"
                 style={{ ['--chip-index' as string]: selected - 1 }}
+                aria-label={`Explain this line (line ${selected})`}
                 onClick={() => askLine(selected, 'explain')}
               >
                 Explain this line
@@ -561,6 +569,8 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
             )}
           </section>
         )}
+
+        <AskPanel trace={trace} index={pb.index} selected={picking ? null : selected} request={askRequest} onPickLine={pickLine} phone={phone} />
 
         <section className="controls-card" aria-label="Controls">
           <div

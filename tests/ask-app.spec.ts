@@ -26,7 +26,7 @@ test('pick a line: click selects (teal, its own bar, "Selected" for screen reade
   await expect(line(page, 7)).toHaveAttribute('aria-selected', 'true');
   await expect(line(page, 7)).toHaveClass(/code-line--selected/);
   await expect(line(page, 7)).toContainText('(Selected)');
-  await expect(page.getByRole('button', { name: 'Explain this line' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Explain this line (line 7)' })).toBeVisible();
   // the picked line looks different from the running line (colour and where its bar is)
   const look = async (n: number) =>
     line(page, n).locator('.code-line__text').evaluate((el) => {
@@ -37,7 +37,7 @@ test('pick a line: click selects (teal, its own bar, "Selected" for screen reade
   expect(await look(7)).not.toBe(await look(1));
   await line(page, 7).click();
   await expect(line(page, 7)).toHaveAttribute('aria-selected', 'false');
-  await expect(page.getByRole('button', { name: 'Explain this line' })).toHaveCount(0);
+  await expect(page.locator('.line-chip')).toHaveCount(0);
 });
 
 test('pick a line by keyboard: focus the code, arrows move, Enter picks; Space picks too and does not play', async ({ page }) => {
@@ -68,4 +68,46 @@ test('the picked line stays while stepping; Restart and a new program clear it',
   await page.getByRole('button', { name: 'Visualize my code' }).click();
   await expect(page.locator('.step-screen')).toBeVisible();
   await expect(page.locator('.code-line--selected')).toHaveCount(0);
+});
+
+const askBox = (page: Page) => page.getByRole('textbox', { name: 'Your question' });
+const cards = (page: Page) => page.locator('.ask-card');
+
+test('the Ask panel: placeholder, quick buttons, "explain this" uses the picked line, or asks for one', async ({ page }) => {
+  await open(page, REVERSE_DESTRUCTURE);
+  await expect(page.getByRole('heading', { name: 'Ask about this' })).toBeVisible();
+  await expect(askBox(page)).toHaveAttribute('placeholder', 'Ask about this line or any concept, e.g. what is a closure?');
+  const quick = page.getByRole('group', { name: 'Quick questions' });
+  await expect(quick.getByRole('button')).toHaveText(['Explain this line', 'What does this symbol mean?']);
+  // nothing picked: no guessing
+  await askBox(page).fill('explain this');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText('Click a line in the code first.');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveCount(0);
+  // a picked line
+  await line(page, 7).click();
+  await expect(quick.getByRole('button')).toHaveText(['Explain this line', 'Why was this line skipped?', 'What does this symbol mean?']);
+  await askBox(page).fill('what does this do?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText('Line 7 asks whether arr[left] does not contain one letter, small or capital.');
+  await expect(cards(page).first()).toContainText('It has not run yet: we are at step 1');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in explanation');
+  await expect(page.getByRole('status').filter({ hasText: 'Answer: Line 7' })).toHaveCount(1);
+  // newest on top; Clear empties the list
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(cards(page)).toHaveCount(0);
+});
+
+test('the chip and the quick buttons answer about the picked line; only the last 10 answers are kept', async ({ page }) => {
+  await open(page, REVERSE_DESTRUCTURE);
+  for (let i = 0; i < 6; i++) await next(page).click(); // step 7: line 7 runs
+  await line(page, 7).click();
+  await page.locator('.line-chip').click();
+  await expect(cards(page).first()).toContainText('It is running now (step 7)');
+  await line(page, 12).click();
+  await page.getByRole('group', { name: 'Quick questions' }).getByRole('button', { name: 'Why was this line skipped?' }).click();
+  await expect(cards(page).first()).toContainText('Line 12 is in the else part');
+  for (let i = 0; i < 10; i++) await page.getByRole('group', { name: 'Quick questions' }).getByRole('button', { name: 'What does this symbol mean?' }).click();
+  await expect(cards(page)).toHaveCount(10);
+  await expect(cards(page).first()).toContainText('destructuring');
 });
