@@ -199,6 +199,12 @@ test('questions about the program: this, line N, step N, a variable, the output,
   expect(route('what does my code print?', null, names)).toEqual({ kind: 'program', target: { kind: 'output' } });
   expect(route('what is the output', null, names)).toEqual({ kind: 'program', target: { kind: 'output' } });
   expect(route('what does my program do?', null, names)).toEqual({ kind: 'program', target: { kind: 'whole' } });
+  // the owner's phrasings (2026-12-06): program questions, answered from the run
+  expect(route('can you explain this program', null, names)).toEqual({ kind: 'program', target: { kind: 'whole' } });
+  expect(route('Could you explain this program?', 7, names)).toEqual({ kind: 'program', target: { kind: 'whole' } });
+  expect(route('what does this code do', null, names)).toEqual({ kind: 'program', target: { kind: 'whole' } });
+  expect(route('what is the output', null, names)).toEqual({ kind: 'program', target: { kind: 'output' } });
+  expect(route('explain this step', 7, names)).toEqual({ kind: 'program', target: { kind: 'step', step: 0 } });
   // a single letter "a" or "I" is not a variable; asking for a change is general (not checked), not (a)
   expect(route('what is a closure', null, ['a'])).toEqual({ kind: 'concept', id: 'closure' });
   expect(route('how can I make my code faster?', null, names)).toMatchObject({ kind: 'general', topic: 'programming' });

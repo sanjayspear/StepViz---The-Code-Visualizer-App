@@ -156,7 +156,7 @@ export function routeQuestion(text: string, ctx: AskContext): Intent {
     const variable = ctx.names.find((n) => !NOT_VARIABLE.has(n) && new RegExp(`(^|[^\\w$.])${n.replace(/[$]/g, '\\$')}(?=$|[^\\w$(])`).test(q));
     if (variable && !conceptLookup(q)) return { kind: 'program', target: { kind: 'variable', name: variable } };
     if (OUTPUT.test(q) && (WHOLE_PROGRAM.test(q) || /\b(the output|it print|does it print|did it print|printed)\b/i.test(q))) return { kind: 'program', target: { kind: 'output' } };
-    if (WHOLE_PROGRAM.test(q) && /^(what|why|how|when|where|which|explain|describe|walk me|tell me)\b/i.test(q)) return { kind: 'program', target: { kind: 'whole' } };
+    if (WHOLE_PROGRAM.test(q) && /^(?:(?:can|could|would) you\s+|please\s+|pls\s+)?(what|why|how|when|where|which|explain|describe|summari[sz]e|walk me|tell me|go through)\b/i.test(q)) return { kind: 'program', target: { kind: 'whole' } };
   }
 
   // ---- a concept lookup or a symbol ----

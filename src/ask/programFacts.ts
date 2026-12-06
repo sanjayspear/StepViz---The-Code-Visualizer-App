@@ -80,24 +80,48 @@ export function outputAnswer(trace: Trace, index: number): Built {
   return { sentences: [`So far the program has printed: ${now}`, `It was printed by line${lines.length > 1 ? 's' : ''} ${lines.join(', ')}.`, ...(all !== now ? ['It prints more later in the run.'] : [])], facts };
 }
 
+/** The calls in order (a frame appearing) and what each gave back (its "returns" text), from the trace. */
+export function callsOf(trace: Trace): { name: string; returns?: string }[] {
+  const calls: { name: string; returns?: string }[] = [];
+  for (let k = 0; k < trace.steps.length; k++) {
+    const frames = trace.steps[k].frames;
+    const prev = k > 0 ? trace.steps[k - 1].frames : [];
+    if (frames.length > prev.length) for (const f of frames.slice(prev.length)) if (f.name !== 'Global' && !calls.some((c) => c.name === f.name && c.returns === undefined)) calls.push({ name: f.name });
+    for (const f of frames)
+      if (f.returns) {
+        const c = [...calls].reverse().find((x) => x.name === f.name && x.returns === undefined);
+        if (c) c.returns = f.returns.replace(/^returns\s+/, '');
+      }
+  }
+  return calls;
+}
+
 /** The whole program in brief: what it defines, how long it runs, what it prints, where we are. */
 export function wholeAnswer(trace: Trace, index: number): Built {
   const lines = trace.source.split('\n');
   const fns = [...new Set([...trace.source.matchAll(/\bfunction\s+([\w$]+)|\bdef\s+(\w+)|\bclass\s+(\w+)/g)].map((m) => m[1] ?? m[2] ?? m[3]))];
   const all = trace.steps[trace.steps.length - 1].output.replace(/\n$/, '');
   const s = trace.steps[index];
+  const calls = callsOf(trace);
+  const shownCalls = calls.slice(0, 8);
+  const lastValues = Object.entries(trace.steps[trace.steps.length - 1].frames[0]?.vars ?? {}).filter(([, v]) => v !== 'function' && v !== '?' && v.length <= 40);
   const facts = [
     `Language: ${trace.language}`,
     `The program (${lines.length} lines):`,
     ...lines.map((l, i) => `${i + 1}: ${l}`),
     `It runs in ${trace.steps.length} steps; the student is viewing step ${index + 1} (line ${s.line}).`,
     `Everything it prints: ${all ? JSON.stringify(all) : '(nothing)'}`,
+    ...(calls.length ? [`Calls in order: ${shownCalls.map((c) => c.name).join(', ')}${calls.length > 8 ? ` (and ${calls.length - 8} more)` : ''}`] : []),
+    ...shownCalls.filter((c) => c.returns).map((c) => `${c.name} gives back ${c.returns}`),
+    ...(lastValues.length ? [`Values at the end: ${lastValues.map(([k, v]) => `${k} = ${v}`).join(', ')}`] : []),
     ...(trace.steps[trace.steps.length - 1].error ? [`It stops with an error: ${trace.steps[trace.steps.length - 1].error!.message}`] : []),
   ].join('\n');
   return {
     sentences: [
       `Your program has ${lines.length} lines and runs in ${trace.steps.length} steps.`,
       ...(fns.length ? [`It defines ${fns.join(', ')}.`] : []),
+      ...(calls.length ? [`The calls, in order: ${shownCalls.map((c) => c.name).join(', ')}${calls.length > 8 ? `, and ${calls.length - 8} more` : ''}.`] : []),
+      ...(shownCalls.some((c) => c.returns) ? [`They give back: ${shownCalls.filter((c) => c.returns).map((c) => `${c.name} gives ${c.returns}`).join('; ')}.`] : []),
       all ? `Everything it prints: ${all}` : 'It does not print anything.',
       `You are on step ${index + 1}, line ${s.line}: ${firstSentences(s.explain.what, 1)}`,
     ],

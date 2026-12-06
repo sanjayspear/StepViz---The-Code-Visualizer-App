@@ -153,3 +153,47 @@ test('line buttons are disabled until a line is picked (tooltip says why); then 
   await quick.getByRole('button', { name: 'Explain line 4' }).click();
   await expect(page.locator('.ask-card').first()).toContainText('Line 4');
 });
+
+/** The Factorial example (the spec's factorial(3)), from its chip on Home. */
+async function openFactorial(page: Page, aiOn: boolean) {
+  await page.goto('./');
+  await page.evaluate((on) => {
+    localStorage.clear();
+    if (on) localStorage.setItem('stepviz.ai.v1', JSON.stringify({ enabled: true, dismissed: false, model: 'llama3.2:3b' }));
+  }, aiOn);
+  await page.goto('./');
+  await page.getByRole('button', { name: /^Factorial/ }).first().click();
+  await page.getByRole('button', { name: /Visualize my code|Loading Python…/ }).click();
+  await expect(page.locator('.step-screen')).toBeVisible({ timeout: 60_000 });
+}
+
+test('"can you explain this program" on factorial(3) is a program question: built from the run (3 and 6), AI answer checked', async ({ page }) => {
+  const sent: string[] = [];
+  await fakeOllama(page, (messages, json) => {
+    sent.push(messages.at(-1)!.content);
+    return json
+      ? JSON.stringify({ answer: 'The program calls factorial(3), which calls factorial(2), factorial(1) and factorial(0). factorial(0) gives back 1, and the answers multiply back up to 6, which is stored in result and printed.' })
+      : '[P] not used';
+  });
+  await openFactorial(page, true);
+  await askBox(page).fill('can you explain this program');
+  await askBox(page).press('Enter');
+  const card = page.locator('.ask-card').first();
+  await expect(card.locator('.ask-card__badge')).toHaveText('AI-written, checked against your run');
+  await expect(card).toContainText('factorial(3)');
+  await expect(card).toContainText('6');
+  // the model got the facts of the run: the calls, what they gave back, the output
+  expect(sent[0]).toContain('Calls in order: factorial(3), factorial(2), factorial(1), factorial(0)');
+  expect(sent[0]).toContain('Everything it prints: "6"');
+});
+
+test('without AI, "can you explain this program" on factorial(3) is answered from the run (3 and 6)', async ({ page }) => {
+  await openFactorial(page, false);
+  await askBox(page).fill('can you explain this program');
+  await askBox(page).press('Enter');
+  const card = page.locator('.ask-card').first();
+  await expect(card.locator('.ask-card__badge')).toHaveText('Built-in answer');
+  await expect(card).toContainText('The calls, in order: factorial(3), factorial(2), factorial(1), factorial(0).');
+  await expect(card).toContainText('factorial(3) gives 3 × 2 = 6');
+  await expect(card).toContainText('Everything it prints: 6');
+});
