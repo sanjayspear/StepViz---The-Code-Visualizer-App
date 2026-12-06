@@ -177,7 +177,7 @@ test('with Ollama: a checked AI answer replaces the built-in one, with the AI ba
   await askBox(page).press('Enter');
   await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('AI-written, checked against your run');
   await expect(cards(page).first()).toContainText('It has not run yet: it first runs at step 7.');
-  await expect(page.getByRole('status').filter({ hasText: 'Answer: Line 7 Line 7 checks whether' })).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: 'Answer: Line 7 checks whether' })).toHaveCount(1);
   // only the instructions and the facts, never the typed question
   const sent = JSON.stringify(asked);
   expect(sent).not.toContain('explain this');
@@ -287,4 +287,20 @@ test('phone: with the on-screen keyboard open, the sheet moves above it', async 
   });
   const box = (await page.locator('.ask-sheet').boundingBox())!;
   expect(Math.round(box.y + box.height)).toBe(844 - 300);
+});
+
+test('AI turned on but Ollama not running: built-in answers still work, and nothing waits for the model', async ({ page }) => {
+  await page.route('http://localhost:11434/**', (route) => route.abort('connectionrefused'));
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await line(page, 7).click();
+  await askBox(page).fill('explain this');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in explanation');
+  await expect(cards(page).first().locator('.ask-card__pending')).toHaveCount(0);
+  await askBox(page).fill('what is destructuring?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText('Your program uses it on line 12.');
+  await askBox(page).fill('what is memoization?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText("I don't have a built-in explanation for that. Turn on AI explanations to ask anything.");
 });

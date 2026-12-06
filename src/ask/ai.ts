@@ -73,6 +73,11 @@ export function validateAskAnswer(text: string, k: AskKind, factsText: string): 
     const v = m[1] ?? m[2];
     if (!factsText.includes(`"${v}"`) && !factsText.includes(`'${v}'`) && !(v.length >= 3 && factsText.includes(v)) && !/^(not|and|or|is|means?)\b/i.test(v)) reasons.push(`it quotes "${v}", which is not in the facts`);
   }
+  // 'a' in single quotes (not an apostrophe: "it's", "the students' code")
+  for (const m of text.matchAll(/(?<![\w])'([^'\s][^']{0,38})'(?![\w])/g)) {
+    const v = m[1];
+    if (!factsText.includes(`"${v}"`) && !factsText.includes(`'${v}'`) && !(v.length >= 3 && factsText.includes(v))) reasons.push(`it quotes '${v}', which is not in the facts`);
+  }
   for (const m of text.matchAll(/`([^`]{1,60})`/g)) if (!factsText.includes(m[1])) reasons.push(`it shows \`${m[1]}\`, which is not in the facts`);
   for (const m of text.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)(?=\s*[([]|\.[A-Za-z_$])/g)) {
     const name = m[1];

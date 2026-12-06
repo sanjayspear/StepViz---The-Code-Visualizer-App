@@ -104,7 +104,7 @@ export function builtInAnswer(intent: Intent, trace: Trace, index: number, opts:
       return { sentences: [`This program has only ${intent.count} lines, so there is no line ${intent.line}.`] };
     case 'line': {
       const f = lineFactsOf(trace, intent.line, index);
-      return { title: `Line ${intent.line}`, sentences: builtInLineAnswer(f, intent.mode), facts: lineFactsText(f), askAi: f.shape === 'code' };
+      return { sentences: builtInLineAnswer(f, intent.mode), facts: lineFactsText(f), askAi: f.shape === 'code' };
     }
     case 'concept': {
       const c = conceptById(intent.id)!;

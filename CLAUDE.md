@@ -1420,6 +1420,31 @@ Playwright tests. Static build for GitHub Pages.
   ai-facts, ai-prompt, ai-validate, ai-analogy, ai-pipeline (8 programs through a mocked model; a live
   check with STEPVIZ_AI_LIVE=1), list-pointers-app. Measured with llama3.2:3b on reverseString steps 6-7:
   about half of the steps pass on the first or second try; the rest fall back to the built-in text.
+- Ask about this (AK1, owner's brief 2026-12-06; works for any program, with or without Ollama). Step
+  view: the code is a listbox (click a line or its number, or Up / Down / Home / End + Enter / Space;
+  click again drops it): the picked line is teal (--color-selected-line / --color-selected-bar, both code
+  themes) with a 4 px bar where the code starts (the running line's yellow bar is at the left edge) and
+  "(Selected)" for screen readers; an "Explain this line" chip beside it (named "... (line 7)"). The pick
+  stays while stepping; Restart and a new program clear it; off while the quiz asks "Which line runs
+  next?". Ask panel (src/screens/Step/AskPanel.tsx) under the explanation card, above the controls: box
+  "Ask about this line or any concept, e.g. what is a closure?", quick buttons Explain this line / Why was
+  this line skipped? (only with a pick) / What does this symbol mean?, cards newest first (last 10, Clear,
+  older ones scroll in the panel), a live region. src/ask/intent.ts: "this" questions use the picked line
+  ("Click a line in the code first." when none; "line 12" names one), concepts by alias or symbol, near
+  misses only suggested ("closer": Did you mean Closure?). src/ask/lineFacts.ts: the line in plain words,
+  operators / calls / syntax, runs so far and in all, up to 3 runs with values, the current step, and what
+  controls an unrun line (if, the conditions before an else, loop, uncalled function). src/ask/glossary.ts:
+  82 concepts (meaning, example, real-life line, "seen in your program"); examples run in the tests and a
+  comment on a print line must be what it prints. Unknown + no AI: "I don't have a built-in explanation for
+  that. Turn on AI explanations to ask anything." + setup link (phones: the Ollama note). AI (desktop,
+  connected): built-in answer at once, then the model gets only fixed instructions + facts (src/ask/ai.ts;
+  an open question sends its topic); checked (sentences, numbers / quoted values / names in the facts, run
+  claims and condition answers as the trace says), retried once, else the built-in stays. Badges "AI-written,
+  checked against your run" / "Built-in explanation". New question, new pick or Clear cancels; cache per
+  (line, step, question). Phones: a bottom sheet from an "Ask" button above the controls (plus the chip when
+  a line is picked), above the on-screen keyboard, Escape / x closes. Tests: ask-glossary, ask-ai (mocked
+  model; STEPVIZ_AI_LIVE=1 for the real one), ask-app. Known: the desktop chip can cover the end of a long
+  picked line.
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

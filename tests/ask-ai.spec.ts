@@ -28,6 +28,8 @@ test('a good line answer passes; invented values, wrong run counts and wrong ans
   const { k, facts } = line7(6); // step 7: line 7 has just run once, its condition false
   expect(validateAskAnswer('Line 7 checks whether arr[left] is a letter. At step 7, arr[left] is "a", so the regex test gives true, and the ! (not) flips it to false. The condition is false, so the else part is checked next.', k, facts)).toEqual([]);
   expect(validateAskAnswer('Line 7 checks arr[left]. It is "z", so the test is false.', k, facts)).toContain('it quotes "z", which is not in the facts');
+  expect(validateAskAnswer("The character at index 0 is 'q', which is a letter.", k, facts)).toContain("it quotes 'q', which is not in the facts");
+  expect(validateAskAnswer("The character at index 0 is 'a', so it's a letter.", k, facts)).toEqual([]);
   expect(validateAskAnswer('Line 7 has run 3 times so far, and left is 0.', k, facts)).toEqual(expect.arrayContaining([expect.stringMatching(/^it mentions 3|^it says run 3 times/)]));
   expect(validateAskAnswer('Line 7 has not run yet. It will check arr[left].', k, facts)).toContain('it says the line has not run, but it ran 1 time(s) so far');
   expect(validateAskAnswer('At step 7 the condition is true, so left++ runs.', k, facts)).toEqual(expect.arrayContaining([expect.stringMatching(/condition was true, but it was false|condition is true now/)]));
@@ -64,4 +66,35 @@ test('the pipeline: a failed answer is retried once with the reasons; a second f
   const m = askMessages(k, facts);
   expect(m).toHaveLength(2);
   expect(m[1].content).toBe(`Question: Explain this line to the student: what it does, and what it did in this run.\n\nFACTS:\n${facts}`);
+});
+
+test('live: reverseString line 7 "explain this", "what is a regex?", "what is destructuring?" with the real Ollama (STEPVIZ_AI_LIVE=1)', async () => {
+  test.skip(!process.env.STEPVIZ_AI_LIVE, 'set STEPVIZ_AI_LIVE=1 with Ollama running to try the real model');
+  test.setTimeout(600_000);
+  const model = process.env.STEPVIZ_AI_MODEL ?? 'llama3.2:3b';
+  const chat = async (messages: ChatMessage[], attempt: number) => {
+    const res = await fetch('http://localhost:11434/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({ model, messages, stream: false, format: 'json', options: { temperature: attempt === 1 ? 0.2 : 0.7 } }),
+    });
+    const data = (await res.json()) as { message?: { content?: string } };
+    console.log(`  reply ${attempt}: ${data.message?.content ?? ''}`);
+    return data.message?.content ?? '';
+  };
+  const { builtInAnswer } = await import('../src/ask/answers');
+  const { parseQuestion } = await import('../src/ask/intent');
+  const jobs: [string, number | null, number][] = [
+    ['explain this', 7, 0],
+    ['explain this', 7, 6],
+    ['what is a regex?', 7, 6],
+    ['what is destructuring?', 12, 6],
+  ];
+  for (const [q, sel, index] of jobs) {
+    const intent = parseQuestion(q, sel, t.source.split('\n').length);
+    const a = builtInAnswer(intent, t, index, { aiReady: true });
+    console.log(`\n=== "${q}" (line ${sel} picked, step ${index + 1}) ===\nBUILT-IN: ${[a.title, ...a.sentences].filter(Boolean).join(' ')}`);
+    const k: AskKind = intent.kind === 'line' ? { kind: 'line', mode: intent.mode, facts: lineFactsOf(t, intent.line, index) } : { kind: 'concept', title: a.title!, seen: a.seen ?? [] };
+    const r = await askWithCheck(k, a.facts!, chat);
+    console.log(`AI: ${JSON.stringify(r)}`);
+  }
 });

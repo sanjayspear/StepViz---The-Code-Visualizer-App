@@ -437,7 +437,6 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
                         <span className="code-line__num">{i + 1}</span>
                         <span className="code-line__text">{colored(tokens[i])}</span>
                         {selected === i + 1 && <span className="visually-hidden"> (Selected)</span>}
-                        {i === step.line - 1 && <span className="visually-hidden"> (Running now)</span>}
                       </>
                     )}
                   </li>
