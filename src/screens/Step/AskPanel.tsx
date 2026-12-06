@@ -4,12 +4,16 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Trace } from '../../trace/types';
 import { parseQuestion, type AskMode, type Intent } from '../../ask/intent';
-import { builtInAnswer, conceptAnswer, MODE_QUESTION, type Answer } from '../../ask/answers';
+import { builtInAnswer, conceptAnswer, MODE_QUESTION, NO_BUILT_IN, type Answer } from '../../ask/answers';
+import { askWithCheck, type AskKind } from '../../ask/ai';
+import { lineFactsOf } from '../../ask/lineFacts';
+import { sentencesIn } from '../../ai/validate';
+import { useAiSettings } from '../../ai/settings';
 import { conceptById } from '../../ask/glossary';
 import { highlightLines } from '../../code/highlight';
 import { colored } from '../../code/Colored';
 import { AiGuide } from './AiGuide';
-import { AI_PHONE_NOTE } from './AiPanel';
+import { AI_PHONE_NOTE, useAi } from './AiPanel';
 import './AskPanel.css';
 
 export const ASK_PLACEHOLDER = 'Ask about this line or any concept, e.g. what is a closure?';
@@ -45,24 +49,108 @@ interface Props {
 
 let nextId = 1;
 
+/** AI answers already checked, per program: key = what was asked (line, step, question). */
+const cache = new WeakMap<Trace, Map<string, { state: 'done'; answer: string } | { state: 'rejected' }>>();
+function cacheFor(trace: Trace) {
+  let m = cache.get(trace);
+  if (!m) cache.set(trace, (m = new Map()));
+  return m;
+}
+
+export const AI_NOT_CHECKED = "I don't have a built-in explanation for that, and the AI's answer did not pass the check against your program, so it is not shown.";
+
 export function AskPanel({ trace, index, selected, request, onPickLine, phone }: Props) {
   const [cards, setCards] = useState<AskCard[]>([]);
   const [text, setText] = useState('');
   const [guide, setGuide] = useState(false);
   const [announce, setAnnounce] = useState('');
   const lineCount = trace.source.split('\n').length;
+  const ai = useAi();
+  const settings = useAiSettings();
+  const aiReady = !phone && settings.enabled && ai.status.kind === 'ready';
+  const inFlight = useRef<AbortController | null>(null);
+  // AI was turned on in an earlier visit: look for Ollama (the AI panel does the same where it is shown)
+  useEffect(() => {
+    if (!phone && settings.enabled && ai.status.kind === 'off') void ai.check();
+  }, [phone, settings.enabled, ai]);
+  // asking again, or picking another line, cancels the answer being written
+  const cancel = () => {
+    inFlight.current?.abort();
+    inFlight.current = null;
+    setCards((cs) => (cs.some((c) => c.pending) ? cs.map((c) => (c.pending ? { ...c, pending: false, ...(c.sentences.length ? {} : { sentences: ['Cancelled.'], source: 'message' as const }) } : c)) : cs));
+  };
+  useEffect(() => cancel, []);
+  const firstSelect = useRef(true);
+  useEffect(() => {
+    if (firstSelect.current) {
+      firstSelect.current = false;
+      return;
+    }
+    cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
   const exampleLang = (l: string) => (l === 'python' ? 'python' : l === 'typescript' ? 'typescript' : 'javascript') as 'python' | 'javascript' | 'typescript';
 
   // a new program starts a new conversation
   useEffect(() => setCards([]), [trace]);
 
+  const say = (card: AskCard) => setAnnounce(`Answer: ${[card.title, ...card.sentences].filter(Boolean).join(' ')}`);
+  const update = (id: number, change: Partial<AskCard>) => setCards((cs) => cs.map((c) => (c.id === id ? { ...c, ...change } : c)));
+
   const add = (question: string, intent: Intent) => {
     if (intent.kind === 'empty') return;
-    const a = builtInAnswer(intent, trace, index, { aiReady: false });
+    cancel();
+    const a = builtInAnswer(intent, trace, index, { aiReady });
     const plain = intent.kind === 'need-line' || intent.kind === 'bad-line' || intent.kind === 'suggest' || a.setup === true || a.sentences.length === 0;
     const card: AskCard = { ...a, id: nextId++, question, source: plain ? 'message' : 'builtin' };
+    // with Ollama: an AI answer may replace the built-in one once it passes the checks
+    let kind: AskKind | null = null;
+    let key = '';
+    if (aiReady && a.askAi && a.facts) {
+      if (intent.kind === 'line') {
+        kind = { kind: 'line', mode: intent.mode, facts: lineFactsOf(trace, intent.line, index) };
+        key = `line|${intent.line}|${index}|${intent.mode}`;
+      } else if (intent.kind === 'concept' || (intent.kind === 'symbol' && a.title)) {
+        kind = { kind: 'concept', title: a.title ?? '', seen: a.seen ?? [] };
+        key = `concept|${a.title}`;
+      } else if (intent.kind === 'unknown') {
+        kind = { kind: 'open', topic: intent.topic };
+        key = `open|${intent.topic.toLowerCase()}`;
+      }
+    }
+    const cached = key ? cacheFor(trace).get(key) : undefined;
+    if (cached?.state === 'done') Object.assign(card, { sentences: sentencesIn(cached.answer), source: 'ai' });
+    else if (kind && !cached) card.pending = true;
+    else if (cached && intent.kind === 'unknown') Object.assign(card, { sentences: [AI_NOT_CHECKED], source: 'message' });
     setCards((cs) => [card, ...cs].slice(0, MAX_CARDS));
-    setAnnounce(`Answer: ${[card.title, ...card.sentences].filter(Boolean).join(' ')}`);
+    if (!card.pending) say(card);
+    if (!kind || !card.pending) return;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    const facts = a.facts!;
+    askWithCheck(kind, facts, (messages, attempt) => ai.chat(messages, attempt, controller.signal))
+      .then((r) => {
+        if (controller.signal.aborted) return;
+        cacheFor(trace).set(key, r.state === 'done' ? r : { state: 'rejected' });
+        if (r.state === 'done') {
+          const done: AskCard = { ...card, sentences: sentencesIn(r.answer), source: 'ai', pending: false };
+          update(card.id, done);
+          say(done);
+        } else {
+          const kept: AskCard = intent.kind === 'unknown' ? { ...card, sentences: [AI_NOT_CHECKED], source: 'message', pending: false } : { ...card, pending: false };
+          update(card.id, kept);
+          say(kept);
+        }
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        const kept: AskCard = intent.kind === 'unknown' ? { ...card, sentences: [NO_BUILT_IN], setup: false, source: 'message', pending: false } : { ...card, pending: false };
+        update(card.id, kept);
+        say(kept);
+      })
+      .finally(() => {
+        if (inFlight.current === controller) inFlight.current = null;
+      });
   };
 
   const ask = (question: string) => add(question, parseQuestion(question, selected, lineCount));
@@ -119,7 +207,10 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
         <>
           <div className="ask-panel__head">
             <h3 className="ask-panel__subtitle">Answers, newest first</h3>
-            <button type="button" className="ai-link" onClick={() => setCards([])}>
+            <button type="button" className="ai-link" onClick={() => {
+              cancel();
+              setCards([]);
+            }}>
               Clear
             </button>
           </div>
@@ -170,7 +261,9 @@ function CardView({ card, trace, phone, lang, onPickLine, onSetup, onConcept }: 
           ))}
         </div>
       )}
-      {card.pending && <p className="ask-card__pending">Writing an AI version and checking it against your run…</p>}
+      {card.pending && (
+        <p className="ask-card__pending">{card.sentences.length ? 'Writing an AI version and checking it against your run…' : 'Writing an AI answer and checking it against your program…'}</p>
+      )}
       {card.example && (
         <figure className="ask-card__example code-area">
           <figcaption className="ask-card__label">Example</figcaption>

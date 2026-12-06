@@ -5,9 +5,12 @@ import { REVERSE_DESTRUCTURE } from './ai/programs';
 
 test.use({ reducedMotion: 'reduce' });
 
-async function open(page: Page, code: string, language = 'javascript') {
+async function open(page: Page, code: string, language = 'javascript', aiOn = false) {
   await page.goto('./');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate((on) => {
+    localStorage.clear();
+    if (on) localStorage.setItem('stepviz.ai.v1', JSON.stringify({ enabled: true, dismissed: false, model: 'llama3.2:3b' }));
+  }, aiOn);
   await page.goto('./');
   await page.locator('select').first().selectOption(language);
   await page.locator('.cm-content').click();
@@ -141,4 +144,84 @@ test('a typo is only suggested; an unknown question without AI points to the set
   await expect(cards(page).first()).toContainText("I don't have a built-in explanation for that. Turn on AI explanations to ask anything.");
   await cards(page).first().getByRole('button', { name: 'Set up AI explanations' }).click();
   await expect(page.getByRole('dialog', { name: 'Set up AI explanations with Ollama' })).toBeVisible();
+});
+
+// ---- with a stand-in Ollama -------------------------------------------------------------------------------
+
+/** Stand-in Ollama: `answer(userMessage)` gives the model's JSON reply; returns every /api/chat body it got. */
+async function fakeOllama(page: Page, answer: (facts: string, attempt: number) => string | Promise<string>) {
+  const bodies: { messages: { role: string; content: string }[] }[] = [];
+  await page.route('http://localhost:11434/**', async (route) => {
+    const req = route.request();
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (req.url().endsWith('/api/tags')) return route.fulfill({ headers, json: { models: [{ name: 'llama3.2:3b', model: 'llama3.2:3b' }] } });
+    const body = JSON.parse(req.postData() ?? '{}');
+    if (/^Question: /.test(body.messages[1]?.content ?? '') && body.messages.length === 2) bodies.push(body);
+    const last = body.messages.at(-1).content as string;
+    // step explanations (the AI panel) get an empty reply: only Ask is tested here
+    if (!/^Question: |^That answer cannot be shown/.test(last)) return route.fulfill({ headers, json: { message: { content: '' } } });
+    const attempt = body.messages.length > 2 ? 2 : 1;
+    const content = await answer(body.messages[1].content, attempt);
+    return route.fulfill({ headers, json: { message: { role: 'assistant', content } } });
+  });
+  return bodies;
+}
+
+test('with Ollama: a checked AI answer replaces the built-in one, with the AI badge; the model gets only facts', async ({ page }) => {
+  const asked = await fakeOllama(page, () => JSON.stringify({ answer: 'Line 7 checks whether arr[left] is a letter. It has not run yet: it first runs at step 7.' }));
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await line(page, 7).click();
+  await askBox(page).fill('explain this');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('AI-written, checked against your run');
+  await expect(cards(page).first()).toContainText('It has not run yet: it first runs at step 7.');
+  await expect(page.getByRole('status').filter({ hasText: 'Answer: Line 7 Line 7 checks whether' })).toHaveCount(1);
+  // only the instructions and the facts, never the typed question
+  const sent = JSON.stringify(asked);
+  expect(sent).not.toContain('explain this');
+  expect(asked[0].messages[1].content).toContain('Line 7 of the program: if (!/[a-zA-Z]/.test(arr[left])) {');
+  // the same question at the same step comes from the cache
+  await askBox(page).fill('what does this do');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('AI-written, checked against your run');
+  expect(asked).toHaveLength(1);
+});
+
+test('with Ollama: an answer that fails the check twice keeps the built-in answer and its badge', async ({ page }) => {
+  const asked = await fakeOllama(page, () => JSON.stringify({ answer: 'Line 7 ran 12 times and arr[left] was "z".' }));
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await line(page, 7).click();
+  await page.locator('.line-chip').click();
+  await expect(cards(page).first().locator('.ask-card__pending')).toHaveCount(0);
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in explanation');
+  await expect(cards(page).first()).toContainText('Line 7 asks whether arr[left] does not contain one letter');
+  await expect.poll(() => asked.length).toBe(1);
+});
+
+test('with Ollama: asking again or picking another line cancels the answer being written', async ({ page }) => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  await fakeOllama(page, async () => {
+    await gate;
+    return JSON.stringify({ answer: 'Line 7 checks whether arr[left] is a letter.' });
+  });
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await line(page, 7).click();
+  await page.locator('.line-chip').click();
+  await expect(cards(page).first().locator('.ask-card__pending')).toBeVisible();
+  await line(page, 12).click(); // another line: the answer for line 7 is dropped
+  await expect(page.locator('.ask-card__pending')).toHaveCount(0);
+  release();
+  await page.waitForTimeout(300);
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in explanation');
+});
+
+test('with Ollama: a concept the glossary does not know gets a checked AI answer', async ({ page }) => {
+  await fakeOllama(page, (facts) => JSON.stringify({ answer: facts.includes('Concept: memoization') ? 'Memoization means saving answers you already worked out, so you do not work them out again.' : 'x' }));
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await askBox(page).fill('what is memoization?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText('Memoization means saving answers');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('AI-written, checked against your run');
 });

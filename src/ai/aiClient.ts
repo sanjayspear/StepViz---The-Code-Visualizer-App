@@ -113,6 +113,32 @@ class AiClient {
     void this.pump();
   }
 
+  /**
+   * One chat with the model for "Ask about this" (outside the step queue). Only the given messages (facts and
+   * fixed instructions) go to Ollama on this computer; `signal` cancels it.
+   */
+  async chat(messages: ChatMessage[], attempt: number, signal?: AbortSignal): Promise<string> {
+    if (this.status.kind !== 'ready') throw new Error('AI is not connected');
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+    const stop = () => controller.abort();
+    signal?.addEventListener('abort', stop);
+    try {
+      const res = await fetch(`${OLLAMA_URL}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: getAiSettings().model, messages, stream: false, format: 'json', options: { temperature: attempt === 1 ? 0.2 : 0.7 } }),
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json()) as { message?: { content?: string } };
+      return data.message?.content ?? '';
+    } finally {
+      window.clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
+    }
+  }
+
   // ---- internals -------------------------------------------------------------
 
   private mapFor(trace: Trace) {
