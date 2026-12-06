@@ -103,4 +103,28 @@ test('answers render as formatted text: the factorial answer is an intro and 3 b
   await expect(card).toContainText('not html');
 });
 
-export { fakeOllama };
+for (const [w, h] of [[1280, 800], [390, 844]] as const) {
+  test(`${w}px: small text (badges, footers, helper text) is 13px or larger and #3d3d52 or darker; the audit passes`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await fakeOllama(page, () => '[P] A **closure** keeps variables: - It remembers - It is a function');
+    await open(page, FACTORIAL, 'python', w > 900);
+    if (w < 900) await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await askBox(page).fill(w > 900 ? 'how do closures work in python?' : 'what is recursion?');
+    await askBox(page).press('Enter');
+    await expect(page.locator('.ask-card').first()).toBeVisible();
+    if (w > 900) await expect(page.locator('.ask-card__footer').first()).toHaveText('llama3.2:3b · Small local model, can be wrong. Regenerate');
+    const small = await page.locator('.ask-card__badge, .ask-card__footer, .ask-panel__hint, .ask-panel__models, .ask-panel__subtitle, .ask-card__note').evaluateAll((els) =>
+      els.filter((e) => (e as HTMLElement).offsetParent).map((e) => {
+        const cs = getComputedStyle(e);
+        const [r, g, b] = cs.color.match(/\d+/g)!.map(Number);
+        return { cls: e.className, size: parseFloat(cs.fontSize), max: Math.max(r, g, b) };
+      }),
+    );
+    expect(small.length).toBeGreaterThan(2);
+    for (const x of small) {
+      expect(x.size, x.cls).toBeGreaterThanOrEqual(13);
+      expect(x.max, `${x.cls} colour`).toBeLessThanOrEqual(0x52);
+    }
+    await audit(page, `Ask panel with an answer, ${w}px`, w < 900);
+  });
+}

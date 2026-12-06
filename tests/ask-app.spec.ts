@@ -234,8 +234,7 @@ test('with Ollama: "what is the capital of France?" gets a general answer, label
   const card = cards(page).first();
   await expect(card).toContainText('Paris is the capital of France.');
   await expect(card.locator('.ask-card__badge')).toHaveText('AI-written, general answer');
-  await expect(card).toContainText('General answer from a small local model. It can be wrong, so double-check important facts.');
-  await expect(card).toContainText('Answered by llama3.2:3b.');
+  await expect(card.locator('.ask-card__footer')).toHaveText('llama3.2:3b · Small local model, can be wrong. Regenerate');
   // only the question, the program as background (and recent Q&A) were sent; not as JSON
   expect(asked[0].messages.at(-1)).toEqual({ role: 'user', content: 'what is the capital of France?' });
   expect(asked[0].messages[1].content).toContain('function reverseString(s)');
@@ -264,7 +263,7 @@ test('with Ollama: "write program to print fibonacci number" gives a program tha
   const card = cards(page).first();
   await expect(card.locator('.ask-card__label')).toHaveText('JavaScript · ran in StepViz without errors', { timeout: 20_000 });
   await expect(card.locator('.ask-card__badge')).toHaveText('AI-written, not checked against your run');
-  await expect(card).toContainText('Answered by qwen2.5-coder:7b.');
+  await expect(card.locator('.ask-card__footer')).toContainText('qwen2.5-coder:7b · ');
   // the first program failed in StepViz, so the model was asked once more with the error
   expect(asked).toHaveLength(2);
   expect(asked[1].messages.at(-1)!.content).toMatch(/^StepViz ran your program and it failed: .*fibb/);
@@ -370,7 +369,7 @@ test('AI settings: pick the models from the installed ones; the choice is the de
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('stepviz.ai.v1')!).model)).toBe('qwen2.5-coder:7b');
   await askBox(page).fill('why is the sky blue?');
   await askBox(page).press('Enter');
-  await expect(cards(page).first()).toContainText('Answered by qwen2.5-coder:7b.');
+  await expect(cards(page).first().locator('.ask-card__footer')).toContainText('qwen2.5-coder:7b · ');
 });
 
 // ---- accessibility and phones ------------------------------------------------------------------------------

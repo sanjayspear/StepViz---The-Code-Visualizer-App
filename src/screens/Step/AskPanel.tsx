@@ -35,7 +35,7 @@ export const BADGE = {
   unchecked: 'AI-written, not checked against your run',
   general: 'AI-written, general answer',
 } as const;
-export const GENERAL_FOOTER = 'General answer from a small local model. It can be wrong, so double-check important facts.';
+export const GENERAL_FOOTER = 'Small local model, can be wrong.';
 export const CODE_UNVERIFIED = 'Could not verify, may contain errors';
 export const CODE_WRONG_LANGUAGE = 'May not be in the requested language';
 
@@ -633,10 +633,11 @@ function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConce
             Set up AI explanations
           </button>
         ))}
-      {(card.model || (aiGeneral && !card.pending)) && !card.pending && (
+      {(card.model || aiGeneral) && !card.pending && (
         <p className="ask-card__footer">
+          {/* one line: the model (once), the warning for unchecked answers, Regenerate */}
+          {card.model && <span>{card.model} · </span>}
           {aiGeneral && `${GENERAL_FOOTER} `}
-          {card.model && <span>Answered by {card.model}. </span>}
           {(aiGeneral || card.badge === 'checked') && (
             <button type="button" className="ai-link" onClick={onRegenerate}>
               Regenerate
