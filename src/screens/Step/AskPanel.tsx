@@ -5,7 +5,7 @@
 //  - Code requests: the model writes a program in the program's language; StepViz runs it to check it.
 //  - Anything else: the model, with the program as background. These answers cannot be checked and say so.
 // Only the question, the program and the recent questions and answers go to Ollama on this computer.
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Trace } from '../../trace/types';
 import { routeQuestion, type AskMode, type Intent } from '../../ask/intent';
 import { builtInAnswer, MODE_QUESTION, type Answer } from '../../ask/answers';
@@ -19,6 +19,7 @@ import { useAiSettings } from '../../ai/settings';
 import { checkSource } from '../../trace/getTrace';
 import { startRun } from '../../runner/execute';
 import { highlightLines } from '../../code/highlight';
+import { parseMarkdown, plainText, type Inline } from '../../ask/markdown';
 import { colored } from '../../code/Colored';
 import { AiGuide } from './AiGuide';
 import { AiSettingsDialog } from './AiSettings';
@@ -132,7 +133,7 @@ function useKeyboardInset(on: boolean): number {
   return inset;
 }
 
-const cardText = (c: AskCard) => [c.title, c.rich ?? '', ...(c.rich ? [] : c.sentences)].filter(Boolean).join(' ');
+const cardText = (c: AskCard) => [c.title, plainText(c.rich ?? c.sentences.join('\n\n'))].filter(Boolean).join(' ');
 
 export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCode, phone }: Props) {
   const [cards, setCards] = useState<AskCard[]>([]);
@@ -467,31 +468,53 @@ function CodeBlock({ code, language, label }: { code: string; language: string; 
   );
 }
 
-/** The model's text: paragraphs and fenced code blocks (no other markdown is interpreted). */
-function Rich({ text, language }: { text: string; language: string }) {
-  const parts: ReactNode[] = [];
-  const re = /```([\w+#-]*)[^\n]*\n([\s\S]*?)(```|$)/g;
-  let at = 0;
-  let m: RegExpExecArray | null;
-  let k = 0;
-  const prose = (t: string) =>
-    t
-      .split(/\n{2,}/)
-      .map((p) => p.trim())
-      .filter(Boolean)
-      .forEach((p) => parts.push(<p key={k++}>{p.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1')}</p>));
-  while ((m = re.exec(text))) {
-    prose(text.slice(at, m.index));
-    parts.push(
-      <div key={k++} className="ask-card__example code-area">
-        <CodeBlock code={m[2].replace(/\s+$/, '')} language={m[1] || language} label="Code in the answer" />
-      </div>,
-    );
-    at = m.index + m[0].length;
-    if (!m[0]) break;
-  }
-  prose(text.slice(at));
-  return <div className="ask-card__text">{parts}</div>;
+/** Inline markdown as React elements: text, bold, code (never HTML). */
+function InlineView({ items }: { items: Inline[] }) {
+  return (
+    <>
+      {items.map((x, i) => (x.kind === 'bold' ? <strong key={i}>{x.text}</strong> : x.kind === 'code' ? <code key={i} className="ask-card__inline-code">{x.text}</code> : <span key={i}>{x.text}</span>))}
+    </>
+  );
+}
+
+/** An answer's text as formatted elements: paragraphs, lists, bold, inline code, code blocks (src/ask/markdown.ts). */
+function Markdown({ text, language }: { text: string; language: string }) {
+  const blocks = useMemo(() => parseMarkdown(text), [text]);
+  return (
+    <div className="ask-card__text">
+      {blocks.map((b, i) =>
+        b.kind === 'p' ? (
+          <p key={i}>
+            <InlineView items={b.inlines} />
+          </p>
+        ) : b.kind === 'heading' ? (
+          <p key={i} className="ask-card__subhead">
+            <InlineView items={b.inlines} />
+          </p>
+        ) : b.kind === 'ul' ? (
+          <ul key={i}>
+            {b.items.map((it, k) => (
+              <li key={k}>
+                <InlineView items={it} />
+              </li>
+            ))}
+          </ul>
+        ) : b.kind === 'ol' ? (
+          <ol key={i} start={b.start}>
+            {b.items.map((it, k) => (
+              <li key={k}>
+                <InlineView items={it} />
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div key={i} className="ask-card__example code-area">
+            <CodeBlock code={b.code} language={b.lang || language} label="Code in the answer" />
+          </div>
+        ),
+      )}
+    </div>
+  );
 }
 
 function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConcept, onRegenerate, onConvert, editorLanguage }: {
@@ -526,14 +549,10 @@ function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConce
       {card.badge && <p className={`ask-card__badge ask-card__badge--${card.badge}`}>{BADGE[card.badge]}</p>}
       {card.title && !card.rich && <h4 className="ask-card__title">{card.title}</h4>}
       {card.rich ? (
-        <Rich text={card.rich} language={trace.language} />
+        <Markdown text={card.rich} language={trace.language} />
       ) : (
         card.sentences.length > 0 && (
-          <div className="ask-card__text">
-            {card.sentences.map((s, i) => (
-              <p key={i}>{s}</p>
-            ))}
-          </div>
+          <Markdown text={card.sentences.join('\n\n')} language={trace.language} />
         )
       )}
       {card.pending && (

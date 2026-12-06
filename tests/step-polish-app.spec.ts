@@ -2,6 +2,7 @@
 // small text is readable, buttons that do not apply are disabled, program questions use the run.
 import { test, expect, type Page } from '@playwright/test';
 import { audit } from './learn/audit';
+import { FACTORIAL_ANSWER } from './ask-markdown.spec';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -72,4 +73,34 @@ test('arrow keys step, but not while typing in the Ask box', async ({ page }) =>
   await expect(progress).toHaveAttribute('aria-valuenow', '1');
 });
 
-export { open, FACTORIAL, askBox, audit };
+
+
+type Msg = { role: string; content: string };
+/** Stand-in Ollama for the Ask box; step explanations get an empty reply. */
+async function fakeOllama(page: Page, answer: (messages: Msg[], json: boolean) => string) {
+  await page.route('http://localhost:11434/**', async (route) => {
+    const req = route.request();
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (req.url().endsWith('/api/tags')) return route.fulfill({ headers, json: { models: [{ name: 'llama3.2:3b' }] } });
+    const body = JSON.parse(req.postData() ?? '{}');
+    if ((body.messages[0]?.content as string).startsWith('You are a patient teacher explaining one step')) return route.fulfill({ headers, json: { message: { content: '' } } });
+    return route.fulfill({ headers, json: { message: { role: 'assistant', content: answer(body.messages, body.format === 'json') } } });
+  });
+}
+
+test('answers render as formatted text: the factorial answer is an intro and 3 bullets, bold and code kept, no HTML', async ({ page }) => {
+  await fakeOllama(page, () => `[P] ${FACTORIAL_ANSWER}\n\nIn code:\n\n\`\`\`python\nprint(factorial(3))\n\`\`\`\n\n<b>not html</b>`);
+  await open(page, FACTORIAL, 'python', true);
+  await askBox(page).fill('how does recursion work in python?');
+  await askBox(page).press('Enter');
+  const card = page.locator('.ask-card').first();
+  await expect(card.locator('.ask-card__text li')).toHaveCount(3);
+  await expect(card.locator('.ask-card__text li').first().locator('strong')).toHaveText('factorial(3)');
+  await expect(card.locator('.ask-card__text > p').first()).toHaveText('Here is how factorial(3) works:');
+  await expect(card.locator('.ask-card__example pre')).toContainText('print(factorial(3))');
+  await expect(card.locator('b')).toHaveCount(0);
+  await expect(card).toContainText('not html');
+});
+
+export { fakeOllama };
