@@ -37,6 +37,8 @@ export const BADGE = {
 } as const;
 export const GENERAL_FOOTER = 'Small local model, can be wrong.';
 export const CODE_UNVERIFIED = 'Could not verify, may contain errors';
+export const NEED_LINE_TIP = 'Click a line in the code first';
+export const EXPLAIN_STEP = 'Explain this step';
 export const CODE_WRONG_LANGUAGE = 'May not be in the requested language';
 
 type Badge = keyof typeof BADGE;
@@ -320,17 +322,40 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
         </button>
       </form>
       <div className="ask-panel__quick" role="group" aria-label="Quick questions">
-        <button type="button" className="ai-btn ai-btn--small" onClick={() => askMode('explain')}>
-          {MODE_QUESTION.explain}
+        {/* line questions need a picked line: until then they are disabled, with the reason as a tooltip */}
+        <button
+          type="button"
+          className="ai-btn ai-btn--small"
+          aria-disabled={selected === null}
+          aria-describedby={selected === null ? 'ask-need-line' : undefined}
+          title={selected === null ? NEED_LINE_TIP : undefined}
+          onClick={() => selected !== null && askMode('explain')}
+        >
+          {selected === null ? MODE_QUESTION.explain : `Explain line ${selected}`}
         </button>
         {selected !== null && (
           <button type="button" className="ai-btn ai-btn--small" onClick={() => askMode('skipped')}>
             {MODE_QUESTION.skipped}
           </button>
         )}
-        <button type="button" className="ai-btn ai-btn--small" onClick={() => askMode('symbol')}>
+        <button
+          type="button"
+          className="ai-btn ai-btn--small"
+          aria-disabled={selected === null}
+          aria-describedby={selected === null ? 'ask-need-line' : undefined}
+          title={selected === null ? NEED_LINE_TIP : undefined}
+          onClick={() => selected !== null && askMode('symbol')}
+        >
           {MODE_QUESTION.symbol}
         </button>
+        <button type="button" className="ai-btn ai-btn--small" onClick={() => add(EXPLAIN_STEP, { kind: 'program', target: { kind: 'step', step: 0 } })}>
+          {EXPLAIN_STEP}
+        </button>
+        {selected === null && (
+          <span id="ask-need-line" className="visually-hidden">
+            {NEED_LINE_TIP}
+          </span>
+        )}
       </div>
       {aiReady && (
         <p className="ask-panel__models">

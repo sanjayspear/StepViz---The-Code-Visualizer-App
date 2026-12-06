@@ -128,3 +128,28 @@ for (const [w, h] of [[1280, 800], [390, 844]] as const) {
     await audit(page, `Ask panel with an answer, ${w}px`, w < 900);
   });
 }
+
+test('line buttons are disabled until a line is picked (tooltip says why); then "Explain line N"; Explain this step always works', async ({ page }) => {
+  await open(page);
+  const quick = page.getByRole('group', { name: 'Quick questions' });
+  const explain = quick.getByRole('button', { name: 'Explain this line' });
+  const symbol = quick.getByRole('button', { name: 'What does this symbol mean?' });
+  for (const b of [explain, symbol]) {
+    await expect(b).toHaveAttribute('aria-disabled', 'true');
+    await expect(b).toHaveAttribute('title', 'Click a line in the code first');
+    await expect(b).toHaveAccessibleDescription('Click a line in the code first');
+  }
+  // pressing it anyway (it stays focusable, as aria-disabled controls do) does nothing
+  await explain.click({ force: true });
+  await expect(page.locator('.ask-card')).toHaveCount(0);
+  // the current step, at any time
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await quick.getByRole('button', { name: 'Explain this step' }).click();
+  await expect(page.locator('.ask-card').first()).toContainText('Step 2 runs line');
+  await expect(page.locator('.ask-card').first()).toContainText('This is the step you are on.');
+  // a picked line
+  await page.locator('.code-line[data-line="4"]').click();
+  await expect(quick.getByRole('button', { name: 'Explain line 4' })).not.toHaveAttribute('aria-disabled', 'true');
+  await quick.getByRole('button', { name: 'Explain line 4' }).click();
+  await expect(page.locator('.ask-card').first()).toContainText('Line 4');
+});

@@ -98,9 +98,12 @@
   font-size: 14px;
 }
 
-.ai-btn:disabled {
-  cursor: default;
-  opacity: 0.6;
+.ai-btn:disabled,
+.ai-btn[aria-disabled='true'] {
+  border-color: var(--color-border-strong, #b8b5ad);
+  background: var(--color-surface);
+  color: var(--color-text-small);
+  cursor: not-allowed;
 }
 
 .ai-btn[aria-pressed='true'] {

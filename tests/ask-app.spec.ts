@@ -82,7 +82,7 @@ test('the Ask panel: placeholder, quick buttons, "explain this" uses the picked 
   await expect(page.getByRole('heading', { name: 'Ask about this' })).toBeVisible();
   await expect(askBox(page)).toHaveAttribute('placeholder', 'Ask about this line, your code, or anything else, e.g. what is a closure?');
   const quick = page.getByRole('group', { name: 'Quick questions' });
-  await expect(quick.getByRole('button')).toHaveText(['Explain this line', 'What does this symbol mean?']);
+  await expect(quick.getByRole('button')).toHaveText(['Explain this line', 'What does this symbol mean?', 'Explain this step']);
   // nothing picked: no guessing
   await askBox(page).fill('explain this');
   await askBox(page).press('Enter');
@@ -90,7 +90,7 @@ test('the Ask panel: placeholder, quick buttons, "explain this" uses the picked 
   await expect(cards(page).first().locator('.ask-card__badge')).toHaveCount(0);
   // a picked line
   await line(page, 7).click();
-  await expect(quick.getByRole('button')).toHaveText(['Explain this line', 'Why was this line skipped?', 'What does this symbol mean?']);
+  await expect(quick.getByRole('button')).toHaveText(['Explain line 7', 'Why was this line skipped?', 'What does this symbol mean?', 'Explain this step']);
   await askBox(page).fill('what does this do?');
   await askBox(page).press('Enter');
   await expect(cards(page).first()).toContainText('Line 7 asks whether arr[left] does not contain one letter, small or capital.');
