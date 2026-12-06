@@ -197,3 +197,46 @@ test('without AI, "can you explain this program" on factorial(3) is answered fro
   await expect(card).toContainText('factorial(3) gives 3 × 2 = 6');
   await expect(card).toContainText('Everything it prints: 6');
 });
+
+test('polish: the AI line sits in the Ask header; the output box is 5 to 12 lines; the call stack fits its frames; older answers fold', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await fakeOllama(page, () => '[G] An answer.');
+  // a program that prints 20 lines and calls a few functions
+  const code = 'def f(n):\n    return n + 1\n\nfor i in range(20):\n    print(f(i))';
+  await open(page, code, 'python', true);
+  // the AI line shares one row with the title
+  const title = (await page.getByRole('heading', { name: 'Ask about this' }).boundingBox())!;
+  const models = (await page.locator('.ask-panel__models').boundingBox())!;
+  expect(Math.abs(models.y + models.height / 2 - (title.y + title.height / 2))).toBeLessThan(12);
+  expect(models.x).toBeGreaterThan(title.x + title.width);
+  // output: at least 5 lines before anything prints, at most 12 lines of output, then it scrolls
+  const out = page.locator('.output-box');
+  expect((await out.boundingBox())!.height).toBeGreaterThanOrEqual(5 * 27);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const last = Number(await page.getByRole('progressbar', { name: 'Progress' }).getAttribute('aria-valuemax'));
+  for (let i = 1; i < last; i++) await page.getByRole('button', { name: 'Next step' }).click();
+  const text = page.getByTestId('output');
+  expect((await text.boundingBox())!.height).toBeLessThanOrEqual(12 * 27 + 1);
+  expect(await text.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Full screen', exact: true })).toBeVisible();
+  // the call stack is as tall as its frames, not stretched to the code panel
+  const stack = (await page.locator('.stack-card').boundingBox())!;
+  const codePanel = (await page.locator('.code-panel').boundingBox())!;
+  expect(stack.height).toBeLessThan(codePanel.height);
+  // older answers fold to one line; one opens again on click; a new answer folds it back
+  for (const q of ['why is the sky blue?', 'what is a lake?', 'what is a river?']) {
+    await askBox(page).fill(q);
+    await askBox(page).press('Enter');
+    await expect(page.locator('.ask-card__pending')).toHaveCount(0);
+  }
+  await expect(page.locator('.ask-card--collapsed')).toHaveCount(2);
+  const older = page.getByRole('button', { name: /what is a lake\?/ });
+  await expect(older).toHaveAttribute('aria-expanded', 'false');
+  await older.click();
+  await expect(page.locator('.ask-card--collapsed')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Fold' })).toHaveAttribute('aria-expanded', 'true');
+  await askBox(page).fill('what is the sea?');
+  await askBox(page).press('Enter');
+  await expect(page.locator('.ask-card--collapsed')).toHaveCount(3);
+  await audit(page, 'Ask panel with folded answers', false);
+});

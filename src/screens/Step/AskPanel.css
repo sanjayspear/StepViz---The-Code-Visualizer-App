@@ -393,3 +393,76 @@
   font-family: var(--font-mono);
   font-size: 0.92em;
 }
+
+/* the title and the AI model line share one row */
+.ask-panel__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.ask-panel__top .ask-panel__models {
+  margin: 0;
+}
+
+/* older answers fold to one line (the newest stays open) */
+.ask-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ask-card__fold {
+  flex: none;
+  margin-top: -12px;
+}
+
+.ask-card--collapsed {
+  padding: 0;
+}
+
+.ask-card__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-card__summary:hover {
+  background: var(--color-accent-soft);
+}
+
+.ask-card__summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ask-card__summary-q {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-card__summary-a {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-small);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

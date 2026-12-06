@@ -93,6 +93,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
   const titleRef = useRef<HTMLHeadingElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const quizRef = useRef<HTMLElement>(null);
+  const stackRef = useRef<HTMLOListElement>(null);
   // Long lines scroll sideways; a fade at the right edge while there is more.
   const codeLinesRef = useRef<HTMLDivElement>(null);
   const moreRight = useMoreRight(codeLinesRef, [trace, panel.mode]);
@@ -183,6 +184,12 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
       setAsking({ index: pb.index, q });
     }
   }, [quizOn, pb, trace]);
+
+  // A call stack taller than its card scrolls; keep the newest frame (drawn on top) in view.
+  useEffect(() => {
+    const el = stackRef.current;
+    if (el && el.scrollHeight > el.clientHeight) el.scrollTop = -el.scrollHeight;
+  }, [pb.index]);
 
   // Move focus to the title when the screen opens (screen reader context).
   useEffect(() => {
@@ -496,7 +503,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
                 {phone ? 'newest on top' : 'Newest call sits on top, like a stack of plates'}
               </p>
             </div>
-            <ol className="stack" aria-label="Frames, newest last">
+            <ol className="stack" aria-label="Frames, newest last" ref={stackRef}>
               {step.frames.map((frame, i) => {
                 const vars = frameVarsText(frame, phone);
                 return (

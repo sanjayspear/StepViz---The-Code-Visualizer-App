@@ -550,7 +550,8 @@ test.describe('16. Colors, fonts and copy match sections 2 to 6', () => {
     const stack = page.locator('.stack');
     expect(await style(stack, 'border-top')).toBe('2px dashed rgb(201, 199, 188)');
     expect(await style(stack, 'flex-direction')).toBe('column-reverse');
-    expect(parseFloat(await style(stack, 'min-height'))).toBe(360);
+    // (owner, 2026-12-06: the stack fits its frames, room for 2 at least, instead of the spec's fixed 360 px)
+    expect(parseFloat(await style(stack, 'min-height'))).toBe(166);
 
     // Explanation and real-life box
     const k = kicker(page);

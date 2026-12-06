@@ -139,6 +139,8 @@ const cardText = (c: AskCard) => [c.title, plainText(c.rich ?? c.sentences.join(
 
 export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCode, phone }: Props) {
   const [cards, setCards] = useState<AskCard[]>([]);
+  // older answers are folded to one line; these were opened again (a new answer folds them back)
+  const [opened, setOpened] = useState<Set<number>>(new Set());
   const [text, setText] = useState('');
   const [guide, setGuide] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -255,6 +257,7 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
       job = async () => programCard(await convertCode(intent.code, intent.from, trace.language, chat, dryRun), codeModel);
     }
     if (job) card.pending = true;
+    setOpened(new Set());
     setCards((cs) => [card, ...cs].slice(0, MAX_CARDS));
     cardsRef.current = [card, ...cardsRef.current].slice(0, MAX_CARDS);
     if (!job) {
@@ -305,9 +308,20 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
   const content = (
     <>
       {!phone && (
-        <h2 id="ask-title" className="ask-panel__title">
-          Ask about this
-        </h2>
+        <div className="ask-panel__top">
+          <h2 id="ask-title" className="ask-panel__title">
+            Ask about this
+          </h2>
+          {aiReady && (
+            <p className="ask-panel__models">
+              AI: {settings.model}
+              {ai.codeModel() !== settings.model ? `, code: ${ai.codeModel()}` : ''} ·{' '}
+              <button type="button" className="ai-link" onClick={() => setSettingsOpen(true)}>
+                AI settings
+              </button>
+            </p>
+          )}
+        </div>
       )}
       <p className="ask-panel__hint">
         {selected !== null ? `Line ${selected} is picked: ask about it, your code, or anything else.` : 'Click a line in the code to ask about it, or ask anything.'}
@@ -357,15 +371,6 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
           </span>
         )}
       </div>
-      {aiReady && (
-        <p className="ask-panel__models">
-          AI: {settings.model}
-          {ai.codeModel() !== settings.model ? `, code: ${ai.codeModel()}` : ''}.{' '}
-          <button type="button" className="ai-link" onClick={() => setSettingsOpen(true)}>
-            AI settings
-          </button>
-        </p>
-      )}
       <p className="visually-hidden" role="status" aria-live="polite">
         {announce}
       </p>
@@ -385,10 +390,28 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
             </button>
           </div>
           <ol className="ask-cards">
-            {cards.map((c) => (
+            {cards.map((c, i) =>
+              i > 0 && !opened.has(c.id) ? (
+                <li key={c.id} className="ask-card ask-card--collapsed">
+                  <button type="button" className="ask-card__summary" aria-expanded={false} onClick={() => setOpened((o) => new Set(o).add(c.id))}>
+                    <span className="ask-card__summary-q">{c.question}</span>
+                    <span className="ask-card__summary-a">{c.pending ? 'Writing…' : cardText(c).slice(0, 90)}</span>
+                  </button>
+                </li>
+              ) : (
               <CardView
                 key={c.id}
                 card={c}
+                onCollapse={
+                  i > 0
+                    ? () =>
+                        setOpened((o) => {
+                          const n = new Set(o);
+                          n.delete(c.id);
+                          return n;
+                        })
+                    : undefined
+                }
                 trace={trace}
                 phone={phone}
                 onPickLine={onPickLine}
@@ -402,7 +425,8 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
                   if (concept) add(`What is ${concept.title}?`, { kind: 'concept', id });
                 }}
               />
-            ))}
+              ),
+            )}
           </ol>
         </>
       )}
@@ -542,7 +566,8 @@ function Markdown({ text, language }: { text: string; language: string }) {
   );
 }
 
-function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConcept, onRegenerate, onConvert, editorLanguage }: {
+function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConcept, onRegenerate, onConvert, editorLanguage, onCollapse }: {
+  onCollapse?: () => void;
   onConvert: () => void;
   editorLanguage: Trace['language'];
   card: AskCard;
@@ -567,10 +592,17 @@ function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConce
   };
   return (
     <li className={`ask-card${card.badge === 'checked' || aiGeneral ? ' ask-card--ai' : ''}`}>
-      <p className="ask-card__question">
-        <span className="visually-hidden">You asked: </span>
-        {card.question}
-      </p>
+      <div className="ask-card__head">
+        <p className="ask-card__question">
+          <span className="visually-hidden">You asked: </span>
+          {card.question}
+        </p>
+        {onCollapse && (
+          <button type="button" className="ai-link ask-card__fold" aria-expanded={true} onClick={onCollapse}>
+            Fold
+          </button>
+        )}
+      </div>
       {card.badge && <p className={`ask-card__badge ask-card__badge--${card.badge}`}>{BADGE[card.badge]}</p>}
       {card.title && !card.rich && <h4 className="ask-card__title">{card.title}</h4>}
       {card.rich ? (
