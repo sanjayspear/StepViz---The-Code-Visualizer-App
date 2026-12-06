@@ -18,7 +18,7 @@ export type AiStatus =
 
 export type AiExplanation =
   | { state: 'pending' }
-  | { state: 'done'; what: string; life: string }
+  | { state: 'done'; what: string }
   | { state: 'rejected' } // failed the accuracy guard: the built-in text stays
   | { state: 'failed' }; // Ollama error or timeout: the built-in text stays, with a note
 
@@ -154,8 +154,8 @@ class AiClient {
   private judge(text: string, trace: Trace, index: number): AiExplanation {
     const parsed = parseReply(text);
     if (!parsed) return { state: 'rejected' };
-    const guard = checkGrounded([parsed.what, parsed.life], trace, index);
-    return guard.ok ? { state: 'done', ...parsed } : { state: 'rejected' };
+    const guard = checkGrounded([parsed.what], trace, index);
+    return guard.ok ? { state: 'done', what: parsed.what } : { state: 'rejected' };
   }
 }
 

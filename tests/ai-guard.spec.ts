@@ -1,7 +1,8 @@
 // AI accuracy guard, reply parsing and the facts the model is given (Node).
 import { test, expect } from '@playwright/test';
 import { checkGrounded } from '../src/ai/guard';
-import { buildMessages, parseReply, stepFacts } from '../src/ai/prompt';
+import { buildMessages, EXAMPLES, factsText, parseReply, SYSTEM } from '../src/ai/prompt';
+import { stepFactsOf } from '../src/ai/facts';
 import { FACTORIAL_TRACE } from '../src/examples/factorialTrace';
 import { FIBONACCI_TRACE } from '../src/examples/fibonacciTrace';
 import { BUBBLE_SORT_TRACE } from '../src/examples/bubbleSortTrace';
@@ -47,33 +48,28 @@ test('list values count as facts on a list step', () => {
   expect(checkGrounded(['5 is bigger than 3.'], BUBBLE_SORT_TRACE, 4).ok).toBe(false);
 });
 
-test('parseReply reads the JSON reply and rejects anything else', () => {
-  expect(parseReply('{"what": "We call factorial(3).", "life": "Like a new job."}')).toEqual({ what: 'We call factorial(3).', life: 'Like a new job.' });
-  expect(parseReply('Sure! {"what":"  a  b ","life":"c"} done')).toEqual({ what: 'a b', life: 'c' });
+test('parseReply reads the JSON reply ({"what"} only) and rejects anything else', () => {
+  expect(parseReply('{"what": "We call factorial(3)."}')).toEqual({ what: 'We call factorial(3).' });
+  expect(parseReply('Sure! {"what":"  a  b "} done')).toEqual({ what: 'a b' });
   expect(parseReply('not json')).toBeNull();
-  expect(parseReply('{"what": "only what"}')).toBeNull();
-  expect(parseReply('{"what": "", "life": "x"}')).toBeNull();
-  expect(parseReply(`{"what": "${'x'.repeat(400)}", "life": "y"}`)).toBeNull();
+  expect(parseReply('{"life": "only life"}')).toBeNull();
+  expect(parseReply('{"what": ""}')).toBeNull();
+  expect(parseReply(`{"what": "${'x'.repeat(700)}"}`)).toBeNull();
 });
 
-test('the model is given only facts from the trace for that step', () => {
-  const facts = stepFacts(FACTORIAL_TRACE, 1);
-  expect(facts).toEqual([
-    'Language: Python',
-    'Line 6: result = factorial(3)',
-    'A new call started: factorial(3)',
-    'Call stack, newest last:',
-    '- Global (waiting): factorial = function, result = ?',
-    '- factorial(3) (running): n = 3',
-    'Changed: n is now 3',
-    `Plain description: ${FACTORIAL_TRACE.steps[1].explain.what}`,
-  ]);
-  const last = stepFacts(FACTORIAL_TRACE, 13);
-  expect(last).toContain('Printed: 6');
-  const swap = stepFacts(BUBBLE_SORT_TRACE, 4);
-  expect(swap).toContain('nums = [5, 2, 8, 1]');
-  expect(swap).toContain('About to swap 5 and 2');
+test('the prompt: teaching rules, four worked examples, then this step\'s facts and nothing else', () => {
+  for (const rule of ['2 to 4 short sentences', 'Name the variables and quote their real values', 'what the code is asking, what the answer is, and what happens next', '!, &&, ||, ===, %, ++', 'Do not invent values', 'Do not repeat the code back']) {
+    expect(SYSTEM).toContain(rule);
+  }
   const messages = buildMessages(FACTORIAL_TRACE, 1);
-  expect(messages.map((m) => m.role)).toEqual(['system', 'user']);
-  expect(messages[1].content).toBe(facts.join('\n'));
+  expect(messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user']);
+  expect(messages.at(-1)!.content).toBe(factsText(stepFactsOf(FACTORIAL_TRACE, 1)));
+  expect(messages.at(-1)!.content).toContain('Step 2 of');
+  // the worked examples cover four kinds of step, and every answer is a single "what" in 2-4 sentences
+  expect(EXAMPLES.map((e) => e.facts.match(/\((\w[\w-]*)\), line/)![1])).toEqual(['loop-check', 'condition', 'swap', 'return']);
+  for (const e of EXAMPLES) {
+    const n = e.what.split(/(?<=[.!?])\s+/).length;
+    expect(n, e.what).toBeGreaterThanOrEqual(2);
+    expect(n, e.what).toBeLessThanOrEqual(4);
+  }
 });

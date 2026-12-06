@@ -1,6 +1,15 @@
-// What the AI is told about one step, and how its reply is read.
-// The model only sees facts from the exact trace for that step.
-import type { Trace, TraceFrame } from '../trace/types';
+// What the AI is told about one step, and how its reply is read (owner, 2026-12-06: "sound like a real teacher
+// explaining the program, for any pasted program"). The prompt is built from the step's facts only
+// (src/ai/facts.ts), with teaching rules and worked examples for four kinds of step. The examples come from
+// programs that are not in the tests. The model writes only the explanation: analogies are chosen by rules,
+// never by the model (src/ai/analogy.ts).
+import type { Trace } from '../trace/types';
+import { stepFactsOf, type StepFacts } from './facts';
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
 
 const LANGUAGE_NAMES: Record<Trace['language'], string> = {
   python: 'Python',
@@ -11,68 +20,103 @@ const LANGUAGE_NAMES: Record<Trace['language'], string> = {
   c: 'C',
 };
 
-export interface ChatMessage {
-  role: 'system' | 'user';
-  content: string;
-}
+export const SYSTEM = `You are a patient teacher explaining one step of a running program to a beginner.
+You are given the FACTS of the step. Reply with JSON only: {"what": "..."}
 
-const SYSTEM = `You explain one step of a running program to a complete beginner.
-Reply with JSON only: {"what": "...", "life": "..."}
-- "what": one or two short sentences saying what this step did and why. No jargon.
-- "life": one short everyday comparison that starts with "Like".
-- Use only the facts you are given. Only mention variable names and numbers that appear in the facts.
-- Do not mention step numbers. Do not invent values.
-- A correct plain description is given. "what" must say the same thing in friendly words and add nothing new: no guesses about what happens later, no counts of rounds.
-- "life" must fit this exact event (making a box, changing a value, a loop round, printing...).`;
+Rules for "what":
+1. Explain in 2 to 4 short sentences, like a patient teacher talking to a beginner.
+2. Name the variables and quote their real values from the facts.
+3. Say what the code is asking, what the answer is, and what happens next.
+4. The first time a symbol such as !, &&, ||, ===, %, ++ appears, say what it means in plain words.
+5. Do not invent values, variables or lines that are not in the facts. Use only numbers and text that appear in the facts.
+6. Do not repeat the code back line by line, and do not use code blocks.
+Say true and false exactly as the facts give them. Do not add comparisons to everyday life.`;
 
-const frameText = (f: TraceFrame) => {
-  const vars = Object.entries(f.vars)
-    .map(([k, v]) => `${k} = ${v}`)
-    .join(', ');
-  return `${f.name} (${f.status})${vars ? `: ${vars}` : ''}${f.returns ? ` → ${f.returns}` : ''}`;
-};
-
-/** Facts about step `index` of the trace, as plain lines of text. */
-export function stepFacts(trace: Trace, index: number): string[] {
-  const step = trace.steps[index];
-  const prev = index > 0 ? trace.steps[index - 1] : undefined;
-  const code = (trace.source.split('\n')[step.line - 1] ?? '').trim();
-  const facts = [`Language: ${LANGUAGE_NAMES[trace.language]}`, `Line ${step.line}: ${code}`];
-  const top = step.frames[step.frames.length - 1];
-  if (prev && step.frames.length > prev.frames.length) facts.push(`A new call started: ${top.name}`);
-  if (top?.status === 'returning') facts.push(`${top.name} is returning: ${top.returns ?? ''}`);
-  facts.push('Call stack, newest last:', ...step.frames.map((f) => `- ${frameText(f)}`));
-  if (prev) {
-    const changed: string[] = [];
-    const before = prev.frames[prev.frames.length - 1]?.vars ?? {};
-    for (const [k, v] of Object.entries(top?.vars ?? {})) if (before[k] !== v && v !== '?') changed.push(`${k} is now ${v}`);
-    if (changed.length) facts.push(`Changed: ${changed.join(', ')}`);
-  }
-  const newOutput = step.output.slice(prev?.output.length ?? 0).trimEnd();
-  if (newOutput) facts.push(`Printed: ${newOutput}`);
-  if (step.list) {
-    const values = `[${step.list.values.join(', ')}]`;
-    facts.push(`${trace.listView?.list ?? 'list'} = ${values}`);
-    if (step.list.swap) {
-      const [a, b] = step.list.swap;
-      facts.push(`About to swap ${step.list.values[a]} and ${step.list.values[b]}`);
-    } else if (step.list.compare?.length) {
-      facts.push(`Looking at: ${step.list.compare.map((i) => step.list!.values[i]).join(' and ')}`);
-    }
-  }
-  if (step.explain.what) facts.push(`Plain description: ${step.explain.what}`);
-  return facts;
-}
-
-export function buildMessages(trace: Trace, index: number): ChatMessage[] {
-  return [
-    { role: 'system', content: SYSTEM },
-    { role: 'user', content: stepFacts(trace, index).join('\n') },
+/** The facts as plain lines for the model (and for "Show facts"). */
+export function factsText(f: StepFacts): string {
+  const lines = [
+    `Language: ${LANGUAGE_NAMES[f.language]}`,
+    `Step ${f.step} of ${f.total} (${f.stepType}), line ${f.line}: ${f.code}`,
   ];
+  if (f.operators.length) lines.push(`Operators: ${f.operators.map((o) => `${o.op} means "${o.meaning}"`).join('; ')}`);
+  lines.push(`Running in: ${f.frame}`);
+  const values = Object.entries(f.values);
+  if (values.length) lines.push(`Values now: ${values.map(([k, v]) => `${k} = ${v}`).join(', ')}`);
+  if (f.changes.length) lines.push(`Changed on this step: ${f.changes.map((c) => (c.before !== undefined ? `${c.name} was ${c.before}, now ${c.after}` : `${c.name} is new: ${c.after}`)).join('; ')}`);
+  if (f.array?.indexes.length) lines.push(`Positions in ${f.array.name}: ${f.array.indexes.map((x) => `${x.name} = ${x.index} points at ${f.array!.items[x.index]}`).join('; ')}`);
+  if (f.loop) {
+    const how = f.loop.endedBy === 'break' ? ', left with break' : '';
+    lines.push(`Loop: ${f.loop.withValues ?? (f.loop.variable ? `loop variable ${f.loop.variable}` : 'loop')}, round ${f.loop.round}${how}`);
+  }
+  if (f.condition) {
+    lines.push(`Condition: ${f.condition.text} is ${f.condition.result}`);
+    if (f.condition.parts?.length) lines.push(`Condition parts in order: ${f.condition.parts.map((p) => `${p.expr} = ${p.value}`).join('; ')}`);
+  }
+  if (f.call) lines.push(`Call: ${f.call} starts, with its own variables`);
+  if (f.returns) lines.push(`Returns: ${f.returns.replace(/^returns /, '')}`);
+  if (f.printed) lines.push(`Printed: ${f.printed}`);
+  if (f.next) lines.push(`Next: line ${f.next.line}, because ${f.next.why.replace(/ \(line \d+\)$/, '')}`);
+  return lines.join('\n');
 }
 
-/** The model's reply as { what, life }, or null if it is not usable. */
-export function parseReply(text: string): { what: string; life: string } | null {
+/** Worked examples (facts, then a good answer) for four kinds of step, from programs that are not in the tests. */
+export const EXAMPLES: { facts: string; what: string }[] = [
+  {
+    facts: `Language: JavaScript
+Step 4 of 12 (loop-check), line 2: while (fuel > 0) {
+Operators: > means "is greater than"
+Running in: Global
+Values now: fuel = 2, laps = 1
+Loop: fuel (2) > 0 -> true, round 2
+Condition: fuel > 0 is true
+Condition parts in order: fuel = 2; fuel > 0 = true
+Next: line 3, because the loop condition is true, so the loop body runs`,
+    what: 'The loop checks again whether fuel is greater than 0 (">" means "is greater than"). fuel is 2, so the answer is true. This is round 2, so the loop body on line 3 runs once more.',
+  },
+  {
+    facts: `Language: Python
+Step 3 of 7 (condition), line 3: if age >= 18 and has_ticket:
+Operators: >= means "is greater than or equal to"; and means "and: true only when both sides are true"
+Running in: Global
+Values now: age = 16, has_ticket = True
+Condition: age >= 18 and has_ticket is false
+Condition parts in order: age = 16; age >= 18 = False; age >= 18 and has_ticket = False
+Next: line 6, because the condition is false, so the else part is checked next`,
+    what: 'Python asks whether age is at least 18 and has_ticket is true ("and" needs both to be true). age is 16, so age >= 18 is False, and Python does not even look at has_ticket. The whole check is False, so the program jumps to the else part on line 6.',
+  },
+  {
+    facts: `Language: Java
+Step 9 of 20 (swap), line 7: scores[i] = scores[j];
+Operators: = means "store the value on the right in the variable on the left"
+Running in: main()
+Values now: scores = [40, 40], i = 0, j = 1, tmp = 90
+Changed on this step: scores was [90, 40], now [40, 40]
+Positions in scores: i = 0 points at 40; j = 1 points at 40
+Next: line 8, because the next line runs`,
+    what: 'This is the middle of a swap. The value at position j (40) is copied into position i, so scores is now [40, 40] for a moment. The old value 90 is safe in tmp, and line 8 puts it into position j to finish the swap.',
+  },
+  {
+    facts: `Language: Python
+Step 5 of 6 (return), line 2: return x * x
+Operators: * means "multiply"
+Running in: square(4)
+Values now: x = 4
+Returns: 16
+Next: line 4, because the function is finished; the caller carries on`,
+    what: 'square multiplies x by itself: x is 4, so the answer is 16. The function is finished and hands 16 back to the line that called it, line 4, which carries on with that value.',
+  },
+];
+
+export function buildMessages(trace: Trace, index: number, facts: StepFacts = stepFactsOf(trace, index)): ChatMessage[] {
+  const shots = EXAMPLES.flatMap((e): ChatMessage[] => [
+    { role: 'user', content: e.facts },
+    { role: 'assistant', content: JSON.stringify({ what: e.what }) },
+  ]);
+  return [{ role: 'system', content: SYSTEM }, ...shots, { role: 'user', content: factsText(facts) }];
+}
+
+/** The model's reply as { what }, or null if it is not usable JSON. */
+export function parseReply(text: string): { what: string } | null {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
@@ -82,11 +126,9 @@ export function parseReply(text: string): { what: string; life: string } | null 
   } catch {
     return null;
   }
-  const { what, life } = (data ?? {}) as { what?: unknown; life?: unknown };
-  if (typeof what !== 'string' || typeof life !== 'string') return null;
-  const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
-  const w = clean(what);
-  const l = clean(life);
-  if (!w || !l || w.length > 300 || l.length > 240) return null;
-  return { what: w, life: l };
+  const { what } = (data ?? {}) as { what?: unknown };
+  if (typeof what !== 'string') return null;
+  const w = what.replace(/\s+/g, ' ').trim();
+  if (!w || w.length > 600) return null;
+  return { what: w };
 }
