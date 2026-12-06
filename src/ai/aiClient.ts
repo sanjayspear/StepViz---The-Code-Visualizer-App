@@ -125,18 +125,19 @@ class AiClient {
   }
 
   /** Ask the model once. */
-  private async ask(messages: ChatMessage[]): Promise<string> {
+  private async ask(messages: ChatMessage[], attempt = 1): Promise<string> {
     const res = await fetchWithin(`${OLLAMA_URL}/api/chat`, AI_TIMEOUT_MS, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: getAiSettings().model, messages, stream: false, format: 'json', options: { temperature: 0.2 } }),
+      // the retry is allowed more variety, so it does not repeat the same answer word for word
+      body: JSON.stringify({ model: getAiSettings().model, messages, stream: false, format: 'json', options: { temperature: attempt === 1 ? 0.2 : 0.7 } }),
     });
     if (!res.ok) throw new Error(String(res.status));
     const data = (await res.json()) as { message?: { content?: string } };
     return data.message?.content ?? '';
   }
 
-  /** One explanation at a time: ask, validate against the facts, retry once, else keep the built-in text. */
+  /** One explanation at a time. */
   private async pump() {
     if (this.busy) return;
     const job = this.queue.shift();
@@ -144,15 +145,7 @@ class AiClient {
     this.busy = true;
     let result: AiExplanation;
     try {
-      const facts = stepFactsOf(job.trace, job.index);
-      const messages = buildMessages(job.trace, job.index, facts);
-      const first = await this.ask(messages);
-      const life = analogyFor(job.trace, job.index, facts);
-      result = this.judge(first, facts, life);
-      if (result.state === 'rejected') {
-        const second = await this.ask([...messages, { role: 'assistant', content: first }, { role: 'user', content: retryMessage(result.reasons) }]);
-        result = this.judge(second, facts, life);
-      }
+      result = await explainStep(job.trace, job.index, (messages, attempt) => this.ask(messages, attempt));
     } catch {
       result = { state: 'failed' };
     }
@@ -161,13 +154,28 @@ class AiClient {
     this.changed();
     void this.pump();
   }
+}
 
-  private judge(text: string, facts: StepFacts, life: string | null): AiExplanation {
-    const parsed = parseReply(text);
-    if (!parsed) return { state: 'rejected', reasons: ['the reply was not {"what": "..."} JSON'] };
-    const v = validateExplanation(parsed.what, facts);
-    return v.ok ? { state: 'done', what: parsed.what, life } : { state: 'rejected', reasons: v.reasons };
-  }
+function judge(text: string, facts: StepFacts, life: string | null): AiExplanation {
+  const parsed = parseReply(text);
+  if (!parsed) return { state: 'rejected', reasons: ['the reply was not {"what": "..."} JSON'] };
+  const v = validateExplanation(parsed.what, facts);
+  return v.ok ? { state: 'done', what: parsed.what, life } : { state: 'rejected', reasons: v.reasons };
+}
+
+/**
+ * One step's AI explanation: ask the model with the facts, validate the reply against them, retry once with
+ * the reasons, else give up (the built-in text stays, without the badge). `ask` sends the chat to the model.
+ */
+export async function explainStep(trace: Trace, index: number, ask: (messages: ChatMessage[], attempt: number) => Promise<string>): Promise<AiExplanation> {
+  const facts = stepFactsOf(trace, index);
+  const messages = buildMessages(trace, index, facts);
+  const life = analogyFor(trace, index, facts);
+  const first = await ask(messages, 1);
+  const result = judge(first, facts, life);
+  if (result.state !== 'rejected') return result;
+  const second = await ask([...messages, { role: 'assistant', content: first }, { role: 'user', content: retryMessage(result.reasons) }], 2);
+  return judge(second, facts, life);
 }
 
 export const aiClient = new AiClient();

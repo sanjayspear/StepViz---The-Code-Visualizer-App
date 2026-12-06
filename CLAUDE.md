@@ -1399,6 +1399,27 @@ Playwright tests. Static build for GitHub Pages.
   the automatic re-check, keyboard and the audit, phone), tests/ai-origin-app.spec.ts (the app opened
   as http://stepviz.test:4317: step 3 with that origin per OS; preview.allowedHosts allows that name
   for the local preview server only).
+- AI explanations that teach (AT1, owner's brief 2026-12-06: "sound like a real teacher for any pasted
+  program"; no special cases). Phases 1-6, one commit each. Facts (src/ai/facts.ts, stepFactsOf): stepType
+  (assign / condition / loop-check / loop-enter / loop-exit / call / return / swap / increment / print /
+  other), the line and each operator in words, values now, changes (before / after), the list and the
+  index variables pointing into it, condition parts in evaluation order with values (JavaScript /
+  TypeScript: a side-effect-free evaluator that must reproduce the recorded result; Python: tracer.py
+  records `parts` on branch and loop steps, used only when they agree with the real result), loop
+  "left (0) < right (6) -> true", round, break exits, and what runs next and why. Prompt (src/ai/prompt.ts):
+  facts only, six teaching rules, "Step by step" reading of the condition (incl. "the ! flips true to
+  false"), five worked examples from programs not in the tests. Validation (src/ai/validate.ts): 1-4
+  whole sentences, no code blocks, every number / quoted value / code name is in the facts, at least 2
+  real names or values, true / false never contradicts a part, the whole condition or a ! flip, the
+  condition's own answer is said, comparisons are between the sides the code compares (not the items
+  they point at), "x is 5" matches x now, nothing is described as changing on a step where nothing
+  changes. A failed reply is retried once with the reasons (temperature 0.7); a second failure keeps the
+  built-in text and no AI tag. "In real life" is never written by the model: src/ai/analogy.ts picks
+  swap / two-pointer (hallway) / recursion / accumulator / counter loop / condition, else no box. List
+  view: pointer markers under items, columns shrink to fit, "Show facts" under the explanation. Tests:
+  ai-facts, ai-prompt, ai-validate, ai-analogy, ai-pipeline (8 programs through a mocked model; a live
+  check with STEPVIZ_AI_LIVE=1), list-pointers-app. Measured with llama3.2:3b on reverseString steps 6-7:
+  about half of the steps pass on the first or second try; the rest fall back to the built-in text.
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

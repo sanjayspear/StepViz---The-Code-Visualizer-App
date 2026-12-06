@@ -254,6 +254,15 @@ function scopeOf(step: TraceStep): Map<string, Value> | null {
   return scope;
 }
 
+/** The inside of a negation: "!x" -> "x", "!(a && b)" -> "a && b", "not x" -> "x"; otherwise null. */
+export function negated(expr: string): string | null {
+  const e = expr.trim();
+  if (e.startsWith('!(') && e.endsWith(')')) return e.slice(2, -1).trim();
+  if (e.startsWith('!') && !e.startsWith('!=')) return e.slice(1).trim();
+  if (e.startsWith('not ')) return e.slice(4).trim();
+  return null;
+}
+
 /** Each part of a condition with its value, only when the evaluation reproduces the result the run recorded. */
 export function conditionParts(trace: Trace, index: number, condition: string, actual: boolean): Part[] | undefined {
   const step = trace.steps[index];
