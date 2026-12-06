@@ -1482,6 +1482,18 @@ Playwright tests. Static build for GitHub Pages.
   plus "Convert to <editor language> to visualize" (translated, then checked and loadable). Every AI answer is
   cleaned of leaked tags ([P], [/P], [BR], [CODE]...; never inside code fences); sentences naming another
   language are dropped from a program's explanation. Tests: tests/ask-codegen.spec.ts, ask-app.
+- Step page polish (PL1, owner 2026-12-06). Controls card sticky at the bottom of the content column on desktop
+  (phones keep the fixed bar), top shadow, safe-area padding. Answers render safe lightweight markdown
+  (src/ask/markdown.ts: paragraphs, lists incl. "- a - b" crammed on one line, **bold**, `code`, fenced code;
+  never HTML; links keep only their text). Small text 13px+ in --color-text-small #3d3d52; AI answer footer is
+  one line "<model> · Small local model, can be wrong. Regenerate" (model named once). "Explain this line" /
+  "What does this symbol mean?" aria-disabled with "Click a line in the code first" until a line is picked
+  ("Explain line N" then); "Explain this step" always. "can you explain this program" / "what does this code
+  do" / "what is the output" / "explain this step" are program questions; whole-program facts include the calls,
+  what each gave back and the end values (factorial(3): calls 3, 2, 1, 0; gives 6). AI line in the Ask header;
+  output box 5-12 lines then scrolls; call stack fits its frames (min 2, about 6 then scrolls; replaces the
+  spec's 360 px); only the newest answer open, older ones fold to one line. Tests: tests/step-polish-app.spec.ts,
+  tests/ask-markdown.spec.ts.
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

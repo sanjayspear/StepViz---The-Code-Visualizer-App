@@ -1,9 +1,8 @@
 // Formatted answers (owner, 2026-12-06): lightweight markdown parsed into safe data, never HTML.
 import { test, expect } from '@playwright/test';
 import { parseMarkdown, inlines, plainText } from '../src/ask/markdown';
+import { FACTORIAL_ANSWER } from './ai/programs';
 
-export const FACTORIAL_ANSWER =
-  'Here is how factorial(3) works: - **factorial(3)** calls factorial(2) and waits - **factorial(2)** calls factorial(1) and waits - **factorial(1)** returns 1, so the answers multiply back up: 2 * 1 = 2, then 3 * 2 = 6.';
 
 test('the factorial answer from the screenshot becomes an intro and 3 separate bullets', () => {
   const b = parseMarkdown(FACTORIAL_ANSWER);

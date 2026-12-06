@@ -2,7 +2,7 @@
 // small text is readable, buttons that do not apply are disabled, program questions use the run.
 import { test, expect, type Page } from '@playwright/test';
 import { audit } from './learn/audit';
-import { FACTORIAL_ANSWER } from './ask-markdown.spec';
+import { FACTORIAL_ANSWER } from './ai/programs';
 
 test.use({ reducedMotion: 'reduce' });
 

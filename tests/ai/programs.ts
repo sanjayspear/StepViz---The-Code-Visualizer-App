@@ -123,3 +123,7 @@ export const REVERSE_DESTRUCTURE = `function reverseString(s) {
 }
 
 console.log(reverseString("a@b#c$d"));`;
+
+/** A model answer with a list crammed into one line (the owner's screenshot, 2026-12-06): 3 bullets when rendered. */
+export const FACTORIAL_ANSWER =
+  'Here is how factorial(3) works: - **factorial(3)** calls factorial(2) and waits - **factorial(2)** calls factorial(1) and waits - **factorial(1)** returns 1, so the answers multiply back up: 2 * 1 = 2, then 3 * 2 = 6.';
