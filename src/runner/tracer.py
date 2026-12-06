@@ -527,6 +527,89 @@ def _eval_index(code, frame, length):
 
 
 # --------------------------------------------------------------------------
+# Condition parts (for the AI explanations' facts): each part of an if / while condition with its value,
+# taken during the real run. Only parts with no side effects are evaluated; a condition with anything else
+# (a call to the program's own function, an assignment...) gets no parts.
+
+_PURE_CALLS = {"len", "abs", "min", "max", "str", "int", "float", "bool", "isinstance", "round", "sum", "sorted", "any", "all"}
+_PURE_METHODS = {"isalpha", "isdigit", "isalnum", "isspace", "isupper", "islower", "lower", "upper", "strip", "startswith", "endswith", "count", "find", "get", "keys", "values", "items"}
+_PURE_NODES = (ast.Expression, ast.Name, ast.Constant, ast.Compare, ast.BoolOp, ast.UnaryOp, ast.BinOp, ast.Subscript, ast.Attribute,
+               ast.Slice, ast.Tuple, ast.List, ast.Load, ast.cmpop, ast.boolop, ast.unaryop, ast.operator, ast.Call, ast.keyword)
+
+
+def _pure(tree):
+    for node in ast.walk(tree):
+        if not isinstance(node, _PURE_NODES):
+            return False
+        if isinstance(node, ast.Call):
+            f = node.func
+            if isinstance(f, ast.Name):
+                if f.id not in _PURE_CALLS:
+                    return False
+            elif not (isinstance(f, ast.Attribute) and f.attr in _PURE_METHODS):
+                return False
+    return True
+
+
+def _condition_parts(source, frame):
+    """[{"expr", "value"}] for each part of `source`, in evaluation order (short-circuit respected), or None."""
+    try:
+        tree = ast.parse(source.strip(), mode="eval")
+    except SyntaxError:
+        return None
+    if not _pure(tree):
+        return None
+    env_g, env_l = frame.f_globals, dict(frame.f_locals)
+    parts = []
+
+    def value(node):
+        return eval(compile(ast.Expression(body=node), "<part>", "eval"), env_g, env_l)
+
+    def note(node, v):
+        text = ast.unparse(node)
+        if not any(p["expr"] == text for p in parts):
+            parts.append({"expr": text, "value": _short(v)})
+        return v
+
+    def rec(node):
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.BoolOp):
+            is_and = isinstance(node.op, ast.And)
+            v = None
+            for item in node.values:
+                v = rec(item)
+                if (is_and and not v) or (not is_and and v):
+                    break
+            return note(node, v)
+        if isinstance(node, ast.Compare):
+            rec(node.left)
+            for c in node.comparators:
+                rec(c)
+        elif isinstance(node, (ast.UnaryOp,)):
+            rec(node.operand)
+        elif isinstance(node, ast.BinOp):
+            rec(node.left)
+            rec(node.right)
+        elif isinstance(node, ast.Subscript):
+            rec(node.value)
+            if not isinstance(node.slice, ast.Slice):
+                rec(node.slice)
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Attribute):
+                rec(node.func.value)
+            for a in node.args:
+                rec(a)
+        return note(node, value(node))
+
+    try:
+        rec(tree.body)
+    except Exception:
+        return None
+    return parts
+
+
+# --------------------------------------------------------------------------
 # Running with the tracer
 
 
@@ -690,6 +773,10 @@ def run(source, inputs_json="[]", max_steps=2000, max_seconds=5.0):
         """The pending line of this frame has finished; `next_line` runs next."""
         kind, detail = _classify(kinds, entry[2], next_line, entry[4])
         record(entry[2], kind=kind, detail=detail)
+        if detail and detail.get("condition") and kind in ("branch-taken", "branch-skipped", "loop-start", "loop-next", "loop-end"):
+            parts = _condition_parts(detail["condition"], entry[0])
+            if parts:
+                steps[-1]["parts"] = parts
 
     def record_swap_before(frame, line):
         """A swap line is shown before it runs: the old list and an arrow."""

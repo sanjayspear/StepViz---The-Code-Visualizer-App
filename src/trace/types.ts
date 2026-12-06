@@ -46,6 +46,11 @@ export interface TraceStep {
    */
   kind?: StepKind;
   detail?: StepDetail;
+  /**
+   * Python only: each part of an if / while condition with its value, recorded during the real run (side-effect
+   * free conditions only). Used by the AI explanations' facts (src/ai/facts.ts).
+   */
+  parts?: { expr: string; value: string }[];
   /** Loops-and-lists view (Screen 3): the list on this step. */
   list?: {
     /** short value text per item, index 0 first */
