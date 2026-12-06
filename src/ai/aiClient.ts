@@ -4,8 +4,9 @@
 // localhost.
 import type { Trace } from '../trace/types';
 import { AI_PREFETCH, AI_TIMEOUT_MS, OLLAMA_URL } from './config';
-import { buildMessages, parseReply } from './prompt';
-import { checkGrounded } from './guard';
+import { buildMessages, parseReply, type ChatMessage } from './prompt';
+import { retryMessage, validateExplanation } from './validate';
+import { stepFactsOf, type StepFacts } from './facts';
 import { checkOllama, type CheckResult } from './setup';
 import { getAiSettings, setAiSettings } from './settings';
 
@@ -19,7 +20,8 @@ export type AiStatus =
 export type AiExplanation =
   | { state: 'pending' }
   | { state: 'done'; what: string }
-  | { state: 'rejected' } // failed the accuracy guard: the built-in text stays
+  /** failed validation twice: the built-in text stays, without the badge */
+  | { state: 'rejected'; reasons: string[] }
   | { state: 'failed' }; // Ollama error or timeout: the built-in text stays, with a note
 
 /** fetch with a time limit. */
@@ -120,7 +122,19 @@ class AiClient {
     return map;
   }
 
-  /** One explanation at a time. */
+  /** Ask the model once. */
+  private async ask(messages: ChatMessage[]): Promise<string> {
+    const res = await fetchWithin(`${OLLAMA_URL}/api/chat`, AI_TIMEOUT_MS, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: getAiSettings().model, messages, stream: false, format: 'json', options: { temperature: 0.2 } }),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const data = (await res.json()) as { message?: { content?: string } };
+    return data.message?.content ?? '';
+  }
+
+  /** One explanation at a time: ask, validate against the facts, retry once, else keep the built-in text. */
   private async pump() {
     if (this.busy) return;
     const job = this.queue.shift();
@@ -128,20 +142,14 @@ class AiClient {
     this.busy = true;
     let result: AiExplanation;
     try {
-      const res = await fetchWithin(`${OLLAMA_URL}/api/chat`, AI_TIMEOUT_MS, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: getAiSettings().model,
-          messages: buildMessages(job.trace, job.index),
-          stream: false,
-          format: 'json',
-          options: { temperature: 0.3 },
-        }),
-      });
-      if (!res.ok) throw new Error(String(res.status));
-      const data = (await res.json()) as { message?: { content?: string } };
-      result = this.judge(data.message?.content ?? '', job.trace, job.index);
+      const facts = stepFactsOf(job.trace, job.index);
+      const messages = buildMessages(job.trace, job.index, facts);
+      const first = await this.ask(messages);
+      result = this.judge(first, facts);
+      if (result.state === 'rejected') {
+        const second = await this.ask([...messages, { role: 'assistant', content: first }, { role: 'user', content: retryMessage(result.reasons) }]);
+        result = this.judge(second, facts);
+      }
     } catch {
       result = { state: 'failed' };
     }
@@ -151,11 +159,11 @@ class AiClient {
     void this.pump();
   }
 
-  private judge(text: string, trace: Trace, index: number): AiExplanation {
+  private judge(text: string, facts: StepFacts): AiExplanation {
     const parsed = parseReply(text);
-    if (!parsed) return { state: 'rejected' };
-    const guard = checkGrounded([parsed.what], trace, index);
-    return guard.ok ? { state: 'done', what: parsed.what } : { state: 'rejected' };
+    if (!parsed) return { state: 'rejected', reasons: ['the reply was not {"what": "..."} JSON'] };
+    const v = validateExplanation(parsed.what, facts);
+    return v.ok ? { state: 'done', what: parsed.what } : { state: 'rejected', reasons: v.reasons };
   }
 }
 
