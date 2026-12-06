@@ -1,39 +1,63 @@
-// "Ask about this" (owner, 2026-12-06), under the explanation card: ask about the picked line or about any
-// programming concept. Built-in answers come from the trace and the glossary and always work; with Ollama
-// connected, an AI answer may replace one, but only after it passes the checks against the run.
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+// "Ask about this" (owner, 2026-12-06, revised: "answer ANY question"), under the explanation card.
+//  - About the program (a line, a step, a variable, the output, "my code"): the built-in answer from the trace at
+//    once; with Ollama an AI answer may replace it only after it passes the check against the run.
+//  - A concept lookup ("what is a closure?"): the built-in glossary at once; with Ollama, the model's answer too.
+//  - Code requests: the model writes a program in the program's language; StepViz runs it to check it.
+//  - Anything else: the model, with the program as background. These answers cannot be checked and say so.
+// Only the question, the program and the recent questions and answers go to Ollama on this computer.
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Trace } from '../../trace/types';
-import { parseQuestion, type AskMode, type Intent } from '../../ask/intent';
-import { builtInAnswer, conceptAnswer, MODE_QUESTION, NO_BUILT_IN, type Answer } from '../../ask/answers';
-import { askWithCheck, type AskKind } from '../../ask/ai';
+import { routeQuestion, type AskMode, type Intent } from '../../ask/intent';
+import { builtInAnswer, MODE_QUESTION, type Answer } from '../../ask/answers';
+import { askForCode, askWithCheck, cleanGeneral, generalMessages, topicTag, type Background, type Chat, type CheckedKind, type DryRun } from '../../ask/ai';
 import { lineFactsOf } from '../../ask/lineFacts';
+import { namesOf } from '../../ask/programFacts';
+import { conceptById } from '../../ask/glossary';
 import { sentencesIn } from '../../ai/validate';
 import { useAiSettings } from '../../ai/settings';
-import { conceptById } from '../../ask/glossary';
+import { checkSource } from '../../trace/getTrace';
+import { startRun } from '../../runner/execute';
 import { highlightLines } from '../../code/highlight';
 import { colored } from '../../code/Colored';
 import { AiGuide } from './AiGuide';
+import { AiSettingsDialog } from './AiSettings';
 import { AI_PHONE_NOTE, useAi } from './AiPanel';
 import './AskPanel.css';
 
-export const ASK_PLACEHOLDER = 'Ask about this line or any concept, e.g. what is a closure?';
+export const ASK_PLACEHOLDER = 'Ask about this line, your code, or anything else, e.g. what is a closure?';
 export const MAX_CARDS = 10;
-export const BADGE_BUILT_IN = 'Built-in explanation';
-export const BADGE_AI = 'AI-written, checked against your run';
+export const BADGE = {
+  builtin: 'Built-in answer',
+  checked: 'AI-written, checked against your run',
+  unchecked: 'AI-written, not checked against your run',
+  general: 'AI-written, general answer',
+} as const;
+export const GENERAL_FOOTER = 'General answer from a small local model. It can be wrong, so double-check important facts.';
+export const CODE_UNVERIFIED = 'Could not verify, may contain errors';
+
+type Badge = keyof typeof BADGE;
 
 export interface AskCard extends Answer {
   id: number;
   question: string;
-  /** built-in text, an AI answer that passed the checks, or a plain message (no badge) */
-  source: 'builtin' | 'ai' | 'message';
+  intent: Intent;
+  /** null: a plain message (no badge) */
+  badge: Badge | null;
+  /** the model's own text (general questions), shown with code blocks */
+  rich?: string;
+  /** a program the model wrote, and whether it ran in StepViz */
+  program?: { code: string; verified: boolean; output?: string; error?: string };
+  /** the model that wrote the AI part */
+  model?: string;
   /** an AI answer is being written */
   pending?: boolean;
+  /** a glossary entry shown under an AI answer */
+  glossary?: boolean;
 }
 
 export interface AskRequest {
   line: number;
   mode: AskMode;
-  /** changes on every request, so the same line can be asked about twice */
   n: number;
 }
 
@@ -41,13 +65,38 @@ interface Props {
   trace: Trace;
   index: number;
   selected: number | null;
-  /** a question from the "Explain this line" chip */
   request: AskRequest | null;
   onPickLine: (line: number) => void;
+  /** "Load into StepViz": leave the step view with this program in the editor */
+  onLoadCode?: (code: string, language: Trace['language']) => void;
   phone: boolean;
 }
 
 let nextId = 1;
+
+/** Checked answers about the program, per program: key = (what was asked, step, question). */
+const cache = new WeakMap<Trace, Map<string, { state: 'done'; answer: string; model: string } | { state: 'rejected' }>>();
+function cacheFor(trace: Trace) {
+  let m = cache.get(trace);
+  if (!m) cache.set(trace, (m = new Map()));
+  return m;
+}
+
+/** Run a program in StepViz's own sandbox (the Run button's runner), with no input. */
+async function dryRun(code: string, language: Trace['language']): Promise<DryRun> {
+  try {
+    const check = await checkSource(code, language);
+    if (!check.ok) return { ok: false, error: `line ${check.line}: ${check.message}` };
+    if (check.inputCalls > 0) return { ok: false, error: 'it reads input; put example values in the code instead' };
+    const r = await startRun(code, language, []).done;
+    if (r.status === 'ok') return { ok: true, output: r.output };
+    if (r.status === 'timeout') return { ok: false, error: 'it ran for more than 5 seconds (an endless loop?)' };
+    if (r.status === 'stopped') return { ok: false, error: 'it was stopped' };
+    return { ok: false, error: r.error ? `${r.error.line ? `line ${r.error.line}: ` : ''}${r.error.message}` : r.status };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'StepViz could not run it' };
+  }
+}
 
 /** How much of the screen the on-screen keyboard covers (phones), from the visual viewport. */
 function useKeyboardInset(on: boolean): number {
@@ -67,28 +116,29 @@ function useKeyboardInset(on: boolean): number {
   return inset;
 }
 
-/** AI answers already checked, per program: key = what was asked (line, step, question). */
-const cache = new WeakMap<Trace, Map<string, { state: 'done'; answer: string } | { state: 'rejected' }>>();
-function cacheFor(trace: Trace) {
-  let m = cache.get(trace);
-  if (!m) cache.set(trace, (m = new Map()));
-  return m;
-}
+const cardText = (c: AskCard) => [c.title, c.rich ?? '', ...(c.rich ? [] : c.sentences)].filter(Boolean).join(' ');
 
-export const AI_NOT_CHECKED = "I don't have a built-in explanation for that, and the AI's answer did not pass the check against your program, so it is not shown.";
-
-export function AskPanel({ trace, index, selected, request, onPickLine, phone }: Props) {
+export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCode, phone }: Props) {
   const [cards, setCards] = useState<AskCard[]>([]);
   const [text, setText] = useState('');
   const [guide, setGuide] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [announce, setAnnounce] = useState('');
   const [sheet, setSheet] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const kb = useKeyboardInset(phone);
+  const lineCount = trace.source.split('\n').length;
+  const names = useMemo(() => namesOf(trace), [trace]);
+  const ai = useAi();
+  const settings = useAiSettings();
+  const aiReady = !phone && settings.enabled && ai.status.kind === 'ready';
+  const inFlight = useRef<AbortController | null>(null);
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
+
   const openSheet = () => {
     setSheet(true);
-    // after it is shown: the question box (the on-screen keyboard opens over the page, the sheet moves above it)
     window.setTimeout(() => inputRef.current?.focus(), 0);
   };
   const closeSheet = () => {
@@ -98,20 +148,18 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
   useEffect(() => {
     if (!phone) setSheet(false);
   }, [phone]);
-  const lineCount = trace.source.split('\n').length;
-  const ai = useAi();
-  const settings = useAiSettings();
-  const aiReady = !phone && settings.enabled && ai.status.kind === 'ready';
-  const inFlight = useRef<AbortController | null>(null);
   // AI was turned on in an earlier visit: look for Ollama (the AI panel does the same where it is shown)
   useEffect(() => {
     if (!phone && settings.enabled && ai.status.kind === 'off') void ai.check();
   }, [phone, settings.enabled, ai]);
-  // asking again, or picking another line, cancels the answer being written
+  // a new program starts a new conversation
+  useEffect(() => setCards([]), [trace]);
+
+  /** Asking again, picking another line or Clear cancels the answer being written. */
   const cancel = () => {
     inFlight.current?.abort();
     inFlight.current = null;
-    setCards((cs) => (cs.some((c) => c.pending) ? cs.map((c) => (c.pending ? { ...c, pending: false, ...(c.sentences.length ? {} : { sentences: ['Cancelled.'], source: 'message' as const }) } : c)) : cs));
+    setCards((cs) => (cs.some((c) => c.pending) ? cs.map((c) => (c.pending ? { ...c, pending: false, ...(c.sentences.length || c.rich || c.title ? {} : { sentences: ['Cancelled.'], badge: null }) } : c)) : cs));
   };
   useEffect(() => cancel, []);
   const firstSelect = useRef(true);
@@ -123,79 +171,107 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
     cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
-  const exampleLang = (l: string) => (l === 'python' ? 'python' : l === 'typescript' ? 'typescript' : 'javascript') as 'python' | 'javascript' | 'typescript';
 
-  // a new program starts a new conversation
-  useEffect(() => setCards([]), [trace]);
+  const say = (card: AskCard) => setAnnounce(`Answer: ${cardText(card)}`);
+  const update = (id: number, change: Partial<AskCard>) => {
+    const old = cardsRef.current.find((c) => c.id === id);
+    if (!old) return;
+    const next = { ...old, ...change };
+    setCards((cs) => cs.map((c) => (c.id === id ? next : c)));
+    if (!next.pending) say(next);
+  };
 
-  const say = (card: AskCard) => setAnnounce(`Answer: ${[card.title, ...card.sentences].filter(Boolean).join(' ')}`);
-  const update = (id: number, change: Partial<AskCard>) => setCards((cs) => cs.map((c) => (c.id === id ? { ...c, ...change } : c)));
+  /** The recent questions and answers (newest last), sent as background for general questions. */
+  const history = (): Background['history'] =>
+    cardsRef.current
+      .filter((c) => c.badge && !c.pending)
+      .slice(0, 3)
+      .reverse()
+      .map((c) => ({ question: c.question, answer: c.rich ?? (c.program ? `${c.sentences.join(' ')}\n${c.program.code}` : c.sentences.join(' ')) }));
 
-  const add = (question: string, intent: Intent) => {
+  const add = (question: string, intent: Intent, opts: { regenerate?: boolean } = {}) => {
     if (intent.kind === 'empty') return;
     cancel();
-    const a = builtInAnswer(intent, trace, index, { aiReady });
-    const plain = intent.kind === 'need-line' || intent.kind === 'bad-line' || intent.kind === 'suggest' || a.setup === true || a.sentences.length === 0;
-    const card: AskCard = { ...a, id: nextId++, question, source: plain ? 'message' : 'builtin' };
-    // with Ollama: an AI answer may replace the built-in one once it passes the checks
-    let kind: AskKind | null = null;
-    let key = '';
-    if (aiReady && a.askAi && a.facts) {
-      if (intent.kind === 'line') {
-        kind = { kind: 'line', mode: intent.mode, facts: lineFactsOf(trace, intent.line, index) };
-        key = `line|${intent.line}|${index}|${intent.mode}`;
-      } else if (intent.kind === 'concept' || (intent.kind === 'symbol' && a.title)) {
-        kind = { kind: 'concept', title: a.title ?? '', seen: a.seen ?? [] };
-        key = `concept|${a.title}`;
-      } else if (intent.kind === 'unknown') {
-        kind = { kind: 'open', topic: intent.topic };
-        key = `open|${intent.topic.toLowerCase()}`;
-      }
-    }
-    const cached = key ? cacheFor(trace).get(key) : undefined;
-    if (cached?.state === 'done') Object.assign(card, { sentences: sentencesIn(cached.answer), source: 'ai' });
-    else if (kind && !cached) card.pending = true;
-    else if (cached && intent.kind === 'unknown') Object.assign(card, { sentences: [AI_NOT_CHECKED], source: 'message' });
-    setCards((cs) => [card, ...cs].slice(0, MAX_CARDS));
-    if (!card.pending) say(card);
-    if (!kind || !card.pending) return;
+    const a = builtInAnswer(intent, trace, index);
+    const isProgram = intent.kind === 'program';
+    const plain = a.setup || !a.sentences.length || intent.kind === 'need-line' || intent.kind === 'bad-line' || intent.kind === 'bad-step';
+    const card: AskCard = { ...a, id: nextId++, question, intent, badge: plain ? null : 'builtin' };
     const controller = new AbortController();
+    const model = settings.model;
+    const codeModel = ai.codeModel();
+    const chat: Chat = (messages, attempt, o) => ai.chat(messages, attempt, controller.signal, { json: o?.json, model: intent.kind === 'code' ? codeModel : model });
+    const bg: Background = { language: trace.language, source: trace.source, history: history() };
+
+    let job: (() => Promise<Partial<AskCard>>) | null = null;
+    if (aiReady && isProgram && a.facts) {
+      const t = intent.target;
+      const k: CheckedKind = t.kind === 'line' ? { kind: 'line', mode: t.mode, facts: lineFactsOf(trace, t.line, index) } : { kind: 'program' };
+      const what = t.kind === 'line' ? `${t.line}|${t.mode}` : t.kind === 'step' ? String(t.step) : t.kind === 'variable' ? t.name : '';
+      const key = `${t.kind}|${what}|${index}|${t.kind === 'line' ? '' : question.toLowerCase()}`;
+      const cached = cacheFor(trace).get(key);
+      if (cached?.state === 'done' && !opts.regenerate) Object.assign(card, { sentences: sentencesIn(cached.answer), badge: 'checked', model: cached.model });
+      else if (!cached || opts.regenerate)
+        job = async () => {
+          const r = await askWithCheck(k, a.facts!, chat, question);
+          cacheFor(trace).set(key, r.state === 'done' ? { ...r, model } : { state: 'rejected' });
+          return r.state === 'done' ? { sentences: sentencesIn(r.answer), badge: 'checked', model } : {};
+        };
+    } else if (aiReady && (intent.kind === 'general' || intent.kind === 'concept' || intent.kind === 'symbol')) {
+      const topic = intent.kind === 'general' ? intent.topic : 'programming';
+      const badge: Badge = topic === 'other' ? 'general' : 'unchecked';
+      if (a.setup) Object.assign(card, { sentences: [], setup: false, suggest: undefined, badge });
+      job = async () => {
+        const raw = await chat(generalMessages(question, bg), opts.regenerate ? 2 : 1, { json: false });
+        const reply = cleanGeneral(raw);
+        if (!reply) throw new Error('empty');
+        // the model's own [P] / [G] tag decides "not checked against your run" vs "general answer"
+        const tag = intent.kind === 'general' ? topicTag(raw) : 'programming';
+        return { rich: reply, badge: tag ? (tag === 'other' ? 'general' : 'unchecked') : badge, model, glossary: intent.kind !== 'general' };
+      };
+    } else if (aiReady && intent.kind === 'code') {
+      Object.assign(card, { sentences: [], setup: false, badge: 'unchecked' });
+      job = async () => {
+        const r = await askForCode(intent.task, trace.language, bg, chat, (code) => dryRun(code, trace.language));
+        if (r.state === 'none') return { rich: r.reply || 'The model did not write a program. Try asking again.', model: codeModel };
+        const note = r.note ? [r.note] : [];
+        return r.state === 'verified'
+          ? { sentences: [...note, `StepViz ran it without errors${r.output.trim() ? '.' : ' (it printed nothing).'}`], program: { code: r.code, verified: true, output: r.output }, model: codeModel }
+          : { sentences: [...note, `StepViz could not run it without errors (${r.error}), even after asking the model to fix it.`], program: { code: r.code, verified: false, error: r.error }, model: codeModel };
+      };
+    }
+    if (job) card.pending = true;
+    setCards((cs) => [card, ...cs].slice(0, MAX_CARDS));
+    cardsRef.current = [card, ...cardsRef.current].slice(0, MAX_CARDS);
+    if (!job) {
+      say(card);
+      return;
+    }
     inFlight.current = controller;
-    const facts = a.facts!;
-    askWithCheck(kind, facts, (messages, attempt) => ai.chat(messages, attempt, controller.signal))
-      .then((r) => {
-        if (controller.signal.aborted) return;
-        cacheFor(trace).set(key, r.state === 'done' ? r : { state: 'rejected' });
-        if (r.state === 'done') {
-          const done: AskCard = { ...card, sentences: sentencesIn(r.answer), source: 'ai', pending: false };
-          update(card.id, done);
-          say(done);
-        } else {
-          const kept: AskCard = intent.kind === 'unknown' ? { ...card, sentences: [AI_NOT_CHECKED], source: 'message', pending: false } : { ...card, pending: false };
-          update(card.id, kept);
-          say(kept);
-        }
+    job()
+      .then((change) => {
+        if (!controller.signal.aborted) update(card.id, { ...change, pending: false });
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        const kept: AskCard = intent.kind === 'unknown' ? { ...card, sentences: [NO_BUILT_IN], setup: false, source: 'message', pending: false } : { ...card, pending: false };
-        update(card.id, kept);
-        say(kept);
+        // Ollama did not answer: the built-in answer stays; otherwise say what is missing
+        update(card.id, card.sentences.length || card.title ? { pending: false } : { pending: false, sentences: ['The AI did not answer. Check that Ollama is running, then ask again.'], badge: null });
       })
       .finally(() => {
         if (inFlight.current === controller) inFlight.current = null;
       });
   };
 
-  const ask = (question: string) => add(question, parseQuestion(question, selected, lineCount));
-  const askMode = (mode: AskMode) => add(MODE_QUESTION[mode], selected === null ? { kind: 'need-line' } : { kind: 'line', line: selected, mode });
+  const ctx = () => ({ selected, lineCount, stepCount: trace.steps.length, names });
+  const ask = (question: string) => add(question, routeQuestion(question, ctx()));
+  const askMode = (mode: AskMode) => add(MODE_QUESTION[mode], selected === null ? { kind: 'need-line' } : { kind: 'program', target: { kind: 'line', line: selected, mode } });
+  const askLine = (line: number) => add(`${MODE_QUESTION.explain} (line ${line})`, { kind: 'program', target: { kind: 'line', line, mode: 'explain' } });
 
   // the chip beside the picked line
   const lastRequest = useRef<number | null>(null);
   useEffect(() => {
     if (!request || request.n === lastRequest.current) return;
     lastRequest.current = request.n;
-    add(`${MODE_QUESTION[request.mode]} (line ${request.line})`, { kind: 'line', line: request.line, mode: request.mode });
+    add(`${MODE_QUESTION[request.mode]} (line ${request.line})`, { kind: 'program', target: { kind: 'line', line: request.line, mode: request.mode } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
 
@@ -213,12 +289,14 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
           Ask about this
         </h2>
       )}
-      <p className="ask-panel__hint">{selected !== null ? `Line ${selected} is picked: ask about it, or about any concept.` : 'Click a line in the code to ask about it, or ask about any concept.'}</p>
+      <p className="ask-panel__hint">
+        {selected !== null ? `Line ${selected} is picked: ask about it, your code, or anything else.` : 'Click a line in the code to ask about it, or ask anything.'}
+      </p>
       <form className="ask-panel__form" onSubmit={submit}>
         <label className="visually-hidden" htmlFor="ask-input">
           Your question
         </label>
-        <input ref={inputRef} id="ask-input" className="ask-panel__input" type="text" value={text} maxLength={200} autoComplete="off" placeholder={ASK_PLACEHOLDER} onChange={(e) => setText(e.target.value)} />
+        <input ref={inputRef} id="ask-input" className="ask-panel__input" type="text" value={text} maxLength={300} autoComplete="off" placeholder={ASK_PLACEHOLDER} onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="ai-btn ai-btn--primary">
           Ask
         </button>
@@ -236,6 +314,15 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
           {MODE_QUESTION.symbol}
         </button>
       </div>
+      {aiReady && (
+        <p className="ask-panel__models">
+          AI: {settings.model}
+          {ai.codeModel() !== settings.model ? `, code: ${ai.codeModel()}` : ''}.{' '}
+          <button type="button" className="ai-link" onClick={() => setSettingsOpen(true)}>
+            AI settings
+          </button>
+        </p>
+      )}
       <p className="visually-hidden" role="status" aria-live="polite">
         {announce}
       </p>
@@ -243,29 +330,39 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
         <>
           <div className="ask-panel__head">
             <h3 className="ask-panel__subtitle">Answers, newest first</h3>
-            <button type="button" className="ai-link" onClick={() => {
-              cancel();
-              setCards([]);
-            }}>
+            <button
+              type="button"
+              className="ai-link"
+              onClick={() => {
+                cancel();
+                setCards([]);
+              }}
+            >
               Clear
             </button>
           </div>
           <ol className="ask-cards">
             {cards.map((c) => (
-              <CardView key={c.id} card={c} trace={trace} phone={phone} lang={exampleLang} onPickLine={onPickLine} onAsk={ask} onSetup={() => setGuide(true)} onConcept={(id) => {
-                const concept = conceptById(id);
-                if (concept) {
-                  const a = conceptAnswer(concept, trace);
-                  const card: AskCard = { ...a, id: nextId++, question: `What is ${concept.title}?`, source: 'builtin' };
-                  setCards((cs) => [card, ...cs].slice(0, MAX_CARDS));
-                  setAnnounce(`Answer: ${[card.title, ...card.sentences].join(' ')}`);
-                }
-              }} />
+              <CardView
+                key={c.id}
+                card={c}
+                trace={trace}
+                phone={phone}
+                onPickLine={onPickLine}
+                onLoadCode={onLoadCode}
+                onSetup={() => setGuide(true)}
+                onRegenerate={() => add(c.question, c.intent, { regenerate: true })}
+                onConcept={(id) => {
+                  const concept = conceptById(id);
+                  if (concept) add(`What is ${concept.title}?`, { kind: 'concept', id });
+                }}
+              />
             ))}
           </ol>
         </>
       )}
       {!phone && <AiGuide open={guide} onClose={() => setGuide(false)} />}
+      {!phone && <AiSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />}
     </>
   );
 
@@ -283,10 +380,15 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
       {!sheet && (
         <div className="ask-launcher" style={{ ['--kb' as string]: `${kb}px` }}>
           {selected !== null && (
-            <button type="button" className="line-chip line-chip--phone" aria-label={`Explain this line (line ${selected})`} onClick={() => {
-              openSheet();
-              add(`${MODE_QUESTION.explain} (line ${selected})`, { kind: 'line', line: selected, mode: 'explain' });
-            }}>
+            <button
+              type="button"
+              className="line-chip line-chip--phone"
+              aria-label={`Explain this line (line ${selected})`}
+              onClick={() => {
+                openSheet();
+                askLine(selected);
+              }}
+            >
               Explain this line
             </button>
           )}
@@ -313,7 +415,7 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
             Ask about this
           </h2>
           {selected !== null && (
-            <button type="button" className="line-chip line-chip--inline" aria-label={`Explain this line (line ${selected})`} onClick={() => add(`${MODE_QUESTION.explain} (line ${selected})`, { kind: 'line', line: selected, mode: 'explain' })}>
+            <button type="button" className="line-chip line-chip--inline" aria-label={`Explain this line (line ${selected})`} onClick={() => askLine(selected)}>
               Explain this line
             </button>
           )}
@@ -327,55 +429,128 @@ export function AskPanel({ trace, index, selected, request, onPickLine, phone }:
   );
 }
 
-function CardView({ card, trace, phone, lang, onPickLine, onSetup, onConcept }: {
+type HighlightLang = Parameters<typeof highlightLines>[1];
+const highlightLang = (l: string): HighlightLang => (['python', 'py'].includes(l) ? 'python' : ['typescript', 'ts'].includes(l) ? 'typescript' : l === 'java' ? 'java' : ['cpp', 'c++', 'cc'].includes(l) ? 'cpp' : l === 'c' ? 'c' : 'javascript') as HighlightLang;
+
+function CodeBlock({ code, language, label }: { code: string; language: string; label: string }) {
+  const tokens = useMemo(() => highlightLines(code, highlightLang(language)), [code, language]);
+  return (
+    <pre tabIndex={0} aria-label={label}>
+      <code>
+        {tokens.map((t, i) => (
+          <span key={i} className="ask-card__code-line">
+            {colored(t)}
+            {'\n'}
+          </span>
+        ))}
+      </code>
+    </pre>
+  );
+}
+
+/** The model's text: paragraphs and fenced code blocks (no other markdown is interpreted). */
+function Rich({ text, language }: { text: string; language: string }) {
+  const parts: ReactNode[] = [];
+  const re = /```([\w+#-]*)[^\n]*\n([\s\S]*?)(```|$)/g;
+  let at = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
+  const prose = (t: string) =>
+    t
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .forEach((p) => parts.push(<p key={k++}>{p.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1')}</p>));
+  while ((m = re.exec(text))) {
+    prose(text.slice(at, m.index));
+    parts.push(
+      <div key={k++} className="ask-card__example code-area">
+        <CodeBlock code={m[2].replace(/\s+$/, '')} language={m[1] || language} label="Code in the answer" />
+      </div>,
+    );
+    at = m.index + m[0].length;
+    if (!m[0]) break;
+  }
+  prose(text.slice(at));
+  return <div className="ask-card__text">{parts}</div>;
+}
+
+function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConcept, onRegenerate }: {
   card: AskCard;
   trace: Trace;
   phone: boolean;
-  lang: (l: string) => 'python' | 'javascript' | 'typescript';
   onPickLine: (line: number) => void;
-  onAsk: (q: string) => void;
+  onLoadCode?: (code: string, language: Trace['language']) => void;
   onSetup: () => void;
   onConcept: (id: string) => void;
+  onRegenerate: () => void;
 }) {
-  const tokens = useMemo(() => (card.example ? highlightLines(card.example.code, lang(card.example.language)) : []), [card.example, lang]);
-  void trace;
+  const [copied, setCopied] = useState(false);
+  const aiGeneral = card.badge === 'unchecked' || card.badge === 'general';
+  const copy = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
   return (
-    <li className={`ask-card${card.source === 'ai' ? ' ask-card--ai' : ''}`}>
+    <li className={`ask-card${card.badge === 'checked' || aiGeneral ? ' ask-card--ai' : ''}`}>
       <p className="ask-card__question">
         <span className="visually-hidden">You asked: </span>
         {card.question}
       </p>
-      {card.source !== 'message' && <p className={`ask-card__badge ask-card__badge--${card.source}`}>{card.source === 'ai' ? BADGE_AI : BADGE_BUILT_IN}</p>}
-      {card.title && card.source !== 'message' && <h4 className="ask-card__title">{card.title}</h4>}
-      {card.sentences.length > 0 && (
-        <div className="ask-card__text">
-          {card.sentences.map((s, i) => (
-            <p key={i}>{s}</p>
-          ))}
-        </div>
+      {card.badge && <p className={`ask-card__badge ask-card__badge--${card.badge}`}>{BADGE[card.badge]}</p>}
+      {card.title && !card.rich && <h4 className="ask-card__title">{card.title}</h4>}
+      {card.rich ? (
+        <Rich text={card.rich} language={trace.language} />
+      ) : (
+        card.sentences.length > 0 && (
+          <div className="ask-card__text">
+            {card.sentences.map((s, i) => (
+              <p key={i}>{s}</p>
+            ))}
+          </div>
+        )
       )}
       {card.pending && (
-        <p className="ask-card__pending">{card.sentences.length ? 'Writing an AI version and checking it against your run…' : 'Writing an AI answer and checking it against your program…'}</p>
+        <p className="ask-card__pending">
+          {card.intent.kind === 'code' ? 'Writing the program, then running it in StepViz to check it…' : card.sentences.length || card.title ? 'Writing an AI version…' : 'Writing an answer…'}
+        </p>
       )}
-      {card.example && (
-        <figure className="ask-card__example code-area">
-          <figcaption className="ask-card__label">Example</figcaption>
-          <pre tabIndex={0} aria-label="Example code">
-            <code>
-              {tokens.map((t, i) => (
-                <span key={i} className="ask-card__code-line">
-                  {colored(t)}
-                  {'\n'}
-                </span>
-              ))}
-            </code>
-          </pre>
+      {card.program && (
+        <figure className="ask-card__example ask-card__program code-area">
+          <figcaption className="ask-card__label">{card.program.verified ? 'Program · ran in StepViz without errors' : <span className="ask-card__warn">{CODE_UNVERIFIED}</span>}</figcaption>
+          <CodeBlock code={card.program.code} language={trace.language} label="The program" />
+          <div className="ask-card__actions">
+            {onLoadCode && (
+              <button type="button" className="ai-btn ai-btn--small" onClick={() => onLoadCode(card.program!.code, trace.language)}>
+                Load into StepViz
+              </button>
+            )}
+            <button type="button" className="ai-btn ai-btn--small" onClick={() => void copy(card.program!.code)}>
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
         </figure>
       )}
-      {card.analogy && (
-        <p className="ask-card__analogy">
-          <strong>In real life:</strong> {card.analogy.charAt(0).toLowerCase() + card.analogy.slice(1)}
-        </p>
+      {(card.example || card.analogy) && (
+        <>
+          {card.rich && card.glossary && <p className="ask-card__glossary">From the built-in glossary: {card.title}</p>}
+          {card.example && (
+            <figure className="ask-card__example code-area">
+              <figcaption className="ask-card__label">Example</figcaption>
+              <CodeBlock code={card.example.code} language={card.example.language} label="Example code" />
+            </figure>
+          )}
+          {card.analogy && (
+            <p className="ask-card__analogy">
+              <strong>In real life:</strong> {card.analogy.charAt(0).toLowerCase() + card.analogy.slice(1)}
+            </p>
+          )}
+        </>
       )}
       {card.seen && card.seen.length > 0 && (
         <p className="ask-card__seen">
@@ -389,6 +564,7 @@ function CardView({ card, trace, phone, lang, onPickLine, onSetup, onConcept }: 
       )}
       {card.suggest && card.suggest.length > 0 && (
         <div className="ask-card__suggest" role="group" aria-label="Did you mean">
+          <span className="ask-card__note">Did you mean:</span>
           {card.suggest.map((id) => (
             <button key={id} type="button" className="ai-btn ai-btn--small" onClick={() => onConcept(id)}>
               {conceptById(id)?.title ?? id}
@@ -404,6 +580,17 @@ function CardView({ card, trace, phone, lang, onPickLine, onSetup, onConcept }: 
             Set up AI explanations
           </button>
         ))}
+      {(card.model || (aiGeneral && !card.pending)) && !card.pending && (
+        <p className="ask-card__footer">
+          {aiGeneral && `${GENERAL_FOOTER} `}
+          {card.model && <span>Answered by {card.model}. </span>}
+          {(aiGeneral || card.badge === 'checked') && (
+            <button type="button" className="ai-link" onClick={onRegenerate}>
+              Regenerate
+            </button>
+          )}
+        </p>
+      )}
     </li>
   );
 }

@@ -1,13 +1,15 @@
-// "Ask about this" (owner, 2026-12-06): the built-in answer to each kind of question. These always work, with
-// no AI and no network; an AI answer (src/ask/ai.ts) may replace one only after it passes the checks.
+// "Ask about this" (owner, 2026-12-06, revised: "answer ANY question"): the built-in answer to each kind of
+// question. Questions about the program are answered from the trace; a concept lookup from the glossary; code
+// requests and general questions need the AI (src/ask/ai.ts).
 import type { Trace } from '../trace/types';
 import { operatorsIn } from '../ai/facts';
 import { conceptById, exampleFor, familyOf, seenIn, type Concept, type ExampleLanguage } from './glossary';
 import { builtInLineAnswer, lineFactsOf, lineFactsText } from './lineFacts';
+import { outputAnswer, stepAnswer, variableAnswer, wholeAnswer } from './programFacts';
 import type { AskMode, Intent } from './intent';
 
 export const NEED_LINE = 'Click a line in the code first.';
-export const NO_BUILT_IN = "I don't have a built-in explanation for that. Turn on AI explanations to ask anything.";
+export const NEED_AI = 'I need AI turned on to answer this.';
 
 export interface Answer {
   title?: string;
@@ -20,10 +22,8 @@ export interface Answer {
   suggest?: string[];
   /** show the link to the AI setup guide */
   setup?: boolean;
-  /** the facts the answer was written from (also what the AI is given) */
+  /** the facts the answer was written from (also what the AI is given, for questions about the program) */
   facts?: string;
-  /** an answer worth asking the AI to improve (line and concept answers) */
-  askAi?: boolean;
 }
 
 export const MODE_QUESTION: Record<AskMode, string> = {
@@ -63,38 +63,11 @@ export function conceptAnswer(c: Concept, trace: Trace): Answer {
   const sentences = [c.meaning];
   if (seen.length) sentences.push(`Your program uses it on line${seen.length > 1 ? 's' : ''} ${seen.join(', ')}.`);
   else if (c.seen?.[familyOf(trace.language)]) sentences.push('Your program does not use it.');
-  return {
-    title: c.title,
-    sentences,
-    example: { language: example.language, code: example.code },
-    analogy: c.analogy,
-    seen,
-    facts: conceptFactsText(c, trace, seen),
-    askAi: true,
-  };
+  return { title: c.title, sentences, example: { language: example.language, code: example.code }, analogy: c.analogy, seen };
 }
 
-/** What the AI is given for a concept: the glossary entry and the program lines that use it. */
-export function conceptFactsText(c: Concept | null, trace: Trace, seen: number[], topic?: string): string {
-  const lines = trace.source.split('\n');
-  const out = [`Concept: ${c ? c.title : topic}`];
-  if (c) {
-    out.push(`Meaning: ${c.meaning}`);
-    const ex = exampleFor(c, trace.language);
-    out.push(`Glossary example (${ex.language}):\n${ex.code}`);
-  }
-  out.push(`The student's program is ${trace.language}.`);
-  // the lines that use it, with a line of context on each side; else the start of the program
-  const want = new Set<number>();
-  for (const n of seen) for (let k = n - 1; k <= n + 1; k++) if (k >= 1 && k <= lines.length) want.add(k);
-  if (!want.size) for (let k = 1; k <= Math.min(lines.length, 20); k++) want.add(k);
-  out.push(`${seen.length ? `Lines of the student's program that use it: ${seen.join(', ')}` : "The start of the student's program"}:`);
-  for (const k of [...want].sort((a, b) => a - b)) if (lines[k - 1].trim()) out.push(`${k}: ${lines[k - 1]}`);
-  return out.join('\n');
-}
-
-/** The built-in answer for a question. `selected` is the picked line; `index` the step being viewed. */
-export function builtInAnswer(intent: Intent, trace: Trace, index: number, opts: { aiReady: boolean }): Answer {
+/** The built-in answer for a question; `index` is the step being viewed. */
+export function builtInAnswer(intent: Intent, trace: Trace, index: number): Answer {
   switch (intent.kind) {
     case 'empty':
       return { sentences: [] };
@@ -102,14 +75,19 @@ export function builtInAnswer(intent: Intent, trace: Trace, index: number, opts:
       return { sentences: [NEED_LINE] };
     case 'bad-line':
       return { sentences: [`This program has only ${intent.count} lines, so there is no line ${intent.line}.`] };
-    case 'line': {
-      const f = lineFactsOf(trace, intent.line, index);
-      return { sentences: builtInLineAnswer(f, intent.mode), facts: lineFactsText(f), askAi: f.shape === 'code' };
+    case 'bad-step':
+      return { sentences: [`This run has only ${intent.count} steps, so there is no step ${intent.step}.`] };
+    case 'program': {
+      const t = intent.target;
+      if (t.kind === 'line') {
+        const f = lineFactsOf(trace, t.line, index);
+        return { sentences: builtInLineAnswer(f, t.mode), facts: lineFactsText(f) };
+      }
+      const b = t.kind === 'step' ? stepAnswer(trace, t.step, index) : t.kind === 'variable' ? variableAnswer(trace, t.name, index) : t.kind === 'output' ? outputAnswer(trace, index) : wholeAnswer(trace, index);
+      return { sentences: b.sentences, facts: b.facts };
     }
-    case 'concept': {
-      const c = conceptById(intent.id)!;
-      return conceptAnswer(c, trace);
-    }
+    case 'concept':
+      return conceptAnswer(conceptById(intent.id)!, trace);
     case 'symbol': {
       const c = intent.id ? conceptById(intent.id) : undefined;
       const meaning = symbolMeaning(intent.symbol, trace.language);
@@ -117,19 +95,12 @@ export function builtInAnswer(intent: Intent, trace: Trace, index: number, opts:
         const a = conceptAnswer(c, trace);
         return { ...a, sentences: [`${intent.symbol} is part of ${c.title.replace(/\s*\(.*\)$/, '')}.`, ...a.sentences] };
       }
-      if (!meaning) return { sentences: [`I don't have a built-in meaning for ${intent.symbol}.`], setup: !opts.aiReady };
+      if (!meaning) return { sentences: [NEED_AI], setup: true };
       const seen = linesWith(intent.symbol, trace.source);
-      return {
-        title: intent.symbol,
-        sentences: [`${intent.symbol} means ${meaning}.`, ...(seen.length ? [`Your program uses it on line${seen.length > 1 ? 's' : ''} ${seen.join(', ')}.`] : [])],
-        seen,
-      };
+      return { title: intent.symbol, sentences: [`${intent.symbol} means ${meaning}.`, ...(seen.length ? [`Your program uses it on line${seen.length > 1 ? 's' : ''} ${seen.join(', ')}.`] : [])], seen };
     }
-    case 'suggest':
-      return { sentences: [`I don't have a built-in explanation for "${intent.topic}". Did you mean:`], suggest: intent.ids };
-    case 'unknown':
-      return opts.aiReady
-        ? { sentences: [], facts: conceptFactsText(null, trace, [], intent.topic), askAi: true }
-        : { sentences: [NO_BUILT_IN], setup: true };
+    case 'code':
+    case 'general':
+      return { sentences: [NEED_AI], setup: true, ...(intent.kind === 'general' && intent.suggest ? { suggest: intent.suggest } : {}) };
   }
 }

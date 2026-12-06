@@ -274,3 +274,87 @@
     padding-bottom: calc(var(--bottom-bar-h) + 76px);
   }
 }
+
+/* ---- answers from the AI (owner, 2026-12-06: "answer ANY question") ---- */
+
+.ask-panel__models {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.ask-card__badge--checked,
+.ask-card__badge--unchecked,
+.ask-card__badge--general {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.ask-card__badge--unchecked,
+.ask-card__badge--general {
+  border: 1px dashed var(--color-accent);
+}
+
+.ask-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  margin: 8px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.ask-card__glossary {
+  margin: 10px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ask-card__warn {
+  color: #ffd0c6;
+}
+
+:root[data-code-theme='light'] .ask-card__warn {
+  color: var(--color-error-text);
+}
+
+.ask-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ask-card__program .ai-btn {
+  background: var(--color-surface);
+}
+
+.ai-settings__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 14px;
+}
+
+.ai-settings__label {
+  font-weight: 600;
+}
+
+.ai-settings select {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.ai-settings select:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}

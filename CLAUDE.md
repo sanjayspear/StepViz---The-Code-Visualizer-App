@@ -1445,6 +1445,30 @@ Playwright tests. Static build for GitHub Pages.
   a line is picked), above the on-screen keyboard, Escape / x closes. Tests: ask-glossary, ask-ai (mocked
   model; STEPVIZ_AI_LIVE=1 for the real one), ask-app. Known: the desktop chip can cover the end of a long
   picked line.
+- Ask answers ANY question (AK2, owner 2026-12-06; replaces AK1's "only about this program"). Routing by intent
+  (src/ask/intent.ts routeQuestion), in order: (a) about the program: "this" (the picked line, else "Click a
+  line in the code first."), "line N", "step N" / "this step", a variable or function name of the program
+  (whole word, case kept; not a / I), the output, "my code / the program" with what / why / how; answered
+  built-in from the trace (src/ask/programFacts.ts for steps, variables, output, the whole program) and, with
+  Ollama, checked against the facts (now also: no invented names, incl. "counter is 3" and camelCase /
+  snake_case words); badge "AI-written, checked against your run" or "Built-in answer". Asking for a change
+  (improve, fix, faster, rewrite...) is never (a). A concept lookup only when the WHOLE question is one ("what
+  is a closure?", "array vs list"); general words (number, loop, function, variable...) only when asked as a
+  concept ("what is a number in programming?"): the glossary card at once, then the model's answer above it
+  ("From the built-in glossary: ..."). Code requests ("write program to ..."): the model writes a whole
+  program in the program's language (no input; Java public class Main); StepViz checks and runs it in the Run
+  sandbox (checkSource + startRun); one retry with the error; a code card with "Load into StepViz" (Home with
+  the code and language) and "Copy"; "Program · ran in StepViz without errors" or "Could not verify, may
+  contain errors" with the error. Everything else (b / c): the model with the question, the program as
+  background and the last 3 questions and answers (plain text, no JSON); told to say "I'm not sure" when
+  unsure, no refusals; it tags [P] / [G] for "AI-written, not checked against your run" / "AI-written, general
+  answer"; footer "General answer from a small local model. It can be wrong, so double-check important
+  facts." + Regenerate; "Answered by <model>" on every AI answer. AI off: (a) built-in as before; others "I need
+  AI turned on to answer this." + setup link (+ "Did you mean" for near misses). AI settings dialog (AI panel
+  footer and the Ask panel): models from /api/tags, one for explanations and answers (recommended
+  llama3.2:3b), one for code (recommended qwen2.5-coder:7b; llama is used when it is not installed); stored in
+  stepviz.ai.v1 (model, codeModel; any well-formed model name). Still: only the question, the program and
+  recent Q&A go to the local Ollama; a new question cancels; last 10 answers.
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

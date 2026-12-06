@@ -220,7 +220,13 @@ export default function App() {
       setTrace(null);
       if (parseShareHash(window.location.hash)) clearShareHash();
     };
-    return <StepScreen trace={trace} title={titleForSource(trace.source)} onNewCode={newCode} share={shown.share} startIndex={shown.startIndex} />;
+    // Ask about this: a program the AI wrote (and StepViz ran) goes into Home's editor, ready to visualize
+    const loadCode = (next: string, lang: Language) => {
+      newCode();
+      setLanguage(lang);
+      changeCode(next);
+    };
+    return <StepScreen trace={trace} title={titleForSource(trace.source)} onNewCode={newCode} share={shown.share} startIndex={shown.startIndex} onLoadCode={loadCode} />;
   }
 
   if (practiceRoute) return <Practice route={practiceRoute} onVisualize={visualizeAnswer} />;

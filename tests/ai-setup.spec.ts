@@ -71,10 +71,12 @@ test('each connection check result', async () => {
   expect(hasModel(['qwen2.5-coder:7b'], 'llama3.2:3b')).toBe(false);
 });
 
-test('stored AI choices: defaults, unknown models and broken data fall back safely', () => {
+test('stored AI choices: defaults, any installed model name, and broken data fall back safely', () => {
   expect(parseAiSettings(null)).toEqual(DEFAULT_AI_SETTINGS);
-  expect(DEFAULT_AI_SETTINGS).toEqual({ enabled: false, dismissed: false, model: 'llama3.2:3b' });
+  expect(DEFAULT_AI_SETTINGS).toEqual({ enabled: false, dismissed: false, model: 'llama3.2:3b', codeModel: 'qwen2.5-coder:7b' });
   expect(parseAiSettings('{ broken')).toEqual(DEFAULT_AI_SETTINGS);
-  expect(parseAiSettings(JSON.stringify({ enabled: 'yes', dismissed: true, model: 'gpt-9' }))).toEqual({ enabled: false, dismissed: true, model: 'llama3.2:3b' });
-  expect(parseAiSettings(JSON.stringify({ enabled: true, model: 'qwen2.5-coder:7b' }))).toEqual({ enabled: true, dismissed: false, model: 'qwen2.5-coder:7b' });
+  // any model installed in Ollama may be chosen (AI settings lists them); malformed names fall back
+  expect(parseAiSettings(JSON.stringify({ enabled: 'yes', dismissed: true, model: 'mistral:7b' }))).toEqual({ enabled: false, dismissed: true, model: 'mistral:7b', codeModel: 'qwen2.5-coder:7b' });
+  expect(parseAiSettings(JSON.stringify({ enabled: true, model: 'rm -rf /', codeModel: 42 }))).toEqual({ enabled: true, dismissed: false, model: 'llama3.2:3b', codeModel: 'qwen2.5-coder:7b' });
+  expect(parseAiSettings(JSON.stringify({ enabled: true, model: 'qwen2.5-coder:7b', codeModel: 'deepseek-coder:6.7b' }))).toEqual({ enabled: true, dismissed: false, model: 'qwen2.5-coder:7b', codeModel: 'deepseek-coder:6.7b' });
 });

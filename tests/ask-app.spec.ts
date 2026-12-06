@@ -80,7 +80,7 @@ const cards = (page: Page) => page.locator('.ask-card');
 test('the Ask panel: placeholder, quick buttons, "explain this" uses the picked line, or asks for one', async ({ page }) => {
   await open(page, REVERSE_DESTRUCTURE);
   await expect(page.getByRole('heading', { name: 'Ask about this' })).toBeVisible();
-  await expect(askBox(page)).toHaveAttribute('placeholder', 'Ask about this line or any concept, e.g. what is a closure?');
+  await expect(askBox(page)).toHaveAttribute('placeholder', 'Ask about this line, your code, or anything else, e.g. what is a closure?');
   const quick = page.getByRole('group', { name: 'Quick questions' });
   await expect(quick.getByRole('button')).toHaveText(['Explain this line', 'What does this symbol mean?']);
   // nothing picked: no guessing
@@ -95,7 +95,7 @@ test('the Ask panel: placeholder, quick buttons, "explain this" uses the picked 
   await askBox(page).press('Enter');
   await expect(cards(page).first()).toContainText('Line 7 asks whether arr[left] does not contain one letter, small or capital.');
   await expect(cards(page).first()).toContainText('It has not run yet: we are at step 1');
-  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in explanation');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in answer');
   await expect(page.getByRole('status').filter({ hasText: 'Answer: Line 7' })).toHaveCount(1);
   // newest on top; Clear empties the list
   await page.getByRole('button', { name: 'Clear' }).click();
@@ -126,44 +126,50 @@ test('concepts: the glossary answer at once (meaning, example, real-life line, w
   await expect(card.locator('.ask-card__example')).toContainText('letter.test("a")');
   await expect(card).toContainText('In real life: like a stencil');
   await expect(card).toContainText('Your program uses it on lines 7, 9.');
-  await expect(card.locator('.ask-card__badge')).toHaveText('Built-in explanation');
+  await expect(card.locator('.ask-card__badge')).toHaveText('Built-in answer');
   // "line 9" picks that line in the code
   await card.getByRole('button', { name: 'line 9' }).click();
   await expect(line(page, 9)).toHaveAttribute('aria-selected', 'true');
 });
 
-test('a typo is only suggested; an unknown question without AI points to the setup guide', async ({ page }) => {
+test('AI off: a typo is only suggested; other questions say AI is needed and point to the setup guide; "what is a number?" opens no glossary card', async ({ page }) => {
   await open(page, REVERSE_DESTRUCTURE);
   await askBox(page).fill('what is a closer');
   await askBox(page).press('Enter');
-  await expect(cards(page).first()).toContainText('I don\'t have a built-in explanation for "closer". Did you mean:');
+  await expect(cards(page).first()).toContainText('I need AI turned on to answer this.');
+  await expect(cards(page).first()).toContainText('Did you mean:');
   await cards(page).first().getByRole('group', { name: 'Did you mean' }).getByRole('button', { name: 'Closure' }).click();
   await expect(cards(page).first().getByRole('heading', { name: 'Closure' })).toBeVisible();
   await expect(cards(page).first()).toContainText('Your program does not use it.');
   await askBox(page).fill('what is the airspeed of a swallow');
   await askBox(page).press('Enter');
-  await expect(cards(page).first()).toContainText("I don't have a built-in explanation for that. Turn on AI explanations to ask anything.");
+  await expect(cards(page).first()).toContainText('I need AI turned on to answer this.');
   await cards(page).first().getByRole('button', { name: 'Set up AI explanations' }).click();
   await expect(page.getByRole('dialog', { name: 'Set up AI explanations with Ollama' })).toBeVisible();
 });
 
 // ---- with a stand-in Ollama -------------------------------------------------------------------------------
 
-/** Stand-in Ollama: `answer(userMessage)` gives the model's JSON reply; returns every /api/chat body it got. */
-async function fakeOllama(page: Page, answer: (facts: string, attempt: number) => string | Promise<string>) {
-  const bodies: { messages: { role: string; content: string }[] }[] = [];
+type Msg = { role: string; content: string };
+/**
+ * Stand-in Ollama: `answer(messages, attempt)` gives the model's reply. Step explanations (the AI panel) get an
+ * empty reply. Returns every chat body it got for Ask.
+ */
+async function fakeOllama(page: Page, answer: (messages: Msg[], attempt: number, json: boolean) => string | Promise<string>) {
+  const bodies: { messages: Msg[]; format?: string; model: string }[] = [];
   await page.route('http://localhost:11434/**', async (route) => {
     const req = route.request();
     const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (req.url().endsWith('/api/tags')) return route.fulfill({ headers, json: { models: [{ name: 'llama3.2:3b', model: 'llama3.2:3b' }] } });
+    if (req.url().endsWith('/api/tags')) return route.fulfill({ headers, json: { models: [{ name: 'llama3.2:3b' }, { name: 'qwen2.5-coder:7b' }] } });
     const body = JSON.parse(req.postData() ?? '{}');
-    if (/^Question: /.test(body.messages[1]?.content ?? '') && body.messages.length === 2) bodies.push(body);
-    const last = body.messages.at(-1).content as string;
-    // step explanations (the AI panel) get an empty reply: only Ask is tested here
-    if (!/^Question: |^That answer cannot be shown/.test(last)) return route.fulfill({ headers, json: { message: { content: '' } } });
-    const attempt = body.messages.length > 2 ? 2 : 1;
-    const content = await answer(body.messages[1].content, attempt);
+    const system = body.messages[0]?.content as string;
+    // step explanations from the AI panel: not part of these tests
+    if (system.startsWith('You are a patient teacher explaining one step')) return route.fulfill({ headers, json: { message: { content: '' } } });
+    bodies.push(body);
+    const retry = body.messages.at(-1).content as string;
+    const attempt = /^(That answer cannot be shown|StepViz ran your program|Please reply with the whole program)/.test(retry) ? 2 : 1;
+    const content = await answer(body.messages, attempt, body.format === 'json');
     return route.fulfill({ headers, json: { message: { role: 'assistant', content } } });
   });
   return bodies;
@@ -195,9 +201,10 @@ test('with Ollama: an answer that fails the check twice keeps the built-in answe
   await line(page, 7).click();
   await page.locator('.line-chip').click();
   await expect(cards(page).first().locator('.ask-card__pending')).toHaveCount(0);
-  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in explanation');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in answer');
   await expect(cards(page).first()).toContainText('Line 7 asks whether arr[left] does not contain one letter');
-  await expect.poll(() => asked.length).toBe(1);
+  // the first answer and the retry with the reasons
+  await expect.poll(() => asked.length).toBe(2);
 });
 
 test('with Ollama: asking again or picking another line cancels the answer being written', async ({ page }) => {
@@ -215,16 +222,116 @@ test('with Ollama: asking again or picking another line cancels the answer being
   await expect(page.locator('.ask-card__pending')).toHaveCount(0);
   release();
   await page.waitForTimeout(300);
-  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in explanation');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in answer');
 });
 
-test('with Ollama: a concept the glossary does not know gets a checked AI answer', async ({ page }) => {
-  await fakeOllama(page, (facts) => JSON.stringify({ answer: facts.includes('Concept: memoization') ? 'Memoization means saving answers you already worked out, so you do not work them out again.' : 'x' }));
+test('with Ollama: "what is the capital of France?" gets a general answer, labelled as general, with the footer and Regenerate', async ({ page }) => {
+  let n = 0;
+  const asked = await fakeOllama(page, () => (++n === 1 ? '[G] Paris is the capital of France.' : "[G] I'm not sure, but I think it is Paris."));
   await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
-  await askBox(page).fill('what is memoization?');
+  await askBox(page).fill('what is the capital of France?');
   await askBox(page).press('Enter');
-  await expect(cards(page).first()).toContainText('Memoization means saving answers');
-  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('AI-written, checked against your run');
+  const card = cards(page).first();
+  await expect(card).toContainText('Paris is the capital of France.');
+  await expect(card.locator('.ask-card__badge')).toHaveText('AI-written, general answer');
+  await expect(card).toContainText('General answer from a small local model. It can be wrong, so double-check important facts.');
+  await expect(card).toContainText('Answered by llama3.2:3b.');
+  // only the question, the program as background (and recent Q&A) were sent; not as JSON
+  expect(asked[0].messages.at(-1)).toEqual({ role: 'user', content: 'what is the capital of France?' });
+  expect(asked[0].messages[1].content).toContain('function reverseString(s)');
+  expect(asked[0].format).toBeUndefined();
+  expect(asked[0].messages[0].content).not.toMatch(/only help/i);
+  await card.getByRole('button', { name: 'Regenerate' }).click();
+  await expect(cards(page).first()).toContainText("I'm not sure, but I think it is Paris.");
+  await expect(cards(page)).toHaveCount(2);
+});
+
+test('with Ollama: a programming question gets "AI-written, not checked against your run"', async ({ page }) => {
+  await fakeOllama(page, () => '[P] Use slicing:\n\n```python\nprint("abc"[::-1])\n```');
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await askBox(page).fill('how do I reverse a string in python?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('AI-written, not checked against your run');
+  await expect(cards(page).first().locator('.ask-card__example')).toContainText('print("abc"[::-1])');
+});
+
+test('with Ollama: "write program to print fibonacci number" gives a program that ran in StepViz, with Load into StepViz and Copy', async ({ page }) => {
+  const fib = 'let a = 0, b = 1;\nfor (let i = 0; i < 6; i++) {\n  console.log(a);\n  [a, b] = [b, a + b];\n}';
+  const asked = await fakeOllama(page, (m, attempt) => (attempt === 1 ? 'Here you go.\n```javascript\nconsole.log(fibb(6));\n```' : `Fixed it.\n\`\`\`javascript\n${fib}\n\`\`\``));
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await askBox(page).fill('write program to print fibonacci number');
+  await askBox(page).press('Enter');
+  const card = cards(page).first();
+  await expect(card.locator('.ask-card__label')).toHaveText('Program · ran in StepViz without errors', { timeout: 20_000 });
+  await expect(card.locator('.ask-card__badge')).toHaveText('AI-written, not checked against your run');
+  await expect(card).toContainText('Answered by qwen2.5-coder:7b.');
+  // the first program failed in StepViz, so the model was asked once more with the error
+  expect(asked).toHaveLength(2);
+  expect(asked[1].messages.at(-1)!.content).toMatch(/^StepViz ran your program and it failed: .*fibb/);
+  expect(asked[0].model).toBe('qwen2.5-coder:7b');
+  await card.getByRole('button', { name: 'Load into StepViz' }).click();
+  await expect(page.locator('.cm-content')).toContainText('console.log(a);');
+  await page.getByRole('button', { name: 'Visualize my code' }).click();
+  await expect(page.locator('.step-screen')).toBeVisible();
+});
+
+test('with Ollama: a program that still fails is shown, marked "Could not verify, may contain errors"', async ({ page }) => {
+  await fakeOllama(page, () => '```javascript\nconsole.log(fibb(6));\n```');
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await askBox(page).fill('write a program to print fibonacci numbers');
+  await askBox(page).press('Enter');
+  const card = cards(page).first();
+  await expect(card.locator('.ask-card__label')).toHaveText('Could not verify, may contain errors', { timeout: 20_000 });
+  await expect(card).toContainText('StepViz could not run it without errors');
+  await expect(card.locator('.ask-card__badge')).not.toHaveText('AI-written, checked against your run');
+});
+
+test('with Ollama: a question about a variable is checked; an invented variable is rejected there, but not in a general answer', async ({ page }) => {
+  const invented = 'left is 0 now, and counter is 3 because it counts the letters.';
+  await fakeOllama(page, () => (Math.random() < 2 ? invented : ''));
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  for (let i = 0; i < 6; i++) await next(page).click();
+  // (a) about the program: checked, rejected twice, so the built-in answer stays
+  await askBox(page).fill('what is left now?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first().locator('.ask-card__pending')).toHaveCount(0);
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in answer');
+  await expect(cards(page).first()).toContainText('left is 0 now (step 7');
+  // (b) the same words as a general answer are shown, labelled as not checked
+  await askBox(page).fill('how does a counter variable work?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText('counter is 3');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('AI-written, not checked against your run');
+});
+
+test('with Ollama: "what is a number?" goes to the AI, not to the glossary card; "what is a closure?" shows the glossary first', async ({ page }) => {
+  await fakeOllama(page, (m) => (m.at(-1)!.content.includes('closure') ? '[P] A closure keeps variables around.' : '[P] A number is a value you can do maths with.'));
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await askBox(page).fill('what is a number?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText('A number is a value you can do maths with.');
+  await expect(cards(page).first().getByRole('heading', { name: 'Numbers (whole and decimal)' })).toHaveCount(0);
+  await askBox(page).fill('what is a closure?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText('A closure keeps variables around.');
+  await expect(cards(page).first()).toContainText('From the built-in glossary: Closure');
+  await expect(cards(page).first()).toContainText('In real life: like a backpack');
+});
+
+test('AI settings: pick the models from the installed ones; the choice is the default', async ({ page }) => {
+  await fakeOllama(page, () => '[G] ok.');
+  await open(page, REVERSE_DESTRUCTURE, 'javascript', true);
+  await page.getByRole('region', { name: 'Ask about this' }).getByRole('button', { name: 'AI settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'AI settings' });
+  await expect(dialog).toBeVisible();
+  const explain = dialog.getByRole('combobox', { name: 'Model for explanations and answers' });
+  await expect(explain.locator('option')).toHaveText(['llama3.2:3b · recommended for explanations', 'qwen2.5-coder:7b · recommended for code']);
+  await explain.selectOption('qwen2.5-coder:7b');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('stepviz.ai.v1')!).model)).toBe('qwen2.5-coder:7b');
+  await askBox(page).fill('why is the sky blue?');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText('Answered by qwen2.5-coder:7b.');
 });
 
 // ---- accessibility and phones ------------------------------------------------------------------------------
@@ -285,8 +392,10 @@ test('phone: with the on-screen keyboard open, the sheet moves above it', async 
     Object.defineProperty(vv, 'height', { configurable: true, get: () => window.innerHeight - 300 });
     vv.dispatchEvent(new Event('resize'));
   });
-  const box = (await page.locator('.ask-sheet').boundingBox())!;
-  expect(Math.round(box.y + box.height)).toBe(844 - 300);
+  await expect.poll(async () => {
+    const box = (await page.locator('.ask-sheet').boundingBox())!;
+    return Math.round(box.y + box.height);
+  }).toBe(844 - 300);
 });
 
 test('AI turned on but Ollama not running: built-in answers still work, and nothing waits for the model', async ({ page }) => {
@@ -295,12 +404,12 @@ test('AI turned on but Ollama not running: built-in answers still work, and noth
   await line(page, 7).click();
   await askBox(page).fill('explain this');
   await askBox(page).press('Enter');
-  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in explanation');
+  await expect(cards(page).first().locator('.ask-card__badge')).toHaveText('Built-in answer');
   await expect(cards(page).first().locator('.ask-card__pending')).toHaveCount(0);
   await askBox(page).fill('what is destructuring?');
   await askBox(page).press('Enter');
   await expect(cards(page).first()).toContainText('Your program uses it on line 12.');
   await askBox(page).fill('what is memoization?');
   await askBox(page).press('Enter');
-  await expect(cards(page).first()).toContainText("I don't have a built-in explanation for that. Turn on AI explanations to ask anything.");
+  await expect(cards(page).first()).toContainText('I need AI turned on to answer this.');
 });

@@ -2,7 +2,7 @@
 // said "Not now" to the setup card (then it never shows again by itself), and which model to use. Every read and
 // write is in try/catch; with storage blocked the choices last for the visit.
 import { useSyncExternalStore } from 'react';
-import { AI_MODELS, DEFAULT_MODEL } from './config';
+import { DEFAULT_CODE_MODEL, DEFAULT_MODEL } from './config';
 
 export const AI_SETTINGS_KEY = 'stepviz.ai.v1';
 
@@ -11,11 +11,16 @@ export interface AiSettings {
   enabled: boolean;
   /** the student chose "Not now, use basic explanations" */
   dismissed: boolean;
-  /** the Ollama model to use */
+  /** the Ollama model for explanations and answers (any installed one; the guide recommends two) */
   model: string;
+  /** the model for writing code ("write a program to ..."); used when it is installed, else `model` */
+  codeModel: string;
 }
 
-export const DEFAULT_AI_SETTINGS: AiSettings = { enabled: false, dismissed: false, model: DEFAULT_MODEL };
+export const DEFAULT_AI_SETTINGS: AiSettings = { enabled: false, dismissed: false, model: DEFAULT_MODEL, codeModel: DEFAULT_CODE_MODEL };
+
+/** An Ollama model name as /api/tags gives it ("llama3.2:3b", "library/qwen2.5-coder:7b"). */
+export const isModelName = (v: unknown): v is string => typeof v === 'string' && /^[\w][\w.\-:/]{0,99}$/.test(v);
 
 export function parseAiSettings(raw: string | null): AiSettings {
   try {
@@ -25,7 +30,8 @@ export function parseAiSettings(raw: string | null): AiSettings {
     return {
       enabled: o.enabled === true,
       dismissed: o.dismissed === true,
-      model: AI_MODELS.some((m) => m.id === o.model) ? (o.model as string) : DEFAULT_MODEL,
+      model: isModelName(o.model) ? o.model : DEFAULT_MODEL,
+      codeModel: isModelName(o.codeModel) ? o.codeModel : DEFAULT_CODE_MODEL,
     };
   } catch {
     return { ...DEFAULT_AI_SETTINGS };

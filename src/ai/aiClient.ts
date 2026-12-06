@@ -90,6 +90,17 @@ class AiClient {
     this.setStatus({ kind: 'off' });
   }
 
+  /** Installed models (from the last check), for the AI settings. */
+  installed(): string[] {
+    return this.status.kind === 'ready' ? this.status.models : this.status.kind === 'missing' && 'models' in this.status.result ? this.status.result.models : [];
+  }
+
+  /** The model for code: the chosen code model when installed, else the explanation model. */
+  codeModel(): string {
+    const s = getAiSettings();
+    return this.installed().some((m) => m === s.codeModel || m.startsWith(`${s.codeModel}-`)) ? s.codeModel : s.model;
+  }
+
   /** A different model was chosen: explanations made with the old one are kept, new ones use the new model. */
   modelChanged() {
     if (this.status.kind === 'ready') void this.check();
@@ -117,8 +128,9 @@ class AiClient {
    * One chat with the model for "Ask about this" (outside the step queue). Only the given messages (facts and
    * fixed instructions) go to Ollama on this computer; `signal` cancels it.
    */
-  async chat(messages: ChatMessage[], attempt: number, signal?: AbortSignal): Promise<string> {
+  async chat(messages: ChatMessage[], attempt: number, signal?: AbortSignal, opts: { json?: boolean; model?: string } = {}): Promise<string> {
     if (this.status.kind !== 'ready') throw new Error('AI is not connected');
+    const model = opts.model ?? getAiSettings().model;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
     const stop = () => controller.abort();
@@ -127,7 +139,7 @@ class AiClient {
       const res = await fetch(`${OLLAMA_URL}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: getAiSettings().model, messages, stream: false, format: 'json', options: { temperature: attempt === 1 ? 0.2 : 0.7 } }),
+        body: JSON.stringify({ model, messages, stream: false, ...(opts.json === false ? {} : { format: 'json' }), options: { temperature: attempt === 1 ? 0.2 : 0.7 } }),
         signal: controller.signal,
       });
       if (!res.ok) throw new Error(String(res.status));

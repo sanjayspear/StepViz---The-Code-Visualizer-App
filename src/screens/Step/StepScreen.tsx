@@ -32,6 +32,8 @@ interface Props {
   share: Omit<SharedRun, 'step'>;
   /** The step to open at, from 0 (a share link's step). */
   startIndex?: number;
+  /** Ask about this: "Load into StepViz" for a program the AI wrote (back to Home with it in the editor). */
+  onLoadCode?: (code: string, language: Trace['language']) => void;
 }
 
 /**
@@ -73,7 +75,7 @@ function isControl(target: EventTarget | null): boolean {
   return isTyping(target) || target.closest('button, a[href], [role="button"], [role="option"]') !== null;
 }
 
-export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: Props) {
+export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onLoadCode }: Props) {
   const total = trace.steps.length;
   const pb = usePlayback(total, startIndex);
   const [beginner, toggleBeginner] = useBeginnerMode();
@@ -569,7 +571,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
           </section>
         )}
 
-        <AskPanel trace={trace} index={pb.index} selected={picking ? null : selected} request={askRequest} onPickLine={pickLine} phone={phone} />
+        <AskPanel trace={trace} index={pb.index} selected={picking ? null : selected} request={askRequest} onPickLine={pickLine} onLoadCode={onLoadCode} phone={phone} />
 
         <section className="controls-card" aria-label="Controls">
           <div

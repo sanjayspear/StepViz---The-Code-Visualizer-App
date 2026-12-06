@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { aiClient, type AiExplanation } from '../../ai/aiClient';
 import { setAiSettings, useAiSettings } from '../../ai/settings';
 import { AiGuide } from './AiGuide';
+import { AiSettingsDialog } from './AiSettings';
 import './AiPanel.css';
 
 export const AI_UNAVAILABLE = "AI explanation isn't available right now.";
@@ -35,6 +36,7 @@ function AiPanelBody({ eligible, explanation, facts, openGuide }: { eligible: bo
   const settings = useAiSettings();
   const status = ai.status;
   const [offer, setOffer] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [justConnected, setJustConnected] = useState(false);
 
   // AI was turned on in an earlier visit: look for Ollama again (the student opted in).
@@ -92,10 +94,14 @@ function AiPanelBody({ eligible, explanation, facts, openGuide }: { eligible: bo
         )}
         <p className="ai-panel__footer">
           AI explanations: on ({settings.model}), checked against the trace before they are shown.{' '}
+          <button type="button" className="ai-link" onClick={() => setSettingsOpen(true)}>
+            AI settings
+          </button>{' '}
           <button type="button" className="ai-link" onClick={() => ai.turnOff()}>
             Turn off
           </button>
         </p>
+        <AiSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </section>
     );
   }

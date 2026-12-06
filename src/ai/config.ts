@@ -17,6 +17,8 @@ export const AI_MODELS: AiModel[] = [
   { id: 'qwen2.5-coder:7b', label: 'Qwen2.5 Coder 7B', note: 'Explains code better, but needs more memory (about 5 GB download, 8 GB of RAM or more).' },
 ];
 export const DEFAULT_MODEL = AI_MODELS[0].id;
+/** Recommended for "write a program to ..." (used when installed). */
+export const DEFAULT_CODE_MODEL = AI_MODELS[1].id;
 
 /** How long one check for Ollama may take. */
 export const AI_CHECK_TIMEOUT_MS = 4_000;

@@ -9,7 +9,7 @@ import ts from 'typescript';
 import { loadPyodide } from 'pyodide';
 import { runJs } from '../src/runner/js/runtime';
 import { GLOSSARY, conceptIn, conceptById, suggestionsFor, seenIn, exampleFor } from '../src/ask/glossary';
-import { parseQuestion } from '../src/ask/intent';
+import { routeQuestion, conceptLookup, type AskContext } from '../src/ask/intent';
 import { REVERSE_DESTRUCTURE } from './ai/programs';
 
 /** What a trailing comment says the line prints: "// 1: odd" -> "1", "# 10" -> "10"; null if it is not a claim. */
@@ -106,30 +106,30 @@ test('every Python example runs (except the ones marked) and prints what its com
   expect(problems).toEqual([]);
 });
 
-test('concepts are found in questions: at least 30 phrasings', () => {
+const ctx = (selected: number | null = null, names: string[] = []): AskContext => ({ selected, lineCount: 20, stepCount: 27, names });
+const route = (q: string, selected: number | null = null, names: string[] = []) => routeQuestion(q, ctx(selected, names));
+
+test('a concept lookup only when the whole question is one: at least 30 phrasings', () => {
   const cases: [string, string][] = [
     ['what is a closure?', 'closure'],
     ['What are closures', 'closure'],
     ['explain recursion', 'recursion'],
-    ['how does a recursive function work', 'recursion'],
     ['what is hoisting', 'hoisting'],
     ['what is a regex?', 'regex'],
     ['explain regular expressions', 'regex'],
     ['what is destructuring?', 'destructuring'],
-    ['async/await', 'async-await'],
-    ['what does await do', 'async-await'],
+    ['what is async/await', 'async-await'],
     ['what is a promise', 'promise'],
     ['what is a pointer', 'pointer'],
     ['array vs list', 'array'],
     ['what is big-O', 'big-o'],
     ['what is time complexity', 'big-o'],
     ['what is the this keyword', 'this'],
-    ['what does `this` mean', 'this'],
     ['what is scope', 'scope'],
     ['what is a template literal', 'template-literal'],
-    ['difference between let and var', 'let-var'],
+    ['what is the difference between let and var', 'let-var'],
     ['=== vs ==', 'equality'],
-    ['what is a ternary', 'ternary'],
+    ['what is a ternary operator', 'ternary'],
     ['what is the spread operator', 'spread-rest'],
     ['explain list comprehension', 'list-comprehension'],
     ['what is a tuple', 'tuple'],
@@ -139,54 +139,78 @@ test('concepts are found in questions: at least 30 phrasings', () => {
     ['what is self', 'self'],
     ['what is __init__', 'constructor'],
     ['what is a lambda', 'lambda'],
-    ['what is a generator', 'generator'],
+    ['define generator', 'generator'],
     ['what is a decorator', 'decorator'],
-    ['what does modulo do', 'modulo'],
+    ['what is modulo', 'modulo'],
     ['what is a callback', 'callback'],
     ['explain the event loop', 'event-loop'],
     ['what is optional chaining', 'optional-chaining'],
     ['what is null vs undefined', 'null-undefined'],
-    ['what is a two pointer approach', 'two-pointers'],
     ['what is an off by one error', 'off-by-one'],
     ['explain try catch', 'try-catch'],
     ['what is inheritance', 'inheritance'],
     ['what are generics', 'generics'],
     ['what is a while loop', 'while-loop'],
+    ['what is a number in programming?', 'number'],
+    ['explain the concept of a loop', 'loop'],
   ];
-  const wrong = cases.filter(([q, id]) => {
-    const i = parseQuestion(q, null, 20);
-    return !((i.kind === 'concept' || i.kind === 'symbol') && i.id === id);
-  }).map(([q, id]) => `${q} -> ${JSON.stringify(parseQuestion(q, null, 20))} (want ${id})`);
+  const wrong = cases
+    .filter(([q, id]) => {
+      const i = route(q);
+      return !((i.kind === 'concept' || i.kind === 'symbol') && i.id === id);
+    })
+    .map(([q, id]) => `${q} -> ${JSON.stringify(route(q))} (want ${id})`);
   expect(wrong).toEqual([]);
   expect(cases.length).toBeGreaterThanOrEqual(30);
 });
 
-test('typos are only suggested ("closer" -> did you mean closure?), never answered as the concept', () => {
-  expect(parseQuestion('what is a closer', null, 10)).toEqual({ kind: 'suggest', ids: expect.arrayContaining(['closure']), topic: 'closer' });
-  expect(parseQuestion('what is recurion', null, 10)).toMatchObject({ kind: 'suggest', ids: ['recursion'] });
-  expect(parseQuestion('explain hoistng', null, 10)).toMatchObject({ kind: 'suggest', ids: ['hoisting'] });
-  expect(parseQuestion('what is destructring', null, 10)).toMatchObject({ kind: 'suggest', ids: expect.arrayContaining(['destructuring']) });
-  expect(suggestionsFor('closure')).toEqual([]); // an exact name is not a "did you mean"
-  expect(parseQuestion('what is the airspeed of a swallow', null, 10)).toEqual({ kind: 'unknown', topic: 'airspeed of a swallow' });
+test('a stray word never opens a glossary card: those questions go to the AI', () => {
+  for (const q of ['what is a number?', 'what is a variable', 'how does a recursive function work', 'which number is bigger, 7 or 9?', 'give me a number between 1 and 10', 'what is a closure that counts clicks?', 'is a list faster than a set for lookups?', 'what is the capital of France?', 'why is the sky blue', 'what time is it in Tokyo']) {
+    expect(route(q).kind, q).toBe('general');
+  }
+  expect(conceptLookup('what is a number?')).toBeNull();
+  expect(conceptLookup('what is a number in python')).toBe('number');
+  expect(route('what is the capital of France?')).toEqual({ kind: 'general', topic: 'other' });
+  expect(route('how do I reverse a list in python?')).toMatchObject({ kind: 'general', topic: 'programming' });
 });
 
-test('"this" questions use the picked line, or ask for one; general words do not steal them', () => {
-  for (const q of ['explain this', 'Explain this line', 'what does this do?', 'what does this line do', 'why?', 'what is this', 'what does this function do', 'explain it', 'what is happening here', 'what does this mean']) {
-    expect(parseQuestion(q, 7, 20), q).toEqual({ kind: 'line', line: 7, mode: 'explain' });
-    expect(parseQuestion(q, null, 20), q).toEqual({ kind: 'need-line' });
+test('code requests', () => {
+  for (const q of ['write program to print fibonacci number', 'Write a program that prints the first 10 primes', 'can you write a function to reverse a string', 'give me code for bubble sort', 'implement binary search', 'show me an example program with a while loop'])
+    expect(route(q), q).toMatchObject({ kind: 'code', task: q });
+  expect(route('what does this code do', 7).kind).toBe('program');
+});
+
+test('questions about the program: this, line N, step N, a variable, the output, my code', () => {
+  const names = ['reverseString', 'arr', 'left', 'right', 's'];
+  for (const q of ['explain this', 'Explain this line', 'what does this do?', 'what does this line do', 'why?', 'what is this', 'explain it', 'what is happening here', 'what does this mean']) {
+    expect(route(q, 7), q).toEqual({ kind: 'program', target: { kind: 'line', line: 7, mode: 'explain' } });
+    expect(route(q, null), q).toEqual({ kind: 'need-line' });
   }
-  expect(parseQuestion('why was this line skipped?', 8, 20)).toEqual({ kind: 'line', line: 8, mode: 'skipped' });
-  expect(parseQuestion("why didn't this run", 8, 20)).toEqual({ kind: 'line', line: 8, mode: 'skipped' });
-  expect(parseQuestion('what does this symbol mean', 8, 20)).toEqual({ kind: 'line', line: 8, mode: 'symbol' });
-  // a named line needs no pick
-  expect(parseQuestion('explain line 12', null, 20)).toEqual({ kind: 'line', line: 12, mode: 'explain' });
-  expect(parseQuestion('explain line 40', null, 20)).toEqual({ kind: 'bad-line', line: 40, count: 20 });
-  // a concept named next to "this" still counts
-  expect(parseQuestion('what is a closure, explain it', 7, 20)).toEqual({ kind: 'concept', id: 'closure' });
-  // symbols
-  expect(parseQuestion('what does && mean', null, 20)).toMatchObject({ kind: 'symbol', symbol: '&&', id: 'logical-operators' });
-  expect(parseQuestion('what is =>', null, 20)).toMatchObject({ kind: 'symbol', symbol: '=>', id: 'arrow-function' });
-  expect(parseQuestion('what does "%" do', null, 20)).toMatchObject({ kind: 'symbol', symbol: '%', id: 'modulo' });
+  expect(route('why was this line skipped?', 8)).toEqual({ kind: 'program', target: { kind: 'line', line: 8, mode: 'skipped' } });
+  expect(route("why didn't this run", 8)).toEqual({ kind: 'program', target: { kind: 'line', line: 8, mode: 'skipped' } });
+  expect(route('what does this symbol mean', 8)).toEqual({ kind: 'program', target: { kind: 'line', line: 8, mode: 'symbol' } });
+  expect(route('explain line 12')).toEqual({ kind: 'program', target: { kind: 'line', line: 12, mode: 'explain' } });
+  expect(route('explain line 40')).toEqual({ kind: 'bad-line', line: 40, count: 20 });
+  expect(route('what happens at step 9?')).toEqual({ kind: 'program', target: { kind: 'step', step: 9 } });
+  expect(route('explain this step')).toEqual({ kind: 'program', target: { kind: 'step', step: 0 } });
+  expect(route('step 99')).toEqual({ kind: 'bad-step', step: 99, count: 27 });
+  expect(route('what is arr now?', null, names)).toEqual({ kind: 'program', target: { kind: 'variable', name: 'arr' } });
+  expect(route('why does right go down?', null, names)).toEqual({ kind: 'program', target: { kind: 'variable', name: 'right' } });
+  expect(route('what does my code print?', null, names)).toEqual({ kind: 'program', target: { kind: 'output' } });
+  expect(route('what is the output', null, names)).toEqual({ kind: 'program', target: { kind: 'output' } });
+  expect(route('what does my program do?', null, names)).toEqual({ kind: 'program', target: { kind: 'whole' } });
+  // a single letter "a" or "I" is not a variable; asking for a change is general (not checked), not (a)
+  expect(route('what is a closure', null, ['a'])).toEqual({ kind: 'concept', id: 'closure' });
+  expect(route('how can I make my code faster?', null, names)).toMatchObject({ kind: 'general', topic: 'programming' });
+  // a concept named next to "this" still counts as a concept
+  expect(route('what does && mean')).toMatchObject({ id: 'logical-operators' });
+  expect(route('what is =>')).toMatchObject({ id: 'arrow-function' });
+});
+
+test('typos are only suggested when AI is off ("closer" -> closure); the question itself goes to the AI', () => {
+  expect(route('what is a closer')).toMatchObject({ kind: 'general', suggest: expect.arrayContaining(['closure']) });
+  expect(route('what is recurion')).toMatchObject({ kind: 'general', suggest: ['recursion'] });
+  expect(suggestionsFor('closure')).toEqual([]);
 });
 
 test('glossary lookups and "seen in your program": the lines that use the concept', () => {

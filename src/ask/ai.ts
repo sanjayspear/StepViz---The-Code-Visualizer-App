@@ -1,25 +1,32 @@
-// "Ask about this" with Ollama (owner, 2026-12-06). The model is given only the facts (from the trace, or the
-// glossary entry and the program's own lines) and fixed instructions; its answer is checked against those facts
-// before it is shown. A failed check is retried once with the reasons; a second failure keeps the built-in
-// answer (and no AI badge).
+// "Ask about this" with Ollama (owner, 2026-12-06, revised: "answer ANY question").
+//  - Questions about the program: the model gets only fixed instructions and the facts from the trace; its
+//    answer is checked against them (retry once with the reasons, else the built-in answer stays).
+//  - Anything else: the model gets the question, the program as optional background and the recent questions
+//    and answers. These answers cannot be checked, so they are labelled that way; the model is told to say
+//    "I'm not sure" when it is not sure.
+//  - Code requests: the program the model writes is run in StepViz's own runner; one retry with the error.
+import type { Trace } from '../trace/types';
 import type { ChatMessage } from '../ai/prompt';
 import { sentencesIn } from '../ai/validate';
 import type { LineFacts } from './lineFacts';
 import type { AskMode } from './intent';
 
-export type AskKind = { kind: 'line'; mode: AskMode; facts: LineFacts } | { kind: 'concept'; title: string; seen: number[] } | { kind: 'open'; topic: string };
+export type CheckedKind = { kind: 'line'; mode: AskMode; facts: LineFacts } | { kind: 'program' };
+
+export const LANGUAGE_NAMES: Record<Trace['language'], string> = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', java: 'Java', cpp: 'C++', c: 'C' };
+
+// ---- a) questions about the program (checked) ----------------------------------------------------------------
 
 export const ASK_SYSTEM = `You are a patient programming teacher talking to a beginner.
-You are given FACTS: from a real run of the student's program, or a glossary entry with lines of the student's program.
+You are given FACTS from a real run of the student's program.
 Reply with JSON only: {"answer": "..."}
 
 Rules for "answer":
 1. 2 to 5 short sentences in plain words. No code blocks, no lists.
-2. Use only values, numbers, names and line numbers that appear in the FACTS. Never invent a value.
+2. Use only values, numbers, names and line numbers that appear in the FACTS. Never invent a value or a variable.
 3. Name the real variables and quote their real values from the FACTS.
 4. Say a line has run, or has not run yet, only as the FACTS say. Do not predict values from later steps.
-5. The first time you use a symbol such as !, &&, ===, %, ++ or =>, say what it means in plain words.
-6. When the FACTS list lines of the student's program that use the concept, use those lines as the example.`;
+5. The first time you use a symbol such as !, &&, ===, %, ++ or =>, say what it means in plain words.`;
 
 const QUESTION: Record<AskMode, string> = {
   explain: 'Explain this line to the student: what it does, and what it did in this run.',
@@ -27,13 +34,9 @@ const QUESTION: Record<AskMode, string> = {
   symbol: 'Explain the symbols and operators on this line in plain words.',
 };
 
-export function askMessages(k: AskKind, factsText: string): ChatMessage[] {
-  const q =
-    k.kind === 'line'
-      ? QUESTION[k.mode]
-      : k.kind === 'concept'
-        ? `Explain the concept "${k.title}" for a beginner, using the student's own code as the example when the FACTS list lines that use it.`
-        : `Explain "${k.topic}" for a beginner. If the student's program uses it, point to the line. If it is not a programming question, say you can only help with programming.`;
+/** `question` is the student's question about the program (it is answered from the facts only). */
+export function askMessages(k: CheckedKind, factsText: string, question = ''): ChatMessage[] {
+  const q = k.kind === 'line' ? QUESTION[k.mode] : `Answer the student's question about their program: "${question}"`;
   return [
     { role: 'system', content: ASK_SYSTEM },
     { role: 'user', content: `Question: ${q}\n\nFACTS:\n${factsText}` },
@@ -56,33 +59,41 @@ export function parseAskReply(text: string): string | null {
 
 const NUMBER_WORDS: Record<string, string> = { once: '1', twice: '2', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10' };
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const inFacts = (name: string, facts: string) => new RegExp(`(^|[^\\w$])${escapeRe(name)}([^\\w$]|$)`).test(facts);
+/** words that may stand before "is 5" without being a variable ("it is 5", "the answer is 5") */
+const PLAIN_WORDS = new Set(['it', 'this', 'that', 'which', 'what', 'there', 'here', 'answer', 'value', 'condition', 'test', 'line', 'step', 'loop', 'list', 'array', 'text', 'string', 'character', 'letter', 'number', 'output', 'function', 'program', 'code', 'item', 'index', 'position', 'one', 'other', 'first', 'last', 'next', 'now', 'still', 'also', 'so', 'and', 'or', 'not', 'then', 'because', 'when', 'if', 'while', 'call', 'variable', 'box', 'part', 'side']);
 
-/** Reasons the answer cannot be shown; empty when it passes. */
-export function validateAskAnswer(text: string, k: AskKind, factsText: string): string[] {
+/** Reasons an answer about the program cannot be shown; empty when it passes. */
+export function validateAskAnswer(text: string, k: CheckedKind, factsText: string): string[] {
   const reasons: string[] = [];
   if (/```|^\s{4,}\S/m.test(text)) reasons.push('it has a code block');
   const sentences = sentencesIn(text);
-  const max = k.kind === 'line' ? 5 : 6;
-  if (sentences.length < 1 || sentences.length > max) reasons.push(`it has ${sentences.length} sentences (1 to ${max} allowed)`);
+  if (sentences.length < 1 || sentences.length > 5) reasons.push(`it has ${sentences.length} sentences (1 to 5 allowed)`);
   if (!/[.!?]["')”]?$/.test(text.trim())) reasons.push('it stops in the middle of a sentence');
-  // every number must be in the facts (written as a number there)
+  // every number must be in the facts
   const factNumbers = new Set(factsText.match(/-?\d+(?:\.\d+)?/g) ?? []);
   for (const n of text.match(/(?<![\w.])-?\d+(?:\.\d+)?(?![\w])/g) ?? []) if (!factNumbers.has(n) && !factNumbers.has(n.replace(/^-/, ''))) reasons.push(`it mentions ${n}, which is not in the facts`);
-  // quoted values and code-like names must be in the facts
+  // quoted values must be in the facts
   for (const m of text.matchAll(/"([^"]{1,40})"|“([^”]{1,40})”/g)) {
     const v = m[1] ?? m[2];
     if (!factsText.includes(`"${v}"`) && !factsText.includes(`'${v}'`) && !(v.length >= 3 && factsText.includes(v)) && !/^(not|and|or|is|means?)\b/i.test(v)) reasons.push(`it quotes "${v}", which is not in the facts`);
   }
-  // 'a' in single quotes (not an apostrophe: "it's", "the students' code")
   for (const m of text.matchAll(/(?<![\w])'([^'\s][^']{0,38})'(?![\w])/g)) {
     const v = m[1];
     if (!factsText.includes(`"${v}"`) && !factsText.includes(`'${v}'`) && !(v.length >= 3 && factsText.includes(v))) reasons.push(`it quotes '${v}', which is not in the facts`);
   }
   for (const m of text.matchAll(/`([^`]{1,60})`/g)) if (!factsText.includes(m[1])) reasons.push(`it shows \`${m[1]}\`, which is not in the facts`);
+  // code-like names: calls, lookups, camelCase / snake_case words, and "x is 5" / "x = 5" claims
   for (const m of text.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)(?=\s*[([]|\.[A-Za-z_$])/g)) {
     const name = m[1];
     if (/^(I|A|The|It|If|In|This|That|So|When|Then|Each|For|Here|Your|You|We|Line|Step|Like|And|Or|Not|But)$/.test(name)) continue;
-    if (!new RegExp(`(^|[^\\w$])${escapeRe(name)}([^\\w$]|$)`).test(factsText)) reasons.push(`it names ${name}, which is not in the facts`);
+    if (!inFacts(name, factsText)) reasons.push(`it names ${name}, which is not in the facts`);
+  }
+  for (const m of text.matchAll(/(?<![\w$.])([a-z]+[A-Z][\w$]*|[A-Za-z]+_[\w$]+)(?![\w$])/g)) if (!inFacts(m[1], factsText)) reasons.push(`it names ${m[1]}, which is not in the facts`);
+  for (const m of text.matchAll(/(?<![\w$.])(?<!\b(?:the|a|an|this|that|its|their|each|every|of)\s)([A-Za-z_$][\w$]*)\s+(?:is|was|equals|becomes|became|holds|=)\s+(?:now\s+|still\s+)?(-?\d|"|'|\[|true\b|false\b|null\b|None\b|undefined\b)/g)) {
+    const name = m[1];
+    if (PLAIN_WORDS.has(name.toLowerCase())) continue;
+    if (!inFacts(name, factsText)) reasons.push(`it names ${name}, which is not in the facts`);
   }
   if (k.kind === 'line') reasons.push(...lineClaimProblems(text, k.facts));
   return [...new Set(reasons)];
@@ -98,13 +109,11 @@ function lineClaimProblems(text: string, f: LineFacts): string[] {
     if (f.runsSoFar > 0 && notYet && !/\b(other|the rest|rest of the)\b/.test(t)) out.push(`it says the line has not run, but it ran ${f.runsSoFar} time(s) so far`);
     if (f.runsSoFar === 0 && ran && !/\b(will|later|when|if|only|once it)\b[^.]*\b(run|ran)/.test(t)) out.push('it says the line ran, but it has not run yet');
   }
-  // "ran 3 times" must be the count so far or in the whole run
   for (const m of t.matchAll(/\b(?:ran|run|runs|executed|checked)\s+(\d+|once|twice|two|three|four|five|six|seven|eight|nine|ten)(?:\s+times?)?\b/g)) {
     const n = Number(NUMBER_WORDS[m[1]] ?? m[1]);
     const allowed = [f.runsSoFar, f.runs, f.controller?.checks, f.controller?.trueCount, f.defines?.calls].filter((x) => x !== undefined);
     if (!allowed.includes(n)) out.push(`it says ${m[0]}, but the line ran ${f.runsSoFar} time(s) so far (${f.runs} in the whole run)`);
   }
-  // the condition's answer, when every run so far gave the same one
   if (f.answers && (f.answers.true === 0 || f.answers.false === 0)) {
     const only = f.answers.true ? 'true' : 'false';
     const other = only === 'true' ? 'false' : 'true';
@@ -123,18 +132,127 @@ export function askRetryMessage(reasons: string[]): string {
 
 export type AskAiResult = { state: 'done'; answer: string } | { state: 'rejected'; reasons: string[] };
 
-/** Ask the model, check, retry once with the reasons. `chat` sends the messages (attempt 1 or 2). */
-export async function askWithCheck(k: AskKind, factsText: string, chat: (messages: ChatMessage[], attempt: number) => Promise<string>): Promise<AskAiResult> {
-  const messages = askMessages(k, factsText);
+export type Chat = (messages: ChatMessage[], attempt: number, opts?: { json?: boolean }) => Promise<string>;
+
+/** A question about the program: ask, check against the facts, retry once with the reasons. */
+export async function askWithCheck(k: CheckedKind, factsText: string, chat: Chat, question = ''): Promise<AskAiResult> {
+  const messages = askMessages(k, factsText, question);
   const judge = (reply: string): AskAiResult => {
     const a = parseAskReply(reply);
     if (!a) return { state: 'rejected', reasons: ['the reply was not {"answer": "..."} JSON'] };
     const reasons = validateAskAnswer(a, k, factsText);
     return reasons.length ? { state: 'rejected', reasons } : { state: 'done', answer: a };
   };
-  const first = await chat(messages, 1);
+  const first = await chat(messages, 1, { json: true });
   const r1 = judge(first);
   if (r1.state === 'done') return r1;
-  const second = await chat([...messages, { role: 'assistant', content: first }, { role: 'user', content: askRetryMessage(r1.reasons) }], 2);
+  const second = await chat([...messages, { role: 'assistant', content: first }, { role: 'user', content: askRetryMessage(r1.reasons) }], 2, { json: true });
   return judge(second);
+}
+
+// ---- b) / c) anything else (not checked) ----------------------------------------------------------------------
+
+export interface Background {
+  language: Trace['language'];
+  source: string;
+  /** recent questions and answers, oldest first */
+  history: { question: string; answer: string }[];
+}
+
+export const GENERAL_SYSTEM = `You are a friendly, knowledgeable helper inside StepViz, an app where beginners step through their code.
+Answer any question the student asks, about programming or anything else.
+- Be accurate. If you are not sure, say "I'm not sure" and say what you do know. Never make up facts, names, numbers or sources.
+- Keep it short and clear for a beginner: under 150 words unless the student asks for more.
+- Put any code in a fenced code block with its language.
+- The student's program is given only as background: use it when the question is about it, otherwise ignore it.
+- Start your reply with [P] when the question is about programming or computers, or [G] for anything else. Write nothing else on that first line.`;
+
+function backgroundMessages(bg: Background): ChatMessage[] {
+  const program = bg.source.length > 6000 ? `${bg.source.slice(0, 6000)}\n...` : bg.source;
+  const out: ChatMessage[] = [{ role: 'user', content: `Background: the student's ${LANGUAGE_NAMES[bg.language]} program in StepViz:\n\`\`\`${bg.language}\n${program}\n\`\`\`` }, { role: 'assistant', content: 'Thanks, I have the program as background.' }];
+  for (const h of bg.history.slice(-3)) out.push({ role: 'user', content: h.question }, { role: 'assistant', content: h.answer });
+  return out;
+}
+
+export function generalMessages(question: string, bg: Background): ChatMessage[] {
+  return [{ role: 'system', content: GENERAL_SYSTEM }, ...backgroundMessages(bg), { role: 'user', content: question }];
+}
+
+/** The model's plain-text answer, trimmed (without its [P] / [G] tag); null if empty. */
+export function cleanGeneral(reply: string): string | null {
+  const t = reply.replace(/\r/g, '').trim().replace(/^\[(P|G)\]\s*/i, '');
+  return t ? t.slice(0, 4000) : null;
+}
+
+/** The model's own tag: programming (P) or anything else (G); null when it left it out. */
+export function topicTag(reply: string): 'programming' | 'other' | null {
+  const m = reply.trim().match(/^\[(P|G)\]/i);
+  return m ? (m[1].toUpperCase() === 'P' ? 'programming' : 'other') : null;
+}
+
+// ---- code requests (run in StepViz to check them) --------------------------------------------------------------
+
+const FENCE_LANG: Record<Trace['language'], string[]> = {
+  python: ['python', 'py'],
+  javascript: ['javascript', 'js'],
+  typescript: ['typescript', 'ts'],
+  java: ['java'],
+  cpp: ['cpp', 'c++', 'cc'],
+  c: ['c'],
+};
+
+export function codeMessages(task: string, language: Trace['language'], bg: Background): ChatMessage[] {
+  const name = LANGUAGE_NAMES[language];
+  const shape =
+    language === 'java'
+      ? ' Put it in public class Main with a public static void main(String[] args) method.'
+      : language === 'cpp' || language === 'c'
+        ? ' Include the headers it needs and an int main() that returns 0.'
+        : '';
+  return [
+    { role: 'system', content: `${GENERAL_SYSTEM}\nWhen asked for code: write one complete, runnable ${name} program for a beginner.${shape} Do not read any input from the user: put example values in the code. Print the results. Reply with one or two short sentences, then the whole program in one \`\`\`${FENCE_LANG[language][0]} code block.` },
+    ...backgroundMessages(bg),
+    { role: 'user', content: `${task}\n(Write it in ${name}.)` },
+  ];
+}
+
+/** The program in the model's reply: the first fenced block (preferring one marked with the language). */
+export function extractCode(reply: string, language: Trace['language']): { code: string; note: string } | null {
+  const blocks = [...reply.matchAll(/```([\w+#-]*)[^\n]*\n([\s\S]*?)```/g)].map((m) => ({ lang: m[1].toLowerCase(), code: m[2].replace(/\s+$/, '') }));
+  if (!blocks.length) return null;
+  const pick = blocks.find((b) => FENCE_LANG[language].includes(b.lang)) ?? blocks[0];
+  const note = reply.replace(/```[\s\S]*?```/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  return pick.code.trim() ? { code: pick.code, note } : null;
+}
+
+export type DryRun = { ok: true; output: string } | { ok: false; error: string };
+
+export type CodeResult =
+  | { state: 'verified'; code: string; note: string; output: string }
+  | { state: 'unverified'; code: string; note: string; error: string }
+  | { state: 'none'; reply: string };
+
+/** Ask for a program, run it in StepViz, and on an error ask once more with the error. */
+export async function askForCode(task: string, language: Trace['language'], bg: Background, chat: Chat, run: (code: string) => Promise<DryRun>): Promise<CodeResult> {
+  const messages = codeMessages(task, language, bg);
+  const first = await chat(messages, 1, { json: false });
+  const a = extractCode(first, language);
+  let lastError = 'the answer had no code block';
+  if (a) {
+    const r = await run(a.code);
+    if (r.ok) return { state: 'verified', code: a.code, note: a.note, output: r.output };
+    lastError = r.error;
+  }
+  const retry = a
+    ? `StepViz ran your program and it failed: ${lastError}. Fix it and reply with the whole corrected program in one code block.`
+    : `Please reply with the whole program in one \`\`\`${FENCE_LANG[language][0]} code block.`;
+  const second = await chat([...messages, { role: 'assistant', content: first }, { role: 'user', content: retry }], 2, { json: false });
+  const b = extractCode(second, language) ?? a;
+  if (!b) return { state: 'none', reply: cleanGeneral(second) ?? cleanGeneral(first) ?? '' };
+  if (b !== a) {
+    const r = await run(b.code);
+    if (r.ok) return { state: 'verified', code: b.code, note: b.note || a?.note || '', output: r.output };
+    lastError = r.error;
+  }
+  return { state: 'unverified', code: b.code, note: b.note || a?.note || '', error: lastError };
 }
