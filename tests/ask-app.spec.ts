@@ -111,3 +111,34 @@ test('the chip and the quick buttons answer about the picked line; only the last
   await expect(cards(page)).toHaveCount(10);
   await expect(cards(page).first()).toContainText('destructuring');
 });
+
+test('concepts: the glossary answer at once (meaning, example, real-life line, where the program uses it)', async ({ page }) => {
+  await open(page, REVERSE_DESTRUCTURE);
+  await askBox(page).fill('what is a regex?');
+  await askBox(page).press('Enter');
+  const card = cards(page).first();
+  await expect(card.getByRole('heading', { name: 'Regular expression (regex)' })).toBeVisible();
+  await expect(card).toContainText('A pattern that describes text');
+  await expect(card.locator('.ask-card__example')).toContainText('letter.test("a")');
+  await expect(card).toContainText('In real life: like a stencil');
+  await expect(card).toContainText('Your program uses it on lines 7, 9.');
+  await expect(card.locator('.ask-card__badge')).toHaveText('Built-in explanation');
+  // "line 9" picks that line in the code
+  await card.getByRole('button', { name: 'line 9' }).click();
+  await expect(line(page, 9)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a typo is only suggested; an unknown question without AI points to the setup guide', async ({ page }) => {
+  await open(page, REVERSE_DESTRUCTURE);
+  await askBox(page).fill('what is a closer');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText('I don\'t have a built-in explanation for "closer". Did you mean:');
+  await cards(page).first().getByRole('group', { name: 'Did you mean' }).getByRole('button', { name: 'Closure' }).click();
+  await expect(cards(page).first().getByRole('heading', { name: 'Closure' })).toBeVisible();
+  await expect(cards(page).first()).toContainText('Your program does not use it.');
+  await askBox(page).fill('what is the airspeed of a swallow');
+  await askBox(page).press('Enter');
+  await expect(cards(page).first()).toContainText("I don't have a built-in explanation for that. Turn on AI explanations to ask anything.");
+  await cards(page).first().getByRole('button', { name: 'Set up AI explanations' }).click();
+  await expect(page.getByRole('dialog', { name: 'Set up AI explanations with Ollama' })).toBeVisible();
+});

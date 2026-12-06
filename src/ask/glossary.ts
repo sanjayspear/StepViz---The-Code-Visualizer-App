@@ -65,7 +65,7 @@ export const GLOSSARY: Concept[] = [
     title: 'Hoisting',
     aliases: ['hoisting', 'hoisted', 'hoist'],
     meaning: 'JavaScript sets up var variables and function declarations before the code runs, so they exist from the top of their scope.',
-    examples: [js('console.log(x); // undefined, not an error\nvar x = 5;\nconsole.log(sayHi()); // works\nfunction sayHi() { return "hi"; }')],
+    examples: [js('console.log(x); // undefined, not an error\nvar x = 5;\nconsole.log(sayHi()); // hi\nfunction sayHi() { return "hi"; }')],
     analogy: 'Like a teacher reading the class list before the lesson: every name is known before anyone speaks.',
     seen: { js: /\b(var\s|function\s+\w+\s*\()/ },
   },
@@ -84,7 +84,7 @@ export const GLOSSARY: Concept[] = [
     aliases: ['data type', 'data types', 'type', 'types', 'primitive', 'primitives'],
     generic: true,
     meaning: 'The kind of value: numbers, text (strings), true/false (booleans), lists, objects, and "nothing" (null / None).',
-    examples: [js('console.log(typeof 42);     // number\nconsole.log(typeof "hi");   // string\nconsole.log(typeof true);   // boolean'), py('print(type(42))     # int\nprint(type("hi"))   # str\nprint(type(True))   # bool')],
+    examples: [js('console.log(typeof 42);     // number\nconsole.log(typeof "hi");   // string\nconsole.log(typeof true);   // boolean'), py('print(type(42).__name__)    # int\nprint(type("hi").__name__)  # str\nprint(type(True).__name__)  # bool')],
     analogy: 'Like containers in a kitchen: a bottle for liquids, a box for dry food; each holds a different kind of thing.',
   },
   {
@@ -177,7 +177,7 @@ export const GLOSSARY: Concept[] = [
     aliases: ['assignment', 'assign', 'assigning', 'single equals', 'equals sign'],
     symbols: ['='],
     meaning: '= stores the value on the right in the variable on the left. It is not a question; == and === compare.',
-    examples: [js('let x = 5;     // store 5 in x\nx = x + 1;     // now 6\nconsole.log(x === 6); // compare: true'), py('x = 5\nx = x + 1\nprint(x == 6)  # True')],
+    examples: [js('let x = 5;     // store 5 in x\nx = x + 1;     // now 6\nconsole.log(x === 6); // true'), py('x = 5\nx = x + 1\nprint(x == 6)  # True')],
     analogy: 'Like writing a new number on a whiteboard: the old one is wiped off.',
     seen: { js: /[^=!<>]=[^=>]/, py: /[^=!<>]=[^=]/, c: /[^=!<>]=[^=]/, java: /[^=!<>]=[^=]/ },
   },
@@ -256,7 +256,7 @@ export const GLOSSARY: Concept[] = [
     aliases: ['optional chaining', 'optional chain', 'question mark dot'],
     symbols: ['?.'],
     meaning: 'a?.b reads b only if a is not null or undefined; otherwise it gives undefined instead of an error.',
-    examples: [js('const user = null;\nconsole.log(user?.name); // undefined, no error\nconst pet = { name: "Rex" };\nconsole.log(pet?.name);  // Rex')],
+    examples: [js('const user = null;\nconsole.log(user?.name); // undefined (no error)\nconst pet = { name: "Rex" };\nconsole.log(pet?.name);  // Rex')],
     analogy: 'Like knocking before you open a door: if nobody is home, you just leave.',
     seen: { js: /\?\./ },
   },
@@ -397,7 +397,7 @@ export const GLOSSARY: Concept[] = [
     title: 'Parameters and arguments',
     aliases: ['parameter', 'parameters', 'argument', 'arguments', 'param', 'params', 'args', 'parameter vs argument', 'argument vs parameter'],
     meaning: 'Parameters are the names in a function header; arguments are the real values passed in when it is called.',
-    examples: [js('function greet(name) {   // name is a parameter\n  return "Hi " + name;\n}\nconsole.log(greet("Ana")); // "Ana" is the argument'), py('def greet(name):  # parameter\n    return "Hi " + name\nprint(greet("Ana"))  # argument')],
+    examples: [js('// name is a parameter; "Ana" is the argument\nfunction greet(name) { return "Hi " + name; }\nconsole.log(greet("Ana")); // Hi Ana'), py('def greet(name):  # name is a parameter\n    return "Hi " + name\nprint(greet("Ana"))  # Hi Ana ("Ana" is the argument)')],
     analogy: 'Like blanks on a form (parameters) and what you write in them (arguments).',
     seen: { js: /\bfunction\s*[\w$]*\s*\([^)]+\)|\([^)]+\)\s*=>/, py: /^\s*def\s+\w+\([^)]+\)/, c: /\w+\s*\([^)]+\)\s*\{?\s*$/, java: /\w+\s*\([^)]+\)\s*\{/ },
   },
@@ -452,7 +452,7 @@ export const GLOSSARY: Concept[] = [
     title: 'Closure',
     aliases: ['closure', 'closures'],
     meaning: 'A function made inside another function keeps the variables around it, even after the outer function has finished.',
-    examples: [js('function makeCounter() {\n  let count = 0;\n  return () => ++count;\n}\nconst next = makeCounter(); // next() gives 1, then 2'), py('def make_counter():\n    count = 0\n    def nxt():\n        nonlocal count\n        count += 1\n        return count\n    return nxt')],
+    examples: [js('function makeCounter() {\n  let count = 0;\n  return () => ++count;\n}\nconst next = makeCounter(); // next() gives 1, then 2'), py('def make_adder(n):\n    return lambda x: x + n  # remembers n\nadd5 = make_adder(5)\nprint(add5(2))  # 7')],
     analogy: 'Like a backpack: the inner function carries the variables it was born with wherever it goes.',
     seen: { js: /\breturn\s+(function\b|\(?[\w$,\s]*\)?\s*=>)/, py: /^\s+def\s/ },
   },
@@ -469,7 +469,7 @@ export const GLOSSARY: Concept[] = [
     title: 'Call stack',
     aliases: ['call stack', 'stack frame', 'frames', 'frame', 'stack overflow', 'stack trace'],
     meaning: 'The list of functions that are running right now: each call adds a frame on top, and a return removes it. StepViz shows it as the Call stack.',
-    examples: [js('function a() { return b() + 1; }\nfunction b() { return 2; }\nconsole.log(a()); // while b runs: b on top of a'), py('def a(): return b() + 1\ndef b(): return 2\nprint(a())  # 3')],
+    examples: [js('function a() { return b() + 1; }\nfunction b() { return 2; }\nconsole.log(a()); // 3 (while b runs, b sits on top of a)'), py('def a(): return b() + 1\ndef b(): return 2\nprint(a())  # 3')],
     analogy: 'Like a stack of plates: the newest call sits on top, and it is the first one taken off.',
   },
   // ---- lists and collections ----
@@ -744,7 +744,7 @@ export const GLOSSARY: Concept[] = [
     meaning: 'Taking values out of a list or object into variables in one line: const [a, b] = list; const { name } = obj. Python calls it unpacking: a, b = pair.',
     examples: [js('const [first, second] = [10, 20];\nconst { name } = { name: "Ana", age: 12 };\nconsole.log(first, second, name); // 10 20 Ana'), py('first, second = [10, 20]\nprint(first, second)  # 10 20')],
     analogy: 'Like unpacking a shopping bag straight onto labelled shelves.',
-    seen: { js: /(\b(const|let|var)\s*[[{])|(^|[;{]\s*)\[[^\]]+\]\s*=[^=]|\(\s*\{[\w$,\s]+\}\s*\)/, py: /^\s*[\w[\].]+\s*,\s*[\w[\].]+(\s*,\s*[\w[\].]+)*\s*=[^=]/ },
+    seen: { js: /(\b(const|let|var)\s*[[{])|^\s*\[.*\]\s*=\s*[^=>]|\(\s*\{[\w$,\s]+\}\s*\)/, py: /^\s*[\w[\].]+\s*,\s*[\w[\].]+(\s*,\s*[\w[\].]+)*\s*=[^=]/ },
   },
   {
     id: 'spread-rest',
@@ -752,7 +752,7 @@ export const GLOSSARY: Concept[] = [
     aliases: ['spread', 'spread operator', 'rest', 'rest parameter', 'rest parameters', 'three dots', 'dot dot dot', 'ellipsis', 'args and kwargs', '*args', '**kwargs', 'kwargs'],
     symbols: ['...'],
     meaning: '...list spreads a list\'s items out (to copy or join lists); in a function header, ...nums gathers all the arguments into a list. Python uses *args.',
-    examples: [js('const a = [1, 2];\nconst b = [...a, 3];        // [ 1, 2, 3 ]\nfunction sum(...nums) { return nums.reduce((s, n) => s + n, 0); }\nconsole.log(b, sum(1, 2, 3)); // ... 6'), py('def total(*nums):\n    return sum(nums)\nprint(total(1, 2, 3))  # 6\nprint([*[1, 2], 3])    # [1, 2, 3]')],
+    examples: [js('const a = [1, 2];\nconst b = [...a, 3];        // [ 1, 2, 3 ]\nfunction sum(...nums) { return nums.reduce((s, n) => s + n, 0); }\nconsole.log(b, sum(1, 2, 3)); // [ 1, 2, 3 ] 6'), py('def total(*nums):\n    return sum(nums)\nprint(total(1, 2, 3))  # 6\nprint([*[1, 2], 3])    # [1, 2, 3]')],
     analogy: 'Spread is tipping a bag of marbles out on the table; rest is sweeping them all back into one bag.',
     seen: { js: /\.\.\.[\w$[({]/, py: /\*\*?\w+/ },
   },
@@ -805,7 +805,7 @@ export const GLOSSARY: Concept[] = [
   {
     id: 'event-loop',
     title: 'Event loop',
-    aliases: ['event loop', 'setTimeout', 'settimeout', 'microtask', 'task queue', 'callback queue'],
+    aliases: ['event loop', 'settimeout', 'microtask', 'task queue', 'callback queue'],
     meaning: 'JavaScript runs one thing at a time; finished timers and Promises wait in a queue, and the event loop runs them when the current code is done.',
     examples: [js('console.log("first");\nsetTimeout(() => console.log("third"), 0);\nconsole.log("second");', false)],
     analogy: 'Like a single cashier: everyone queues, and the next customer is served only when the current one is done.',
@@ -1004,7 +1004,7 @@ const allowed = (len: number) => (len <= 3 ? 0 : len <= 5 ? 1 : 2);
 /** Concepts whose name is close to the topic ("closer" -> closure), best first; never an exact match (that is conceptIn). */
 export function suggestionsFor(topic: string): string[] {
   const t = topic.toLowerCase().trim();
-  if (t.length < 3) return [];
+  if (t.length < 3 || conceptIn(t)) return [];
   const words = t.split(/[^a-z0-9.$_+*/-]+/).filter((w) => w.length >= 4);
   const scored = new Map<string, number>();
   for (const a of ALIASES) {

@@ -24,7 +24,7 @@ export type Intent =
 /** Symbols a question may ask about, longest first (so === wins over ==). */
 export const SYMBOLS = ['...', '===', '!==', '**=', '>>>', '=>', '==', '!=', '<=', '>=', '&&', '||', '??', '?.', '++', '--', '+=', '-=', '*=', '/=', '%=', '**', '//', '->', '::', '<<', '>>', '!', '%', '&', '|', '^', '~', '?', '<', '>', '=', '*', '/', '+', '-', '@', '$', '#'];
 
-const SKIPPED = /\b(skip|skipped|skips|skipping|did(?:n'?t| not) run|never ran|never runs|not run|didn'?t happen|jump(?:ed|s)? over|ignored)\b/i;
+const SKIPPED = /\b(skip|skipped|skips|skipping|never ran|never runs|not run|jump(?:ed|s)? over|ignored)\b|\b(didn'?t|did not|doesn'?t|does not|wasn'?t|was not|never)\b.*\b(run|ran|happen|executed?|reached)\b/i;
 const SYMBOL_WORDS = /\b(symbol|symbols|operator|operators|sign|signs|punctuation)\b/i;
 // "this" / "that" / "it" pointing at the code ("what does this do", "explain this line", "why?")
 const DEICTIC = [
@@ -34,6 +34,7 @@ const DEICTIC = [
   /\b(what|why|how)('?s| is| does| did| do)?\s+(this|that|it)\b(?!\s+(keyword|in\s+(js|javascript|typescript|python|java|c\+\+)))/i,
   /\b(explain|why)\s+(this|that|it)\b/i,
   /\b(the\s+)?(selected|picked|highlighted)\s+line\b/i,
+  /\bwhat('?s| is)\s+(happening|going on)\b/i,
 ];
 
 const clean = (t: string) => t.replace(/\s+/g, ' ').trim();
