@@ -7,6 +7,7 @@ import { AI_PREFETCH, AI_TIMEOUT_MS, OLLAMA_URL } from './config';
 import { buildMessages, parseReply, type ChatMessage } from './prompt';
 import { retryMessage, validateExplanation } from './validate';
 import { stepFactsOf, type StepFacts } from './facts';
+import { analogyFor } from './analogy';
 import { checkOllama, type CheckResult } from './setup';
 import { getAiSettings, setAiSettings } from './settings';
 
@@ -19,7 +20,8 @@ export type AiStatus =
 
 export type AiExplanation =
   | { state: 'pending' }
-  | { state: 'done'; what: string }
+  /** validated; `life` is a rule-chosen analogy, or null (then the In real life box is hidden) */
+  | { state: 'done'; what: string; life: string | null }
   /** failed validation twice: the built-in text stays, without the badge */
   | { state: 'rejected'; reasons: string[] }
   | { state: 'failed' }; // Ollama error or timeout: the built-in text stays, with a note
@@ -145,10 +147,11 @@ class AiClient {
       const facts = stepFactsOf(job.trace, job.index);
       const messages = buildMessages(job.trace, job.index, facts);
       const first = await this.ask(messages);
-      result = this.judge(first, facts);
+      const life = analogyFor(job.trace, job.index, facts);
+      result = this.judge(first, facts, life);
       if (result.state === 'rejected') {
         const second = await this.ask([...messages, { role: 'assistant', content: first }, { role: 'user', content: retryMessage(result.reasons) }]);
-        result = this.judge(second, facts);
+        result = this.judge(second, facts, life);
       }
     } catch {
       result = { state: 'failed' };
@@ -159,11 +162,11 @@ class AiClient {
     void this.pump();
   }
 
-  private judge(text: string, facts: StepFacts): AiExplanation {
+  private judge(text: string, facts: StepFacts, life: string | null): AiExplanation {
     const parsed = parseReply(text);
     if (!parsed) return { state: 'rejected', reasons: ['the reply was not {"what": "..."} JSON'] };
     const v = validateExplanation(parsed.what, facts);
-    return v.ok ? { state: 'done', what: parsed.what } : { state: 'rejected', reasons: v.reasons };
+    return v.ok ? { state: 'done', what: parsed.what, life } : { state: 'rejected', reasons: v.reasons };
   }
 }
 

@@ -109,7 +109,8 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0 }: P
   const aiText = aiOn && ai.status.kind === 'ready' ? ai.explanationFor(trace, pb.index) : undefined;
   const aiDone = aiText?.state === 'done' ? aiText : null;
   const whatText = aiDone ? aiDone.what : step.explain.what;
-  const lifeText = step.explain.life;
+  // With a validated AI explanation, In real life is a rule-chosen analogy or nothing (never AI-written text).
+  const lifeText = aiDone ? (aiDone.life ?? '') : step.explain.life;
   const showLife = beginner && lifeText !== '';
   const stepLabel = `Step ${pb.index + 1} of ${total}`;
   const kickerLabel = step.explain.label ?? stepLabel;
