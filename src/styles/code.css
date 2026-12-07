@@ -255,15 +255,27 @@
   display: none;
 }
 
-/* "Code reset. Undo" (owner, 2026-12-07): a small toast at the bottom centre of the window, outside
-   the editor, so nothing in the layout moves. Above full-screen editors (z-index 50). */
+/* The editor's toast ("Code reset. Undo", "Saved ✓", problems; owner, 2026-12-07): at the bottom
+   centre of the editor's card ([data-editor-card]), laid over the card, outside the editor's frame,
+   so nothing in the layout moves. Without a card: the bottom of the window. */
+/* :where: no weight, so a full-screen card's position: fixed still wins. */
+:where([data-editor-card]) {
+  position: relative;
+}
+
 .editor-toast-region {
-  position: fixed;
+  position: absolute;
   left: 50%;
-  bottom: max(24px, env(safe-area-inset-bottom));
+  bottom: 12px;
   z-index: 70;
+  max-width: calc(100% - 24px);
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+.editor-toast-region--page {
+  position: fixed;
+  bottom: max(24px, env(safe-area-inset-bottom));
 }
 
 .editor-toast {
@@ -279,6 +291,7 @@
   line-height: 1.3;
   white-space: nowrap;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.22);
+  min-height: 32px;
   pointer-events: auto;
 }
 

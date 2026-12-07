@@ -35,6 +35,11 @@
   cursor: pointer;
 }
 
+.run-output__buttons {
+  display: flex;
+  gap: 4px;
+}
+
 .run-output__clear:hover {
   background: var(--code-hover);
 }

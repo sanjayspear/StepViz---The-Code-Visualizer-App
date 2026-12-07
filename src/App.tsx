@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { DEFAULT_EXAMPLE, exampleForSource, sourceOf, titleForSource, type CodeLanguage } from './examples';
+import { DEFAULT_PROGRAMS, exampleForSource, sourceOf, titleForSource, type CodeLanguage } from './examples';
 import { Home, type Language } from './screens/Home/Home';
 import { StepScreen } from './screens/Step/StepScreen';
 import { Practice } from './screens/Practice/Practice';
@@ -36,7 +36,8 @@ export default function App() {
   const practiceRoute = parsePracticeHash(hash);
   // #/learn: the Learn hub; #/learn/<course>/...: a course (own chunks, loaded when first opened).
   const learnRoute = parseLearnAddress(hash);
-  const [code, setCode] = useState(DEFAULT_EXAMPLE.source);
+  // On every load (and refresh): the default program of the language (owner, 2026-12-07).
+  const [code, setCode] = useState(DEFAULT_PROGRAMS.python);
   const [language, setLanguage] = useState<Language>('python');
   const [busy, setBusy] = useState(false);
   const [loadingPython, setLoadingPython] = useState(false);
@@ -146,13 +147,30 @@ export default function App() {
 
   const codeLanguage: CodeLanguage = language;
 
-  // Switching between Python and JavaScript swaps an unchanged example for the
-  // same example in the other language; the student's own code is left alone.
-  const changeLanguage = (next: Language) => {
+  // Switching language (owner, 2026-12-07): an unchanged example becomes the same example in the
+  // new language (Factorial is the default program); otherwise 'program' loads the new language's
+  // default and 'keep' leaves the student's code (Home asks which, src/screens/Home/Home.tsx).
+  const changeLanguage = (next: Language, keep: 'program' | 'keep') => {
     setLanguage(next);
     setError(null);
+    if (keep === 'keep') return;
     const example = exampleForSource(code);
-    if (example) changeCode(sourceOf(example, next));
+    changeCode(example ? sourceOf(example, next) : DEFAULT_PROGRAMS[next]);
+  };
+
+  // Reset (the editor already put the default program in): nothing of the old code's run stays.
+  const resetHome = () => {
+    runner.clear();
+    setError(null);
+    setInputCalls(null);
+    setInputText('');
+  };
+
+  // Open a file: its language when the extension names one, then its text.
+  const openFile = (text: string, lang: Language | null) => {
+    if (lang) setLanguage(lang);
+    changeCode(text);
+    runner.clear();
   };
 
   const visualize = async () => {
@@ -252,6 +270,8 @@ export default function App() {
       onStopRun={runner.stop}
       runView={runner.view}
       onClearRun={runner.clear}
+      onReset={resetHome}
+      onOpenFile={openFile}
       busy={busy}
       loadingPython={loadingPython}
       error={error}

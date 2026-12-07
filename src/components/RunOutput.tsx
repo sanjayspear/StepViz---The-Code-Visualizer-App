@@ -2,7 +2,8 @@
 // What the program printed; an error in its own box marked with an icon and the word "Error" (not
 // color alone), with the line and the plain-English sentence the visualiser uses. It is a code area,
 // so it follows the light / dark code choice.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { copyText } from '../code/files';
 import type { RunView } from '../hooks/useRun';
 import { MAX_SECONDS, pythonRunner } from '../runner/pythonRunner';
 import { errorSentence, rawErrorText } from '../trace/explain';
@@ -52,6 +53,17 @@ function ErrorBox({ lines }: { lines: string[] }) {
 
 export function RunOutput({ view, onClear, inputHint }: { view: RunView; onClear: () => void; inputHint?: string }) {
   const seconds = useSeconds(view.state === 'running');
+  // Copy (owner, 2026-12-07): the text shown in the panel; "Copied ✓" on the button for 2 seconds.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+  const copyOutput = async () => {
+    const ok = await copyText(bodyRef.current?.innerText.trim() ?? '');
+    setCopied(ok ? 'copied' : 'failed');
+    window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopied('idle'), 2000);
+  };
   let body: React.ReactNode;
   if (view.state === 'running') {
     // Python's first run waits for Pyodide (about 6 MB) to download and start: say so.
@@ -90,11 +102,19 @@ export function RunOutput({ view, onClear, inputHint }: { view: RunView; onClear
     <section className="run-output code-area" aria-label="Output" data-testid="run-output">
       <div className="run-output__head">
         <h3 className="run-output__label">Output</h3>
-        <button type="button" className="run-output__clear" onClick={onClear}>
-          Clear
-        </button>
+        <span className="run-output__buttons">
+          <button type="button" className="run-output__clear" aria-label={copied === 'idle' ? 'Copy output' : undefined} onClick={() => void copyOutput()}>
+            {copied === 'copied' ? 'Copied ✓' : copied === 'failed' ? "Couldn't copy" : 'Copy'}
+          </button>
+          <button type="button" className="run-output__clear" onClick={onClear}>
+            Clear
+          </button>
+        </span>
       </div>
-      <div className="run-output__body" aria-live="polite">
+      <span className="visually-hidden" role="status">
+        {copied === 'copied' ? 'Output copied.' : ''}
+      </span>
+      <div className="run-output__body" aria-live="polite" ref={bodyRef}>
         {body}
       </div>
     </section>

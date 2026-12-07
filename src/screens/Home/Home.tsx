@@ -1,14 +1,16 @@
 // Screen 1: Home (spec section 2).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '../../components/Icon';
 import { SiteHeader, takeExamplesRequest } from '../../components/SiteHeader';
-import { DEFAULT_EXAMPLE, EXAMPLES, exampleForSource, sourceOf, type CodeLanguage } from '../../examples';
+import { DEFAULT_PROGRAMS, EXAMPLES, exampleForSource, sourceOf, type CodeLanguage } from '../../examples';
 import { CodeEditor } from './CodeEditor';
 import { RunButton } from '../../components/RunButton';
 import { RunOutput } from '../../components/RunOutput';
 import type { RunView } from '../../hooks/useRun';
 import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
 import { usePanelMode } from '../../hooks/usePanelMode';
+import { EditorDialog } from '../../components/EditorDialog';
+import { REPLACE_TITLE } from './CodeEditor';
 import './Home.css';
 
 export type Language = CodeLanguage;
@@ -48,7 +50,15 @@ interface Props {
   code: string;
   onCodeChange: (code: string) => void;
   language: Language;
-  onLanguageChange: (language: Language) => void;
+  /**
+   * 'program': load that language's default program (or the same example, when the code is an
+   * unchanged example); 'keep': switch the language and keep the student's code.
+   */
+  onLanguageChange: (language: Language, code: 'program' | 'keep') => void;
+  /** Reset: clear the output, messages and input that belonged to the old code. */
+  onReset?: () => void;
+  /** Open a file: its text, and its language when the extension names one. */
+  onOpenFile?: (text: string, language: Language | null) => void;
   onVisualize: () => void;
   /** True while the code is being checked or run. */
   busy?: boolean;
@@ -83,6 +93,8 @@ export function Home({
   onStopRun,
   runView = null,
   onClearRun,
+  onReset,
+  onOpenFile,
 }: Props) {
   const chipsRef = useRef<HTMLDivElement>(null);
   // The editor card: full screen (over the page) or just its header bar; remembered on this device.
@@ -97,6 +109,16 @@ export function Home({
   const codeLanguage: CodeLanguage = language;
   const selectedExample = exampleForSource(code);
   const selected = selectedExample && sourceOf(selectedExample, codeLanguage) === code ? selectedExample.id : undefined;
+
+  // Switching language loads that language's program; with the student's own code in the editor, it
+  // asks first (owner, 2026-12-07: pasting Java and then choosing Java must not lose the code).
+  const [pendingLanguage, setPendingLanguage] = useState<Language | null>(null);
+  const ownCode = code.trim() !== '' && !exampleForSource(code);
+  const chooseLanguage = (next: Language) => {
+    if (next === language) return;
+    if (ownCode) setPendingLanguage(next);
+    else onLanguageChange(next, 'program');
+  };
 
   const isEmpty = code.trim() === '';
   // All languages in the list have an exact trace. (Kept for languages added later.)
@@ -135,7 +157,7 @@ export function Home({
         </section>
 
         <div className="home-grid">
-          <section className={`editor-card editor-card--${panel.mode}`} aria-labelledby="your-code-label">
+          <section className={`editor-card editor-card--${panel.mode}`} aria-labelledby="your-code-label" data-editor-card>
             <div className="editor-card__head">
               <h2 id="your-code-label" className="editor-card__label">
                 Your code
@@ -143,7 +165,7 @@ export function Home({
               <label className="editor-card__lang">
                 <span>Language</span>
                 <span className="select-wrap">
-                  <select value={language} onChange={(e) => onLanguageChange(e.target.value as Language)}>
+                  <select value={language} onChange={(e) => chooseLanguage(e.target.value as Language)}>
                     {LANGUAGES.map((l) => (
                       <option key={l.value} value={l.value}>
                         {l.label}
@@ -163,7 +185,10 @@ export function Home({
               ariaLabel="Your code"
               ariaDescribedBy={helper || error ? 'editor-message' : undefined}
               onRun={onRun && !disabled ? onRun : undefined}
-              resetTo={sourceOf(DEFAULT_EXAMPLE, codeLanguage)}
+              resetTo={DEFAULT_PROGRAMS[codeLanguage]}
+              onReset={onReset}
+              onLanguageRestore={(l) => onLanguageChange(l, 'keep')}
+              onOpenFile={onOpenFile ? (text, l) => onOpenFile(text, l) : undefined}
             >
               <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" />
             </CodeEditor>
@@ -226,6 +251,22 @@ export function Home({
               {onRun && <RunButton running={runView?.state === 'running'} disabled={disabled} onRun={onRun} onStop={() => onStopRun?.()} />}
             </div>
           </section>
+
+          <EditorDialog
+            open={pendingLanguage !== null}
+            title={REPLACE_TITLE}
+            text={pendingLanguage ? `Your code stays if you keep it; the language becomes ${LANGUAGES.find((l) => l.value === pendingLanguage)?.label}.` : undefined}
+            confirmLabel="Replace"
+            cancelLabel="Keep my code"
+            onConfirm={() => {
+              if (pendingLanguage) onLanguageChange(pendingLanguage, 'program');
+              setPendingLanguage(null);
+            }}
+            onCancel={() => {
+              if (pendingLanguage) onLanguageChange(pendingLanguage, 'keep');
+              setPendingLanguage(null);
+            }}
+          />
 
           <aside className="features" aria-labelledby="features-title">
             <h2 id="features-title" className="features__title">

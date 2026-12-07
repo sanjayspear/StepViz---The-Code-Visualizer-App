@@ -10,7 +10,9 @@ import { indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import type { CodeLanguage } from '../../examples';
 import { codeHighlighter, highlightLines, languageSupport, type Token } from '../../code/highlight';
 import { Minimap } from '../../code/Minimap';
-import { CodeThemeIcon, CopyCodeIcon, ResetCodeIcon } from '../../components/PanelIcons';
+import { CodeThemeIcon, CopyCodeIcon, OpenFileIcon, ResetCodeIcon, SaveFileIcon } from '../../components/PanelIcons';
+import { EditorDialog } from '../../components/EditorDialog';
+import { MAX_OPEN_BYTES, copyText, languageFromFileName, pickFile, saveText } from '../../code/files';
 
 const languageFor = languageSupport;
 
@@ -37,10 +39,28 @@ interface Props {
    * question's starter). Without it there is no Reset icon.
    */
   resetTo?: string;
+  /** After Reset put the code back: clear what belonged to the old code (output, results). */
+  onReset?: () => void;
+  /** Undo after a reset brings back the language from before it too (Home's language select). */
+  onLanguageRestore?: (language: CodeLanguage) => void;
+  /**
+   * Open a file: the text and the language its extension names (null: unknown, keep the current
+   * one). Without it there is no Open icon.
+   */
+  onOpenFile?: (text: string, language: CodeLanguage | null, name: string) => void;
 }
+
+type Toast = { kind: 'reset' } | { kind: 'message'; text: string; ms: number };
 
 const COPIED_MS = 2000;
 const UNDO_MS = 5000;
+const SAVED_MS = 2000;
+const PROBLEM_MS = 5000;
+export const SAVE_FAILED = "Couldn't save the file. Try again.";
+export const OPEN_FAILED = "Couldn't open the file. Try again.";
+export const OPEN_TOO_BIG = 'This file is too big to open (more than 1 MB).';
+export const REPLACE_TITLE = 'Replace your code with the default program?';
+export const REPLACE_FILE_TITLE = 'Replace your code?';
 
 /** Characters of indent at the start of a line (a tab counts as 4). */
 const indentOf = (text: string) => [.../^[ \t]*/.exec(text)![0]].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0);
@@ -134,7 +154,7 @@ const theme = EditorView.theme(
   { dark: true },
 );
 
-export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python', children, readOnly = false, wrap = false, corner = true, className = '', onRun, resetTo }: Props) {
+export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python', children, readOnly = false, wrap = false, corner = true, className = '', onRun, resetTo, onReset, onLanguageRestore, onOpenFile }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   // For the minimap: the editor's scroller, its colored lines and the cursor's line.
@@ -159,6 +179,8 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
   // call onChange (which would clear the input box, e.g. while a share link fills in Home).
   const settingValue = useRef(false);
   const dismissUndoRef = useRef<() => void>(() => {});
+  // The code as last loaded, reset, opened or saved: different from it = unsaved edits.
+  const baseline = useRef(value);
 
   useEffect(() => {
     const contentAttrs: Record<string, string> = { 'aria-label': ariaLabel };
@@ -237,37 +259,54 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
       } finally {
         settingValue.current = false;
       }
+      baseline.current = value;
     }
   }, [value]);
 
-  // Copy: the check and "Copied!" for 2 seconds. Reset: a "Code reset. Undo" toast for 5 seconds.
+  // Copy: the check and "Copied ✓" for 2 seconds. Reset: a "Code reset. Undo" toast for 5 seconds;
+  // Save: "Saved ✓" for 2 seconds; problems for 5 seconds. One toast at a time.
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const [undoShown, setUndoShown] = useState(false);
-  // The code and cursor from before the reset, for Undo.
-  const beforeReset = useRef<{ code: string; anchor: number; head: number } | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [confirm, setConfirm] = useState<'reset' | 'open' | null>(null);
+  // The code, cursor and language from before the reset, for Undo.
+  const beforeReset = useRef<{ code: string; anchor: number; head: number; baseline: string; language: CodeLanguage } | null>(null);
   const [announce, setAnnounce] = useState('');
   const copyTimer = useRef<number | undefined>(undefined);
-  const undoTimer = useRef<number | undefined>(undefined);
+  const toastTimer = useRef<number | undefined>(undefined);
+  // The toast sits at the bottom centre of the editor's card ([data-editor-card]), outside the frame.
+  const [toastHost, setToastHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setToastHost(wrapRef.current?.closest<HTMLElement>('[data-editor-card]') ?? document.body), []);
   useEffect(
     () => () => {
       window.clearTimeout(copyTimer.current);
-      window.clearTimeout(undoTimer.current);
+      window.clearTimeout(toastTimer.current);
     },
     [],
   );
 
+  const showToast = (t: Toast, ms: number) => {
+    window.clearTimeout(toastTimer.current);
+    setToast(t);
+    toastTimer.current = window.setTimeout(() => setToast(null), ms);
+  };
+  const dismissResetToast = () => {
+    setToast((t) => {
+      if (t?.kind !== 'reset') return t;
+      window.clearTimeout(toastTimer.current);
+      return null;
+    });
+  };
+  dismissUndoRef.current = dismissResetToast;
+
+  const currentCode = () => view.current?.state.doc.toString() ?? value;
+
   const copy = async () => {
-    const v = view.current;
-    if (!v) return;
-    const text = v.state.doc.toString();
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch {
-      // Clipboard blocked (or not offered): select the code so Ctrl+C copies it.
-      v.dispatch({ selection: { anchor: 0, head: text.length } });
-      v.focus();
+    const ok = await copyText(currentCode());
+    if (!ok) {
+      // No clipboard at all: select the code so Ctrl+C copies it.
+      const v = view.current;
+      v?.dispatch({ selection: { anchor: 0, head: v.state.doc.length } });
+      v?.focus();
     }
     setCopyState(ok ? 'copied' : 'failed');
     setAnnounce(ok ? 'Code copied.' : 'The code is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
@@ -275,45 +314,107 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
     copyTimer.current = window.setTimeout(() => setCopyState('idle'), ok ? COPIED_MS : COPIED_MS * 2);
   };
 
-  // A change like typing (onChange runs, and Ctrl+Z can undo it too).
+  // Reset: asks first when the code is not the default; a change like typing (onChange runs).
+  const askReset = () => {
+    if (resetTo === undefined) return;
+    if (currentCode() === resetTo) {
+      onReset?.();
+      setAnnounce('The code is already the default program.');
+      return;
+    }
+    setConfirm('reset');
+  };
+
   const reset = () => {
     const v = view.current;
     if (!v || resetTo === undefined) return;
     const current = v.state.doc.toString();
-    if (current === resetTo) {
-      setAnnounce('The code is already the starter code.');
-      return;
-    }
     const sel = v.state.selection.main;
-    beforeReset.current = { code: current, anchor: sel.anchor, head: sel.head };
+    beforeReset.current = { code: current, anchor: sel.anchor, head: sel.head, baseline: baseline.current, language };
     v.dispatch({ changes: { from: 0, to: current.length, insert: resetTo }, selection: { anchor: 0 }, scrollIntoView: true, userEvent: 'input.reset' });
-    setUndoShown(true);
-    window.clearTimeout(undoTimer.current);
-    undoTimer.current = window.setTimeout(dismissUndo, UNDO_MS);
+    baseline.current = resetTo;
+    onReset?.();
+    showToast({ kind: 'reset' }, UNDO_MS);
   };
 
-  function dismissUndo() {
-    window.clearTimeout(undoTimer.current);
-    setUndoShown(false);
-  }
-  dismissUndoRef.current = dismissUndo;
-
-  // Puts back exactly the code (and cursor) from before the reset. The language is never changed by
-  // a reset, so it is already the one from before.
+  // Puts back exactly the code, cursor and language from before the reset.
   const undoReset = () => {
     const v = view.current;
     const before = beforeReset.current;
-    dismissUndo();
+    window.clearTimeout(toastTimer.current);
+    setToast(null);
     if (!v || !before) return;
+    if (before.language !== language) onLanguageRestore?.(before.language);
     v.dispatch({
       changes: { from: 0, to: v.state.doc.length, insert: before.code },
       selection: { anchor: Math.min(before.anchor, before.code.length), head: Math.min(before.head, before.code.length) },
       scrollIntoView: true,
       userEvent: 'input.undo-reset',
     });
+    baseline.current = before.baseline;
     beforeReset.current = null;
     v.focus();
     setAnnounce('Your code is back.');
+  };
+
+  const canSave = corner && !readOnly;
+  const save = async () => {
+    const text = currentCode();
+    try {
+      const result = await saveText(text, language);
+      if (result === 'cancelled') return;
+      baseline.current = text;
+      showToast({ kind: 'message', text: 'Saved ✓', ms: SAVED_MS }, SAVED_MS);
+    } catch {
+      showToast({ kind: 'message', text: SAVE_FAILED, ms: PROBLEM_MS }, PROBLEM_MS);
+    }
+  };
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  // Ctrl+S / Cmd+S anywhere on the page saves the code, instead of the browser saving the page.
+  useEffect(() => {
+    if (!canSave) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (document.querySelector('dialog[open]')) return;
+        void saveRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canSave]);
+
+  const askOpen = () => {
+    if (currentCode() !== baseline.current) setConfirm('open');
+    else void open();
+  };
+
+  const open = async () => {
+    let file: File | null;
+    try {
+      file = await pickFile();
+    } catch {
+      showToast({ kind: 'message', text: OPEN_FAILED, ms: PROBLEM_MS }, PROBLEM_MS);
+      return;
+    }
+    if (!file) return;
+    if (file.size > MAX_OPEN_BYTES) {
+      showToast({ kind: 'message', text: OPEN_TOO_BIG, ms: PROBLEM_MS }, PROBLEM_MS);
+      return;
+    }
+    let text: string;
+    try {
+      text = (await file.text()).replace(/\r\n?/g, '\n');
+    } catch {
+      showToast({ kind: 'message', text: OPEN_FAILED, ms: PROBLEM_MS }, PROBLEM_MS);
+      return;
+    }
+    dismissResetToast();
+    const lang = languageFromFileName(file.name);
+    onOpenFile?.(text, lang, file.name);
+    setAnnounce(`Opened ${file.name}.`);
   };
 
   return (
@@ -328,8 +429,10 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
       {/* The editor's own toolbar row, under the code: nothing is drawn over the code text. */}
       {corner && (
         <div className="code-editor__toolbar" role="toolbar" aria-label={`${ariaLabel}: tools`}>
+          {!readOnly && onOpenFile && <OpenFileIcon onOpen={askOpen} className="panel-icon--on-code" />}
+          {canSave && <SaveFileIcon onSave={() => void save()} className="panel-icon--on-code" />}
           {!readOnly && <CopyCodeIcon state={copyState} onCopy={() => void copy()} className="panel-icon--on-code" />}
-          {!readOnly && resetTo !== undefined && <ResetCodeIcon onReset={reset} className="panel-icon--on-code" />}
+          {!readOnly && resetTo !== undefined && <ResetCodeIcon onReset={askReset} className="panel-icon--on-code" />}
           <CodeThemeIcon className="panel-icon--on-code" />
           {children}
         </div>
@@ -337,21 +440,41 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
       <span className="visually-hidden" role="status">
         {announce}
       </span>
-      {/* "Code reset. Undo": a toast at the bottom of the window, outside the editor, so the editor's
-          size and border never change. The live region is always there, so the message is announced. */}
-      {createPortal(
-        <div className="editor-toast-region" role="status" aria-live="polite">
-          {undoShown && (
-            <div className="editor-toast" data-testid="reset-toast">
-              <span>Code reset.</span>
-              <button type="button" className="editor-toast__action" onClick={undoReset}>
-                Undo
-              </button>
-            </div>
-          )}
-        </div>,
-        document.body,
-      )}
+      {/* The toast: at the bottom centre of the editor's card, outside the editor's frame, laid over
+          the card so nothing moves. The live region is always there, so each message is announced. */}
+      {toastHost &&
+        createPortal(
+          <div className={`editor-toast-region${toastHost === document.body ? ' editor-toast-region--page' : ''}`} role="status" aria-live="polite">
+            {toast && (
+              <div className="editor-toast" data-testid="editor-toast">
+                {toast.kind === 'reset' ? (
+                  <>
+                    <span>Code reset.</span>
+                    <button type="button" className="editor-toast__action" onClick={undoReset}>
+                      Undo
+                    </button>
+                  </>
+                ) : (
+                  <span>{toast.text}</span>
+                )}
+              </div>
+            )}
+          </div>,
+          toastHost,
+        )}
+      <EditorDialog
+        open={confirm !== null}
+        title={confirm === 'open' ? REPLACE_FILE_TITLE : REPLACE_TITLE}
+        text={confirm === 'open' ? 'The file you open takes the place of the code in the editor.' : undefined}
+        confirmLabel={confirm === 'open' ? 'Choose a file' : 'Replace'}
+        onConfirm={() => {
+          const which = confirm;
+          setConfirm(null);
+          if (which === 'reset') reset();
+          else if (which === 'open') void open();
+        }}
+        onCancel={() => setConfirm(null)}
+      />
     </div>
   );
 }

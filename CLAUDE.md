@@ -135,7 +135,8 @@ Playwright tests. Static build for GitHub Pages.
   kept. Code panel about 55% / list 45% at desktop width. Phone: Skip to next pass
   under the list. Uncompared bars use #A5A0E8 (from the screenshot).
 - JavaScript: switching language swaps an unchanged example for the same example in
-  the other language; the student's own code is left alone. Loops report their header
+  the other language; the student's own code is left alone (since CR1, 2026-12-07: after
+  asking "Replace your code with the default program?", Keep my code / Replace). Loops report their header
   line at the start of each round, and the last body line is recorded before the
   loop's update runs (so `i` shows that round's value).
 - Paused AI (branch `wip/ai-explanations`): free, open model in the browser (WebLLM,
@@ -1506,20 +1507,38 @@ Playwright tests. Static build for GitHub Pages.
   localhost on load (on the https site Chrome may ask about local network access). Automation
   (navigator.webdriver) sees the popup only with window.__stepvizOllamaPromptTest = true, so the other tests
   are unaffected. Tests: tests/ollama-prompt-app.spec.ts.
-- Copy and Reset in the editor (CR1, owner 2026-12-07; revised the same day): the editor's icons
-  (Copy, Reset, light / dark, full screen) are in a toolbar row under the code, inside the editor's
-  frame, right-aligned, never over code text (role=toolbar "Your code: tools"). Drawn at 32 px (the
-  owner's 28-32 px) with a 44 px hit area from ::before (the spec's touch minimum; acceptance item 14
-  measures that hit area), full opacity in --color-code-muted, hover / focus brighter with a
-  background. No Save icon (pasted code is never stored). On Home and Practice editors, not the
-  read-only worked answer (its own top bar is unchanged). Copy: navigator.clipboard.writeText, then
-  a check and "Copied!" for 2 s; if blocked, the code is selected ("Code selected: press Ctrl+C
-  (Cmd+C) to copy"). Reset (CodeEditor resetTo): Home = Factorial in the chosen language, Practice =
-  the question's starter; no confirm dialog. Instead a toast "Code reset. Undo" at the bottom centre
-  of the window (portal to body, fixed, so the layout never moves; dark pill, 13 px, Undo an underlined
-  text button), in an always-present role=status aria-live=polite region; it goes after 5 s, on any
-  edit, or on Undo, which puts back the exact code and cursor from before (a reset never changes the
-  language). Tests: tests/editor-copy-reset-app.spec.ts.
+- Editor toolbar: Open, Save, Copy, Reset (CR1, owner 2026-12-07, three briefs the same day): one
+  toolbar row under the code, inside the editor's frame, right-aligned, never over code text
+  (role=toolbar "Your code: tools"): Open (folder), Save (floppy), Copy, Reset, light / dark, full
+  screen. Drawn at 32 px (the owner's 28-32 px) with a 44 px hit area from ::before (the spec's touch
+  minimum; acceptance item 14 measures the hit area), full opacity in --color-code-muted, brighter
+  with a background on hover / focus. Home has all six; Practice has no Open (its language follows
+  the question); the read-only worked answer has none of the four. Files: src/code/files.ts.
+  Copy: navigator.clipboard.writeText, else document.execCommand('copy'); "Copied ✓" for 2 s; when
+  both fail the code is selected. The Run Output panel has a Copy button beside Clear ("Copied ✓").
+  Reset: Home = DEFAULT_PROGRAMS[language] (src/examples: Factorial per language), Practice = the
+  starter; when the code differs, a confirm dialog "Replace your code with the default program?"
+  (Cancel / Replace; src/components/EditorDialog.tsx, native modal <dialog>, acts on the click, Escape
+  = cancel); it clears the Output panel, messages and input (Practice: the test results). Then a toast
+  "Code reset. Undo" at the bottom centre of the editor card ([data-editor-card], laid over the card,
+  outside the editor frame, so nothing moves; dark pill #1F1F33, 13 px, Undo an underlined text
+  button), role=status aria-live=polite; it goes after 5 s, on any edit, or on Undo, which restores
+  the exact code, cursor and language from before. Save: window.showSaveFilePicker (any folder,
+  suggested program.py / .js / .ts / .java / .cpp / .c), UTF-8; without it a Blob download with the
+  same name; AbortError = nothing; other errors: toast "Couldn't save the file. Try again."; success:
+  toast "Saved ✓" for 2 s; Ctrl/Cmd+S anywhere on the page saves (preventDefault). Saving is the
+  student's own action: StepViz still stores no code. Open: showOpenFilePicker, else a hidden <input
+  type="file">; the extension picks the language (.py .js .mjs .cjs .ts .mts .java .cpp .cc .cxx .hpp
+  .c .h; .txt keeps the current one); files over 1 MB are refused ("This file is too big to open
+  (more than 1 MB)."); with unsaved edits (code differs from what was last loaded, reset, opened or
+  saved) it asks "Replace your code?" first (Cancel / Choose a file). Load and language (replaces
+  "the student's own code is left alone"): every load and refresh shows Python's default program
+  (share links still fill in their code). Switching language: an unchanged example becomes the same
+  example in the new language (Factorial = the default program); the student's own code asks
+  "Replace your code with the default program?" with Keep my code / Replace (owner's choice: pasting
+  Java and then choosing Java must not lose the code); Keep or Escape only switches the language.
+  Tests: tests/editor-copy-reset-app.spec.ts (the browser's file dialogs stood in for by functions
+  with the same API; the download fallback and the file input are real).
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

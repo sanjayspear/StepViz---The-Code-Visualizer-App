@@ -310,3 +310,16 @@ export function exampleForSource(source: string): Example | undefined {
 export function titleForSource(source: string): string {
   return exampleForSource(source)?.title ?? 'Your code';
 }
+
+/**
+ * The starter program for each language (owner, 2026-12-07): what Home shows on load and after
+ * Reset, and what switching language loads. It is Factorial, the spec's sample, in that language.
+ */
+export const DEFAULT_PROGRAMS: Record<CodeLanguage, string> = {
+  python: sourceOf(DEFAULT_EXAMPLE, 'python'),
+  javascript: sourceOf(DEFAULT_EXAMPLE, 'javascript'),
+  typescript: sourceOf(DEFAULT_EXAMPLE, 'typescript'),
+  java: sourceOf(DEFAULT_EXAMPLE, 'java'),
+  cpp: sourceOf(DEFAULT_EXAMPLE, 'cpp'),
+  c: sourceOf(DEFAULT_EXAMPLE, 'c'),
+};

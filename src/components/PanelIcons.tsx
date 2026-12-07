@@ -122,11 +122,11 @@ function ResetGlyph() {
 
 /**
  * Copy the editor's code (owner, 2026-12-07). After a copy the icon is a check and the tooltip says
- * "Copied!" for 2 seconds; if the browser blocks the clipboard, the parent selects the code instead
+ * "Copied ✓" for 2 seconds; if the browser blocks the clipboard, the parent selects the code instead
  * and the tooltip says how to copy it.
  */
 export function CopyCodeIcon({ state, onCopy, className = '', tip = 'above' }: Props & { state: 'idle' | 'copied' | 'failed'; onCopy: () => void }) {
-  const text = state === 'copied' ? 'Copied!' : state === 'failed' ? 'Code selected: press Ctrl+C (Cmd+C) to copy' : 'Copy code';
+  const text = state === 'copied' ? 'Copied ✓' : state === 'failed' ? 'Code selected: press Ctrl+C (Cmd+C) to copy' : 'Copy code';
   return (
     <button
       type="button"
@@ -150,6 +150,47 @@ export function ResetCodeIcon({ onReset, className = '', tip = 'above' }: Props 
       <ResetGlyph />
       <span className="panel-icon__tip" aria-hidden="true">
         Reset code
+      </span>
+    </button>
+  );
+}
+
+function FolderGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" stroke="currentColor" strokeWidth="2" fill="none" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function FloppyGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M5 3.5h11l3.5 3.5v11.5a2 2 0 0 1-2 2h-12.5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z" stroke="currentColor" strokeWidth="2" fill="none" strokeLinejoin="round" />
+      <path d="M8 3.5v4.5h7V3.5M7.5 20.5v-6h9v6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Open a code file from this device (owner, 2026-12-07). */
+export function OpenFileIcon({ onOpen, className = '', tip = 'above' }: Props & { onOpen: () => void }) {
+  return (
+    <button type="button" className={`panel-icon panel-icon--tip-${tip} ${className}`} aria-label="Open a file" data-testid="open-file" onClick={onOpen}>
+      <FolderGlyph />
+      <span className="panel-icon__tip" aria-hidden="true">
+        Open a file
+      </span>
+    </button>
+  );
+}
+
+/** Save the code to a file the student picks (owner, 2026-12-07). */
+export function SaveFileIcon({ onSave, className = '', tip = 'above' }: Props & { onSave: () => void }) {
+  return (
+    <button type="button" className={`panel-icon panel-icon--tip-${tip} ${className}`} aria-label="Save to a file" data-testid="save-file" onClick={onSave}>
+      <FloppyGlyph />
+      <span className="panel-icon__tip" aria-hidden="true">
+        Save to a file (Ctrl+S)
       </span>
     </button>
   );
