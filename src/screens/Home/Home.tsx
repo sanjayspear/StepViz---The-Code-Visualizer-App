@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { Icon, type IconName } from '../../components/Icon';
 import { SiteHeader, takeExamplesRequest } from '../../components/SiteHeader';
-import { EXAMPLES, exampleForSource, sourceOf, type CodeLanguage } from '../../examples';
+import { DEFAULT_EXAMPLE, EXAMPLES, exampleForSource, sourceOf, type CodeLanguage } from '../../examples';
 import { CodeEditor } from './CodeEditor';
 import { RunButton } from '../../components/RunButton';
 import { RunOutput } from '../../components/RunOutput';
@@ -163,6 +163,7 @@ export function Home({
               ariaLabel="Your code"
               ariaDescribedBy={helper || error ? 'editor-message' : undefined}
               onRun={onRun && !disabled ? onRun : undefined}
+              resetTo={sourceOf(DEFAULT_EXAMPLE, codeLanguage)}
             >
               <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" />
             </CodeEditor>

@@ -577,7 +577,7 @@ function QuestionPage({
               <h2 className="practice-work__title">Your code</h2>
               <MinimizeIcon min={panel.mode === 'min'} onToggle={panel.toggleMin} />
             </div>
-            <CodeEditor value={code} onChange={changeCode} language={language} ariaLabel={`Your answer to Q${q.id}`}>
+            <CodeEditor value={code} onChange={changeCode} language={language} ariaLabel={`Your answer to Q${q.id}`} resetTo={content.starter}>
               <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" />
             </CodeEditor>
             <div className="practice-actions">

@@ -4,12 +4,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Compartment, EditorState, Prec, RangeSetBuilder, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, keymap, drawSelection, lineNumbers, highlightActiveLineGutter, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab, undo } from '@codemirror/commands';
 import { indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import type { CodeLanguage } from '../../examples';
 import { codeHighlighter, highlightLines, languageSupport, type Token } from '../../code/highlight';
 import { Minimap } from '../../code/Minimap';
-import { CodeThemeIcon } from '../../components/PanelIcons';
+import { CodeThemeIcon, CopyCodeIcon, ResetCodeIcon } from '../../components/PanelIcons';
 
 const languageFor = languageSupport;
 
@@ -31,7 +31,15 @@ interface Props {
   className?: string;
   /** Ctrl+Enter (Cmd+Enter on a Mac) inside the editor: Run (src/runner/execute.ts). */
   onRun?: () => void;
+  /**
+   * The code Reset puts back (Home: the Factorial example in the chosen language; Practice: the
+   * question's starter). Without it there is no Reset icon.
+   */
+  resetTo?: string;
 }
+
+const COPIED_MS = 2000;
+const UNDO_MS = 8000;
 
 /** Characters of indent at the start of a line (a tab counts as 4). */
 const indentOf = (text: string) => [.../^[ \t]*/.exec(text)![0]].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0);
@@ -125,7 +133,7 @@ const theme = EditorView.theme(
   { dark: true },
 );
 
-export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python', children, readOnly = false, wrap = false, corner = true, className = '', onRun }: Props) {
+export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, language = 'python', children, readOnly = false, wrap = false, corner = true, className = '', onRun, resetTo }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   // For the minimap: the editor's scroller, its colored lines and the cursor's line.
@@ -228,16 +236,88 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
     }
   }, [value]);
 
+  // Copy: the check and "Copied!" for 2 seconds. Reset: an Undo note for a few seconds.
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [undoShown, setUndoShown] = useState(false);
+  const [announce, setAnnounce] = useState('');
+  const copyTimer = useRef<number | undefined>(undefined);
+  const undoTimer = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      window.clearTimeout(copyTimer.current);
+      window.clearTimeout(undoTimer.current);
+    },
+    [],
+  );
+
+  const copy = async () => {
+    const v = view.current;
+    if (!v) return;
+    const text = v.state.doc.toString();
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      // Clipboard blocked (or not offered): select the code so Ctrl+C copies it.
+      v.dispatch({ selection: { anchor: 0, head: text.length } });
+      v.focus();
+    }
+    setCopyState(ok ? 'copied' : 'failed');
+    setAnnounce(ok ? 'Code copied.' : 'The code is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.');
+    window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopyState('idle'), ok ? COPIED_MS : COPIED_MS * 2);
+  };
+
+  // A change like typing (onChange runs, and Ctrl+Z can undo it too).
+  const reset = () => {
+    const v = view.current;
+    if (!v || resetTo === undefined) return;
+    const current = v.state.doc.toString();
+    if (current === resetTo) {
+      setAnnounce('The code is already the starter code.');
+      return;
+    }
+    v.dispatch({ changes: { from: 0, to: current.length, insert: resetTo }, selection: { anchor: 0 }, scrollIntoView: true, userEvent: 'input.reset' });
+    setUndoShown(true);
+    setAnnounce('Code reset. Press Undo to get your code back.');
+    window.clearTimeout(undoTimer.current);
+    undoTimer.current = window.setTimeout(() => setUndoShown(false), UNDO_MS);
+  };
+
+  const undoReset = () => {
+    const v = view.current;
+    window.clearTimeout(undoTimer.current);
+    setUndoShown(false);
+    if (!v) return;
+    undo(v);
+    v.focus();
+    setAnnounce('Your code is back.');
+  };
+
   return (
     <div ref={wrapRef} className={`code-editor code-area${mapShown ? ' code-editor--minimap' : ''}${className ? ` ${className}` : ''}`}>
       <div ref={host} className="code-editor__cm" />
       <Minimap scroller={scroller} area={wrapRef.current} lines={mapLines} markLine={cursorLine} onShowChange={setMapShown} />
       {corner && (
         <div className="code-editor__corner">
+          {!readOnly && <CopyCodeIcon state={copyState} onCopy={() => void copy()} className="panel-icon--on-code" />}
+          {!readOnly && resetTo !== undefined && <ResetCodeIcon onReset={reset} className="panel-icon--on-code" />}
           <CodeThemeIcon className="panel-icon--on-code" />
           {children}
         </div>
       )}
+      {undoShown && (
+        <div className="code-editor__undo">
+          <span>Code reset.</span>
+          <button type="button" onClick={undoReset}>
+            Undo
+          </button>
+        </div>
+      )}
+      <span className="visually-hidden" role="status">
+        {announce}
+      </span>
     </div>
   );
 }

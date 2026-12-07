@@ -1506,6 +1506,14 @@ Playwright tests. Static build for GitHub Pages.
   localhost on load (on the https site Chrome may ask about local network access). Automation
   (navigator.webdriver) sees the popup only with window.__stepvizOllamaPromptTest = true, so the other tests
   are unaffected. Tests: tests/ollama-prompt-app.spec.ts.
+- Copy and Reset in the editor (CR1, owner 2026-12-07): two icons in the editor's bottom-right corner
+  before the light / dark and full-screen icons (src/components/PanelIcons.tsx CopyCodeIcon /
+  ResetCodeIcon, 44 x 44, aria-labels and tooltips "Copy code" / "Reset code"), on Home and Practice
+  editors (not the read-only worked answer). Copy: navigator.clipboard.writeText, then a check and
+  "Copied!" for 2 s; if the clipboard is blocked the code is selected ("Code selected: press Ctrl+C
+  (Cmd+C) to copy"). Reset (CodeEditor resetTo): Home = Factorial in the chosen language, Practice =
+  the question's starter; no confirm dialog, a "Code reset. Undo" note for 8 s instead (Ctrl+Z works
+  too). Announced in a status region. Tests: tests/editor-copy-reset-app.spec.ts.
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

@@ -66,3 +66,12 @@
 .panel-icon:focus-visible .panel-icon__tip {
   opacity: 1;
 }
+
+/* Copy: "Copied!" (or how to copy) stays visible for 2 seconds after a click. */
+.panel-icon.panel-icon--tip-show {
+  opacity: 1;
+}
+
+.panel-icon--tip-show .panel-icon__tip {
+  opacity: 1;
+}

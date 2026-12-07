@@ -93,3 +93,64 @@ export function CodeThemeIcon({ className = '', tip = 'above' }: Props) {
     </button>
   );
 }
+
+function CopyGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="8.5" y="8.5" width="11" height="12" rx="2" stroke="currentColor" strokeWidth="2" fill="none" />
+      <path d="M15.5 5.5V5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CheckGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M5 12.5 10 17.5 19 7" stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ResetGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path d="M4 3.5v4.5h4.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * Copy the editor's code (owner, 2026-12-07). After a copy the icon is a check and the tooltip says
+ * "Copied!" for 2 seconds; if the browser blocks the clipboard, the parent selects the code instead
+ * and the tooltip says how to copy it.
+ */
+export function CopyCodeIcon({ state, onCopy, className = '', tip = 'above' }: Props & { state: 'idle' | 'copied' | 'failed'; onCopy: () => void }) {
+  const text = state === 'copied' ? 'Copied!' : state === 'failed' ? 'Code selected: press Ctrl+C (Cmd+C) to copy' : 'Copy code';
+  return (
+    <button
+      type="button"
+      className={`panel-icon panel-icon--tip-${tip}${state !== 'idle' ? ' panel-icon--tip-show' : ''} ${className}`}
+      aria-label="Copy code"
+      data-testid="copy-code"
+      onClick={onCopy}
+    >
+      {state === 'copied' ? <CheckGlyph /> : <CopyGlyph />}
+      <span className="panel-icon__tip" aria-hidden="true">
+        {text}
+      </span>
+    </button>
+  );
+}
+
+/** Put the starter code back (owner, 2026-12-07); the editor then offers Undo for a few seconds. */
+export function ResetCodeIcon({ onReset, className = '', tip = 'above' }: Props & { onReset: () => void }) {
+  return (
+    <button type="button" className={`panel-icon panel-icon--tip-${tip} ${className}`} aria-label="Reset code" data-testid="reset-code" onClick={onReset}>
+      <ResetGlyph />
+      <span className="panel-icon__tip" aria-hidden="true">
+        Reset code
+      </span>
+    </button>
+  );
+}

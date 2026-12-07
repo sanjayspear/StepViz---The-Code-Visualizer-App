@@ -207,3 +207,42 @@
 .code-editor--answer.code-area::after {
   display: none;
 }
+
+/* After Reset code: a small "Code reset. Undo" note above the corner icons, for a few seconds. */
+.code-editor__undo {
+  position: absolute;
+  right: 6px;
+  bottom: 56px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 12px;
+  border-radius: 8px;
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-family: var(--font-body);
+  font-size: 13px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+
+.code-editor--minimap .code-editor__undo {
+  right: 78px;
+}
+
+.code-editor__undo button {
+  min-height: var(--button-min-height);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.code-editor__undo button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
