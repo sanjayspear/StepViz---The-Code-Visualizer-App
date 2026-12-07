@@ -1,32 +1,39 @@
-// "Ask about this" (owner, 2026-12-06, revised: "answer ANY question"), under the explanation card.
+// <AskAI />: "Ask about this" (owner, 2026-12-06, revised: "answer ANY question"; shared by Home, the step view and
+// Practice since 2026-12-07). In the step view it sits under the explanation card and knows the run (trace);
+// on Home and Practice it sits beside the editor and knows the code as it is when a question is sent, the latest
+// output or error, and (Practice) the question. Without a trace, questions about lines and values go to the AI.
 //  - About the program (a line, a step, a variable, the output, "my code"): the built-in answer from the trace at
 //    once; with Ollama an AI answer may replace it only after it passes the check against the run.
 //  - A concept lookup ("what is a closure?"): the built-in glossary at once; with Ollama, the model's answer too.
 //  - Code requests: the model writes a program in the program's language; StepViz runs it to check it.
 //  - Anything else: the model, with the program as background. These answers cannot be checked and say so.
 // Only the question, the program and the recent questions and answers go to Ollama on this computer.
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { Trace } from '../../trace/types';
-import { routeQuestion, type AskMode, type Intent } from '../../ask/intent';
-import { builtInAnswer, MODE_QUESTION, type Answer } from '../../ask/answers';
-import { askForCode, convertCode, askWithCheck, cleanGeneral, generalMessages, topicTag, type Background, type Chat, type CheckedKind, type CodeResult, type DryRun } from '../../ask/ai';
-import { CODE_LANG_NAMES, isRunnable, type CodeLang } from '../../ask/codegen';
-import { lineFactsOf } from '../../ask/lineFacts';
-import { namesOf } from '../../ask/programFacts';
-import { conceptById } from '../../ask/glossary';
-import { sentencesIn } from '../../ai/validate';
-import { useAiSettings } from '../../ai/settings';
-import { checkSource } from '../../trace/getTrace';
-import { startRun } from '../../runner/execute';
-import { highlightLines } from '../../code/highlight';
-import { parseMarkdown, plainText, type Inline } from '../../ask/markdown';
-import { colored } from '../../code/Colored';
-import { AiGuide } from './AiGuide';
-import { AiSettingsDialog } from './AiSettings';
-import { AI_PHONE_NOTE, useAi } from './AiPanel';
-import './AskPanel.css';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import type { Trace } from '../trace/types';
+import { routeQuestion, type AskMode, type Intent } from '../ask/intent';
+import { builtInAnswer, MODE_QUESTION, NEED_AI, type Answer, type AskSource } from '../ask/answers';
+import { askForCode, convertCode, askWithCheck, cleanGeneral, generalMessages, topicTag, type Background, type Chat, type CheckedKind, type CodeResult, type DryRun } from '../ask/ai';
+import { CODE_LANG_NAMES, isRunnable, type CodeLang } from '../ask/codegen';
+import { lineFactsOf } from '../ask/lineFacts';
+import { namesOf } from '../ask/programFacts';
+import { conceptById } from '../ask/glossary';
+import { sentencesIn } from '../ai/validate';
+import { useAiSettings } from '../ai/settings';
+import { checkSource } from '../trace/getTrace';
+import { startRun } from '../runner/execute';
+import { highlightLines } from '../code/highlight';
+import { parseMarkdown, plainText, type Inline } from '../ask/markdown';
+import { colored } from '../code/Colored';
+import { AiGuide } from '../screens/Step/AiGuide';
+import { AiSettingsDialog } from '../screens/Step/AiSettings';
+import { AI_PHONE_NOTE, useAi } from '../screens/Step/AiPanel';
+import { clearChat, getChat, setChat, useChat } from '../ask/chatStore';
+import { copyText } from '../code/files';
+import './AskAI.css';
 
 export const ASK_PLACEHOLDER = 'Ask about this line, your code, or anything else, e.g. what is a closure?';
+/** Home and Practice: there is no run, so no line to pick */
+export const ASK_PLACEHOLDER_CODE = 'Ask about your code, or anything else, e.g. what is a closure?';
 export const MAX_CARDS = 10;
 export const BADGE = {
   builtin: 'Built-in answer',
@@ -40,6 +47,11 @@ export const CODE_UNVERIFIED = 'Could not verify, may contain errors';
 export const NEED_LINE_TIP = 'Click a line in the code first';
 export const EXPLAIN_STEP = 'Explain this step';
 export const CODE_WRONG_LANGUAGE = 'May not be in the requested language';
+export const OLLAMA_DOWN = "Ollama isn't running. Start it and try again.";
+export const CODE_UPDATED = 'Code updated: your next question uses the new version.';
+export const NEED_STEPS = 'Press Visualize to see the steps, then ask about one of them.';
+export const EXPLAIN_CODE = 'Explain my code';
+export const WHY_ERROR = 'Why did my code fail?';
 
 type Badge = keyof typeof BADGE;
 
@@ -59,6 +71,8 @@ export interface AskCard extends Answer {
   pending?: boolean;
   /** a glossary entry shown under an AI answer */
   glossary?: boolean;
+  /** Ollama did not answer: a Retry button asks again */
+  retry?: boolean;
 }
 
 export interface AskRequest {
@@ -67,15 +81,35 @@ export interface AskRequest {
   n: number;
 }
 
-interface Props {
+/** The run being viewed (the step view only). */
+export interface AskTrace {
   trace: Trace;
+  /** the step being viewed (0-based) */
   index: number;
+  /** the picked line, or null */
   selected: number | null;
   request: AskRequest | null;
   onPickLine: (line: number) => void;
-  /** "Load into StepViz": leave the step view with this program in the editor */
+}
+
+interface Props {
+  /** which conversation ('main' for Home and the step view, 'practice:<id>' per question) */
+  chatKey: string;
+  /** the code as it is now (read when a question is sent) */
+  code: string;
+  language: Trace['language'];
+  /** the latest output and error message (Home: Run; step view: up to this step; Practice: the tests) */
+  output?: string;
+  error?: string;
+  /** what else the student is looking at (Practice: the question) */
+  context?: string;
+  /** the run, in the step view */
+  run?: AskTrace;
+  /** "Load into StepViz": put this program in the editor */
   onLoadCode?: (code: string, language: Trace['language']) => void;
   phone: boolean;
+  /** 'step': under the explanation (a bottom sheet on phones); 'side': beside the editor, folds away */
+  layout?: 'step' | 'side';
 }
 
 let nextId = 1;
@@ -137,26 +171,59 @@ function useKeyboardInset(on: boolean): number {
 
 const cardText = (c: AskCard) => [c.title, plainText(c.rich ?? c.sentences.join('\n\n'))].filter(Boolean).join(' ');
 
-export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCode, phone }: Props) {
-  const [cards, setCards] = useState<AskCard[]>([]);
+/** Names in code without a run: functions, classes and assigned variables. */
+function namesInCode(code: string): string[] {
+  const out = new Set<string>();
+  for (const m of code.matchAll(/\b(?:function|def|class|struct)\s+([A-Za-z_$][\w$]*)|\b([A-Za-z_$][\w$]*)\s*(?:[-+*/%]?=(?!=)|\()/g)) {
+    const n = m[1] ?? m[2];
+    if (n && n.length > 1 && !/^(if|for|while|switch|return|print|printf|println|catch|elif|else|new|sizeof)$/.test(n)) out.add(n);
+  }
+  return [...out];
+}
+
+export function AskAI({ chatKey, code, language, output = '', error = '', context, run, onLoadCode, phone, layout = 'step' }: Props) {
+  const trace = run?.trace;
+  const index = run?.index ?? 0;
+  const selected = run?.selected ?? null;
+  const request = run?.request ?? null;
+  const onPickLine = run?.onPickLine;
+  const chatState = useChat<AskCard>(chatKey);
+  const cards = chatState.cards;
+  const setCards = (change: (cs: AskCard[]) => AskCard[]) => setChat<AskCard>(chatKey, (c) => ({ ...c, cards: change(c.cards) }));
+  const inputId = useId();
+  const titleId = useId();
+  const needLineId = useId();
+  // Home / Practice: open beside the editor on wide screens, folded on narrow ones (Esc folds it).
+  const [open, setOpen] = useState(() => layout !== 'side' || (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 900px)').matches));
+  const toggleRef = useRef<HTMLButtonElement>(null);
   // older answers are folded to one line; these were opened again (a new answer folds them back)
   const [opened, setOpened] = useState<Set<number>>(new Set());
   const [text, setText] = useState('');
   const [guide, setGuide] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [guideUsed, setGuideUsed] = useState(false);
+  const [settingsUsed, setSettingsUsed] = useState(false);
+  useEffect(() => {
+    if (guide) setGuideUsed(true);
+    if (settingsOpen) setSettingsUsed(true);
+  }, [guide, settingsOpen]);
   const [announce, setAnnounce] = useState('');
   const [sheet, setSheet] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const kb = useKeyboardInset(phone);
-  const lineCount = trace.source.split('\n').length;
-  const names = useMemo(() => namesOf(trace), [trace]);
+  const source = trace ? trace.source : code;
+  const src: AskSource = trace ?? { source: code, language };
+  const lineCount = source.split('\n').length;
+  const names = useMemo(() => (trace ? namesOf(trace) : namesInCode(code)), [trace, code]);
   const ai = useAi();
   const settings = useAiSettings();
   const aiReady = !phone && settings.enabled && ai.status.kind === 'ready';
   const inFlight = useRef<AbortController | null>(null);
-  const cardsRef = useRef(cards);
-  cardsRef.current = cards;
+  const latestCards = () => getChat<AskCard>(chatKey).cards;
+  // the code changed since the last question: the next one sends the new version (says so)
+  const codeUpdated = !trace && cards.length > 0 && chatState.sentCode !== null && chatState.sentCode !== code;
+  const ollamaDown = !phone && settings.enabled && ai.status.kind === 'missing' && ai.status.result.kind === 'not-running';
 
   const openSheet = () => {
     setSheet(true);
@@ -173,8 +240,7 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
   useEffect(() => {
     if (!phone && settings.enabled && ai.status.kind === 'off') void ai.check();
   }, [phone, settings.enabled, ai]);
-  // a new program starts a new conversation
-  useEffect(() => setCards([]), [trace]);
+  // (a new program or changed code keeps the conversation: only Clear empties it)
 
   /** Asking again, picking another line or Clear cancels the answer being written. */
   const cancel = () => {
@@ -195,7 +261,7 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
 
   const say = (card: AskCard) => setAnnounce(`Answer: ${cardText(card)}`);
   const update = (id: number, change: Partial<AskCard>) => {
-    const old = cardsRef.current.find((c) => c.id === id);
+    const old = latestCards().find((c) => c.id === id);
     if (!old) return;
     const next = { ...old, ...change };
     setCards((cs) => cs.map((c) => (c.id === id ? next : c)));
@@ -204,16 +270,21 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
 
   /** The recent questions and answers (newest last), sent as background for general questions. */
   const history = (): Background['history'] =>
-    cardsRef.current
+    latestCards()
       .filter((c) => c.badge && !c.pending)
       .slice(0, 3)
       .reverse()
       .map((c) => ({ question: c.question, answer: c.rich ?? (c.program ? `${c.sentences.join(' ')}\n${c.program.code}` : c.sentences.join(' ')) }));
 
-  const add = (question: string, intent: Intent, opts: { regenerate?: boolean } = {}) => {
-    if (intent.kind === 'empty') return;
+  const add = (question: string, asked: Intent, opts: { regenerate?: boolean } = {}) => {
+    if (asked.kind === 'empty') return;
     cancel();
-    const a = builtInAnswer(intent, trace, index);
+    // Without a run (Home, Practice) there are no lines to pick or steps to check against: questions about the
+    // code go to the AI with the code as it is now; questions about steps need Visualize.
+    const intent: Intent = trace ? asked : asked.kind === 'program' || asked.kind === 'need-line' ? { kind: 'general', topic: 'programming' } : asked;
+    const a: Answer = !trace && asked.kind === 'bad-step' ? { sentences: [NEED_STEPS] } : builtInAnswer(intent, src, index);
+    // Ollama is off or unreachable after the student turned AI on: say so, with Retry, instead of "turn AI on"
+    if (a.setup && ollamaDown && a.sentences[0] === NEED_AI) Object.assign(a, { sentences: [OLLAMA_DOWN], setup: false, retry: true });
     const isProgram = intent.kind === 'program';
     const plain = a.setup || !a.sentences.length || intent.kind === 'need-line' || intent.kind === 'bad-line' || intent.kind === 'bad-step';
     const card: AskCard = { ...a, id: nextId++, question, intent, badge: plain ? null : 'builtin' };
@@ -221,10 +292,11 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
     const model = settings.model;
     const codeModel = ai.codeModel();
     const chat: Chat = (messages, attempt, o) => ai.chat(messages, attempt, controller.signal, { json: o?.json, model: intent.kind === 'code' ? codeModel : model });
-    const bg: Background = { language: trace.language, source: trace.source, history: history() };
+    const bg: Background = { language, source, history: history(), output: output || undefined, error: error || undefined, context, numbered: !trace };
+    setChat<AskCard>(chatKey, (c) => ({ ...c, sentCode: code }));
 
     let job: (() => Promise<Partial<AskCard>>) | null = null;
-    if (aiReady && isProgram && a.facts) {
+    if (aiReady && isProgram && a.facts && trace) {
       const t = intent.target;
       const k: CheckedKind = t.kind === 'line' ? { kind: 'line', mode: t.mode, facts: lineFactsOf(trace, t.line, index) } : { kind: 'program' };
       const what = t.kind === 'line' ? `${t.line}|${t.mode}` : t.kind === 'step' ? String(t.step) : t.kind === 'variable' ? t.name : '';
@@ -251,15 +323,14 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
       };
     } else if (aiReady && intent.kind === 'code') {
       Object.assign(card, { sentences: [], setup: false, badge: 'unchecked' });
-      job = async () => programCard(await askForCode(intent.task, trace.language, bg, chat, dryRun), codeModel);
+      job = async () => programCard(await askForCode(intent.task, language, bg, chat, dryRun), codeModel);
     } else if (aiReady && intent.kind === 'convert') {
       Object.assign(card, { sentences: [], setup: false, badge: 'unchecked' });
-      job = async () => programCard(await convertCode(intent.code, intent.from, trace.language, chat, dryRun), codeModel);
+      job = async () => programCard(await convertCode(intent.code, intent.from, language, chat, dryRun), codeModel);
     }
     if (job) card.pending = true;
     setOpened(new Set());
     setCards((cs) => [card, ...cs].slice(0, MAX_CARDS));
-    cardsRef.current = [card, ...cardsRef.current].slice(0, MAX_CARDS);
     if (!job) {
       say(card);
       return;
@@ -269,21 +340,24 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
       .then((change) => {
         if (!controller.signal.aborted) update(card.id, { ...change, pending: false });
       })
-      .catch(() => {
+      .catch(async () => {
         if (controller.signal.aborted) return;
-        // Ollama did not answer: the built-in answer stays; otherwise say what is missing
-        update(card.id, card.sentences.length || card.title ? { pending: false } : { pending: false, sentences: ['The AI did not answer. Check that Ollama is running, then ask again.'], badge: null });
+        // Ollama did not answer: the built-in answer stays; otherwise say why, with Retry
+        if (card.sentences.length || card.title) return update(card.id, { pending: false });
+        const r = await ai.check().catch(() => null);
+        if (controller.signal.aborted) return;
+        update(card.id, { pending: false, sentences: [r && r.kind === 'connected' ? 'The AI did not answer. Try again.' : OLLAMA_DOWN], badge: null, retry: true });
       })
       .finally(() => {
         if (inFlight.current === controller) inFlight.current = null;
       });
   };
 
-  const ctx = () => ({ selected, lineCount, stepCount: trace.steps.length, names });
+  const ctx = () => ({ selected, lineCount, stepCount: trace ? trace.steps.length : 0, names });
   /** "Convert to Python to visualize": a program in a language StepViz does not run. */
   const convert = (c: AskCard) => {
     if (!c.program) return;
-    add(`Convert the ${CODE_LANG_NAMES[c.program.lang]} program to ${CODE_LANG_NAMES[trace.language]}`, { kind: 'convert', code: c.program.code, from: c.program.lang });
+    add(`Convert the ${CODE_LANG_NAMES[c.program.lang]} program to ${CODE_LANG_NAMES[language]}`, { kind: 'convert', code: c.program.code, from: c.program.lang });
   };
   const ask = (question: string) => add(question, routeQuestion(question, ctx()));
   const askMode = (mode: AskMode) => add(MODE_QUESTION[mode], selected === null ? { kind: 'need-line' } : { kind: 'program', target: { kind: 'line', line: selected, mode } });
@@ -305,70 +379,106 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
     setText('');
   };
 
+  const retry = (c: AskCard) => add(c.question, c.intent, { regenerate: true });
+  const modelLine = aiReady && (
+    <p className="ask-panel__models">
+      AI: {settings.model}
+      {ai.codeModel() !== settings.model ? `, code: ${ai.codeModel()}` : ''} ·{' '}
+      <button type="button" className="ai-link" onClick={() => setSettingsOpen(true)}>
+        AI settings
+      </button>
+    </p>
+  );
+
   const content = (
     <>
-      {!phone && (
+      {!phone && layout === 'step' && (
         <div className="ask-panel__top">
-          <h2 id="ask-title" className="ask-panel__title">
+          <h2 id={titleId} className="ask-panel__title">
             Ask about this
           </h2>
-          {aiReady && (
-            <p className="ask-panel__models">
-              AI: {settings.model}
-              {ai.codeModel() !== settings.model ? `, code: ${ai.codeModel()}` : ''} ·{' '}
-              <button type="button" className="ai-link" onClick={() => setSettingsOpen(true)}>
-                AI settings
-              </button>
-            </p>
-          )}
+          {modelLine}
+        </div>
+      )}
+      {layout === 'side' && modelLine}
+      {ollamaDown && (
+        <div className="ask-panel__down" role="status">
+          <p>{OLLAMA_DOWN}</p>
+          <button type="button" className="ai-btn ai-btn--small" onClick={() => void ai.check()}>
+            Retry
+          </button>
         </div>
       )}
       <p className="ask-panel__hint">
-        {selected !== null ? `Line ${selected} is picked: ask about it, your code, or anything else.` : 'Click a line in the code to ask about it, or ask anything.'}
+        {trace
+          ? selected !== null
+            ? `Line ${selected} is picked: ask about it, your code, or anything else.`
+            : 'Click a line in the code to ask about it, or ask anything.'
+          : 'Ask about your code, its output, or anything else. Your current code is sent with each question.'}
       </p>
+      {codeUpdated && (
+        <p className="ask-panel__updated" data-testid="code-updated">
+          {CODE_UPDATED}
+        </p>
+      )}
       <form className="ask-panel__form" onSubmit={submit}>
-        <label className="visually-hidden" htmlFor="ask-input">
+        <label className="visually-hidden" htmlFor={inputId}>
           Your question
         </label>
-        <input ref={inputRef} id="ask-input" className="ask-panel__input" type="text" value={text} maxLength={300} autoComplete="off" placeholder={ASK_PLACEHOLDER} onChange={(e) => setText(e.target.value)} />
+        <input ref={inputRef} id={inputId} className="ask-panel__input" type="text" value={text} maxLength={300} autoComplete="off" placeholder={trace ? ASK_PLACEHOLDER : ASK_PLACEHOLDER_CODE} onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="ai-btn ai-btn--primary">
           Ask
         </button>
       </form>
       <div className="ask-panel__quick" role="group" aria-label="Quick questions">
-        {/* line questions need a picked line: until then they are disabled, with the reason as a tooltip */}
-        <button
-          type="button"
-          className="ai-btn ai-btn--small"
-          aria-disabled={selected === null}
-          aria-describedby={selected === null ? 'ask-need-line' : undefined}
-          title={selected === null ? NEED_LINE_TIP : undefined}
-          onClick={() => selected !== null && askMode('explain')}
-        >
-          {selected === null ? MODE_QUESTION.explain : `Explain line ${selected}`}
-        </button>
-        {selected !== null && (
-          <button type="button" className="ai-btn ai-btn--small" onClick={() => askMode('skipped')}>
-            {MODE_QUESTION.skipped}
-          </button>
-        )}
-        <button
-          type="button"
-          className="ai-btn ai-btn--small"
-          aria-disabled={selected === null}
-          aria-describedby={selected === null ? 'ask-need-line' : undefined}
-          title={selected === null ? NEED_LINE_TIP : undefined}
-          onClick={() => selected !== null && askMode('symbol')}
-        >
-          {MODE_QUESTION.symbol}
-        </button>
-        <button type="button" className="ai-btn ai-btn--small" onClick={() => add(EXPLAIN_STEP, { kind: 'program', target: { kind: 'step', step: 0 } })}>
-          {EXPLAIN_STEP}
-        </button>
-        {selected === null && (
-          <span id="ask-need-line" className="visually-hidden">
-            {NEED_LINE_TIP}
-          </span>
+        {trace ? (
+          <>
+            {/* line questions need a picked line: until then they are disabled, with the reason as a tooltip */}
+            <button
+              type="button"
+              className="ai-btn ai-btn--small"
+              aria-disabled={selected === null}
+              aria-describedby={selected === null ? needLineId : undefined}
+              title={selected === null ? NEED_LINE_TIP : undefined}
+              onClick={() => selected !== null && askMode('explain')}
+            >
+              {selected === null ? MODE_QUESTION.explain : `Explain line ${selected}`}
+            </button>
+            {selected !== null && (
+              <button type="button" className="ai-btn ai-btn--small" onClick={() => askMode('skipped')}>
+                {MODE_QUESTION.skipped}
+              </button>
+            )}
+            <button
+              type="button"
+              className="ai-btn ai-btn--small"
+              aria-disabled={selected === null}
+              aria-describedby={selected === null ? needLineId : undefined}
+              title={selected === null ? NEED_LINE_TIP : undefined}
+              onClick={() => selected !== null && askMode('symbol')}
+            >
+              {MODE_QUESTION.symbol}
+            </button>
+            <button type="button" className="ai-btn ai-btn--small" onClick={() => add(EXPLAIN_STEP, { kind: 'program', target: { kind: 'step', step: 0 } })}>
+              {EXPLAIN_STEP}
+            </button>
+            {selected === null && (
+              <span id={needLineId} className="visually-hidden">
+                {NEED_LINE_TIP}
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <button type="button" className="ai-btn ai-btn--small" onClick={() => ask(EXPLAIN_CODE)}>
+              {EXPLAIN_CODE}
+            </button>
+            {error && (
+              <button type="button" className="ai-btn ai-btn--small" onClick={() => ask(WHY_ERROR)}>
+                {WHY_ERROR}
+              </button>
+            )}
+          </>
         )}
       </div>
       <p className="visually-hidden" role="status" aria-live="polite">
@@ -383,10 +493,10 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
               className="ai-link"
               onClick={() => {
                 cancel();
-                setCards([]);
+                clearChat(chatKey);
               }}
             >
-              Clear
+              Clear chat
             </button>
           </div>
           <ol className="ask-cards">
@@ -399,45 +509,92 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
                   </button>
                 </li>
               ) : (
-              <CardView
-                key={c.id}
-                card={c}
-                onCollapse={
-                  i > 0
-                    ? () =>
-                        setOpened((o) => {
-                          const n = new Set(o);
-                          n.delete(c.id);
-                          return n;
-                        })
-                    : undefined
-                }
-                trace={trace}
-                phone={phone}
-                onPickLine={onPickLine}
-                onLoadCode={onLoadCode}
-                onSetup={() => setGuide(true)}
-                onRegenerate={() => add(c.question, c.intent, { regenerate: true })}
-                onConvert={() => convert(c)}
-                editorLanguage={trace.language}
-                onConcept={(id) => {
-                  const concept = conceptById(id);
-                  if (concept) add(`What is ${concept.title}?`, { kind: 'concept', id });
-                }}
-              />
+                <CardView
+                  key={c.id}
+                  card={c}
+                  onCollapse={
+                    i > 0
+                      ? () =>
+                          setOpened((o) => {
+                            const n = new Set(o);
+                            n.delete(c.id);
+                            return n;
+                          })
+                      : undefined
+                  }
+                  language={language}
+                  phone={phone}
+                  onPickLine={onPickLine}
+                  onLoadCode={onLoadCode}
+                  onSetup={() => setGuide(true)}
+                  onRegenerate={() => retry(c)}
+                  onRetry={() => retry(c)}
+                  onConvert={() => convert(c)}
+                  editorLanguage={language}
+                  onConcept={(id) => {
+                    const concept = conceptById(id);
+                    if (concept) add(`What is ${concept.title}?`, { kind: 'concept', id });
+                  }}
+                />
               ),
             )}
           </ol>
         </>
       )}
-      {!phone && <AiGuide open={guide} onClose={() => setGuide(false)} />}
-      {!phone && <AiSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />}
+      {/* mounted once first opened: until then the page has no extra fields (Home's language select stays the
+          only select on the page) */}
+      {!phone && (guideUsed || guide) && <AiGuide open={guide} onClose={() => setGuide(false)} />}
+      {!phone && (settingsUsed || settingsOpen) && <AiSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />}
     </>
   );
 
+  // Home and Practice: beside the editor (or under it on narrow screens); the header folds it away. Opening puts
+  // the cursor in the question box; Esc folds it and returns to the header button. Never covers the editor.
+  if (layout === 'side') {
+    const fold = () => {
+      setOpen(false);
+      window.setTimeout(() => toggleRef.current?.focus(), 0);
+    };
+    return (
+      <section
+        className={`ask-panel ask-side${open ? ' ask-side--open' : ''}`}
+        aria-labelledby={titleId}
+        data-testid="ask-panel"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && open && !(e.target as HTMLElement).closest('dialog')) {
+            e.stopPropagation();
+            fold();
+          }
+        }}
+      >
+        <h2 className="ask-side__heading">
+          <button
+            ref={toggleRef}
+            id={titleId}
+            type="button"
+            className="ask-side__toggle"
+            aria-expanded={open}
+            onClick={() => {
+              if (open) return fold();
+              setOpen(true);
+              window.setTimeout(() => inputRef.current?.focus(), 0);
+            }}
+          >
+            <span>Ask about this</span>
+            {!open && cards.length > 0 && <span className="ask-side__count">{cards.length}</span>}
+            <svg className="ask-side__chevron" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d={open ? 'M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z' : 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z'} fill="currentColor" />
+            </svg>
+          </button>
+        </h2>
+        {open && <div className="ask-side__body">{content}</div>}
+      </section>
+    );
+  }
+
   if (!phone)
     return (
-      <section className="ask-panel" aria-labelledby="ask-title">
+      <section className="ask-panel" aria-labelledby={titleId}>
         {content}
       </section>
     );
@@ -469,7 +626,7 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
       <section
         id="ask-sheet"
         className="ask-panel ask-sheet"
-        aria-labelledby="ask-title"
+        aria-labelledby={titleId}
         hidden={!sheet}
         style={{ ['--kb' as string]: `${kb}px` }}
         onKeyDown={(e) => {
@@ -480,7 +637,7 @@ export function AskPanel({ trace, index, selected, request, onPickLine, onLoadCo
         }}
       >
         <div className="ask-sheet__head">
-          <h2 id="ask-title" className="ask-panel__title">
+          <h2 id={titleId} className="ask-panel__title">
             Ask about this
           </h2>
           {selected !== null && (
@@ -566,14 +723,16 @@ function Markdown({ text, language }: { text: string; language: string }) {
   );
 }
 
-function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConcept, onRegenerate, onConvert, editorLanguage, onCollapse }: {
+function CardView({ card, language, phone, onPickLine, onLoadCode, onSetup, onConcept, onRegenerate, onRetry, onConvert, editorLanguage, onCollapse }: {
   onCollapse?: () => void;
   onConvert: () => void;
+  onRetry: () => void;
   editorLanguage: Trace['language'];
   card: AskCard;
-  trace: Trace;
+  language: Trace['language'];
   phone: boolean;
-  onPickLine: (line: number) => void;
+  /** the step view: a line number in an answer picks that line */
+  onPickLine?: (line: number) => void;
   onLoadCode?: (code: string, language: Trace['language']) => void;
   onSetup: () => void;
   onConcept: (id: string) => void;
@@ -582,13 +741,9 @@ function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConce
   const [copied, setCopied] = useState(false);
   const aiGeneral = card.badge === 'unchecked' || card.badge === 'general';
   const copy = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
+    const ok = await copyText(code);
+    setCopied(ok);
+    if (ok) window.setTimeout(() => setCopied(false), 2000);
   };
   return (
     <li className={`ask-card${card.badge === 'checked' || aiGeneral ? ' ask-card--ai' : ''}`}>
@@ -606,10 +761,10 @@ function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConce
       {card.badge && <p className={`ask-card__badge ask-card__badge--${card.badge}`}>{BADGE[card.badge]}</p>}
       {card.title && !card.rich && <h4 className="ask-card__title">{card.title}</h4>}
       {card.rich ? (
-        <Markdown text={card.rich} language={trace.language} />
+        <Markdown text={card.rich} language={language} />
       ) : (
         card.sentences.length > 0 && (
-          <Markdown text={card.sentences.join('\n\n')} language={trace.language} />
+          <Markdown text={card.sentences.join('\n\n')} language={language} />
         )
       )}
       {card.pending && (
@@ -665,11 +820,17 @@ function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConce
       {card.seen && card.seen.length > 0 && (
         <p className="ask-card__seen">
           Seen in your program:{' '}
-          {card.seen.map((n) => (
-            <button key={n} type="button" className="ai-link ask-card__line" onClick={() => onPickLine(n)}>
-              line {n}
-            </button>
-          ))}
+          {card.seen.map((n, i) =>
+            onPickLine ? (
+              <button key={n} type="button" className="ai-link ask-card__line" onClick={() => onPickLine(n)}>
+                line {n}
+              </button>
+            ) : (
+              <span key={n} className="ask-card__line">
+                {i > 0 ? ', ' : ''}line {n}
+              </span>
+            ),
+          )}
         </p>
       )}
       {card.suggest && card.suggest.length > 0 && (
@@ -681,6 +842,11 @@ function CardView({ card, trace, phone, onPickLine, onLoadCode, onSetup, onConce
             </button>
           ))}
         </div>
+      )}
+      {card.retry && !card.pending && (
+        <button type="button" className="ai-btn ai-btn--small" onClick={onRetry}>
+          Retry
+        </button>
       )}
       {card.setup &&
         (phone ? (

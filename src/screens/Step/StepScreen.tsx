@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { ShareButton } from '../../components/ShareButton';
-import { CodeThemeIcon, MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
+import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
 import { usePanelMode } from '../../hooks/usePanelMode';
 import { useMoreRight } from '../../hooks/useMoreRight';
 import { usePlayback } from '../../hooks/usePlayback';
@@ -19,7 +19,9 @@ import { rawErrorText } from '../../trace/explain';
 import { ListPanel, LoopVarCards, passStarts } from './ListPanel';
 import { isHandWritten } from '../../trace/getTrace';
 import { AiPanel, AI_PHONE_NOTE, useAi } from './AiPanel';
-import { AskPanel, type AskRequest } from './AskPanel';
+import { AskAI, type AskRequest } from '../../components/AskAI';
+import { EditorToast, EditorToolbar, useEditorTools } from '../../components/EditorToolbar';
+import { copyText } from '../../code/files';
 import { stepFactsOf } from '../../ai/facts';
 import { factsText } from '../../ai/prompt';
 import './StepScreen.css';
@@ -116,6 +118,9 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
   const tokens = useMemo(() => highlightLines(trace.source, trace.language), [trace.source, trace.language]);
   const output = step.output.replace(/\n$/, '');
   const errorText = step.error ? rawErrorText(step.error) : '';
+  // Save and Copy for the program shown (the same tools as the editors); Ctrl/Cmd+S saves it too.
+  const codePanelRef = useRef<HTMLElement>(null);
+  const codeTools = useEditorTools({ getCode: () => trace.source, language: trace.language, anchor: codePanelRef, saveShortcut: true });
   // AI (desktop only, opt-in): live traces, not the hand-written examples or a crash step. An AI explanation
   // replaces the built-in text once it has passed the accuracy guard.
   const ai = useAi();
@@ -313,10 +318,10 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
             type="button"
             className="step-topbar__back"
             onClick={onNewCode}
-            aria-label={phone ? 'New code' : undefined}
+            aria-label={phone ? 'Edit code' : undefined}
           >
             <Icon name="arrow-left" size={phone ? 22 : 18} />
-            {!phone && <span>New code</span>}
+            {!phone && <span>Edit code</span>}
           </button>
           <h1 className="step-topbar__title" ref={titleRef} tabIndex={-1}>
             {title}
@@ -386,17 +391,17 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
 
       <main className="step-main">
         <div className={`step-grid${listView ? ' step-grid--list' : ''} step-grid--${panel.mode}`}>
-          <section className={`code-panel code-area code-panel--${panel.mode}`} aria-labelledby="code-heading">
+          <section ref={codePanelRef} className={`code-panel code-area code-panel--${panel.mode}`} aria-labelledby="code-heading" data-editor-card>
             <div className="code-panel__bar">
               <h2 id="code-heading" className={phone ? 'visually-hidden' : 'code-panel__heading'}>
                 Code
               </h2>
-              <span className="code-panel__icons">
-                <CodeThemeIcon className="panel-icon--on-code" tip="below" />
-                {/* Phones: a slim row with both icons (the spec's Screen 4 shows no CODE heading). */}
+              {/* Save and Copy (the shared editor tools; no Open or Reset: they would not fit a finished run), the
+                  theme, and on phones full screen (the spec's Screen 4 shows no CODE heading), then minimize. */}
+              <EditorToolbar className="code-panel__icons" label="Code: tools" actions={['save', 'copy', 'theme']} tools={codeTools} tip="below">
                 {phone && <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" tip="below" />}
                 <MinimizeIcon min={panel.mode === 'min'} onToggle={panel.toggleMin} className="panel-icon--on-code" />
-              </span>
+              </EditorToolbar>
             </div>
             <div className="code-panel__body">
             <div className={`code-scroll${moreRight ? ' code-scroll--more' : ''}`}>
@@ -469,7 +474,10 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
             {/* On phone and in the loops view the output box appears once something is printed. */}
             {((!phone && !listView) || output !== '' || errorText !== '') && (
               <div className="output-box">
-                <h3 className="output-box__label">Output</h3>
+                <div className="output-box__head">
+                  <h3 className="output-box__label">Output</h3>
+                  {(output !== '' || errorText !== '') && <OutputCopy text={[output, errorText].filter(Boolean).join('\n')} />}
+                </div>
                 <pre className="output-box__text" data-testid="output">
                   {output}
                 </pre>
@@ -486,6 +494,7 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
                 <MaximizeIcon max={panel.mode === 'max'} onToggle={panel.toggleMax} className="panel-icon--on-code" />
               </div>
             )}
+            <EditorToast tools={codeTools} />
           </section>
 
           {listView ? (
@@ -578,8 +587,6 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
           </section>
         )}
 
-        <AskPanel trace={trace} index={pb.index} selected={picking ? null : selected} request={askRequest} onPickLine={pickLine} onLoadCode={onLoadCode} phone={phone} />
-
         <section className="controls-card" aria-label="Controls">
           <div
             className="progress"
@@ -615,7 +622,42 @@ export function StepScreen({ trace, title, onNewCode, share, startIndex = 0, onL
             )}
           </div>
         </section>
+
+        {/* Below the controls (owner, 2026-12-07): the sticky controls bar can never cover its question box or
+            answers, at any window height. One conversation with Home (it carries over from and back to Home). */}
+        <AskAI
+          chatKey="main"
+          code={trace.source}
+          language={trace.language}
+          output={output}
+          error={errorText}
+          run={{ trace, index: pb.index, selected: picking ? null : selected, request: askRequest, onPickLine: pickLine }}
+          onLoadCode={onLoadCode}
+          phone={phone}
+        />
       </main>
     </div>
+  );
+}
+
+/** Copy beside "Output": what was printed so far (and the error); "Copied ✓" for 2 seconds. */
+function OutputCopy({ text }: { text: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button"
+      className="output-box__copy"
+      aria-label={state === 'idle' ? 'Copy output' : undefined}
+      onClick={async () => {
+        const ok = await copyText(text);
+        setState(ok ? 'copied' : 'failed');
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setState('idle'), 2000);
+      }}
+    >
+      {state === 'copied' ? 'Copied ✓' : state === 'failed' ? "Couldn't copy" : 'Copy'}
+    </button>
   );
 }

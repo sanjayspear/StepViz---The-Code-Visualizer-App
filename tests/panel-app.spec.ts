@@ -164,9 +164,11 @@ test('phone: maximize is full screen with nothing overflowing; the step view has
   await expect(visualize(page)).toBeInViewport();
   await page.keyboard.press('Escape');
   await visualize(page).click();
-  // Slim row: no visible heading, the icons at the top of the code panel (light / dark, full screen, minimize).
+  // Slim row: no visible heading, the icons at the top of the code panel (save, copy, light / dark, full screen,
+  // minimize; save and copy since 2026-12-07), and nothing overflows.
   await expect(page.locator('.code-panel__heading')).toHaveCount(0);
-  await expect(page.locator('.code-panel__bar').getByRole('button')).toHaveCount(3);
+  await expect(page.locator('.code-panel__bar').getByRole('button')).toHaveText(['Save to a file (Ctrl+S)', 'Copy code', 'Switch editor to light theme', 'Full screen (f)', 'Minimize the code']);
+  await noOverflow(page);
   await page.locator('.code-panel__bar').getByRole('button', { name: 'Full screen', exact: true }).click();
   await expect(page.locator('.stack-card')).toBeHidden();
   await noOverflow(page);

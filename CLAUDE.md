@@ -351,7 +351,7 @@ Playwright tests. Static build for GitHub Pages.
 - Practice section (owner's brief, 2026-11-26): built from docs/320-questions.pdf
   (layout guide: docs/mockups/practice-mockup .png; match our tokens, not the picture).
   Phases: P1a data (done), P1b screens, P2 starter code + tests (Python first),
-  P3 hand-written walkthroughs (easy questions first). No AI inside the product;
+  P3 hand-written walkthroughs (easy questions first). No AI inside the product (until AS1, 2026-12-07: the Ask panel);
   I may draft P2/P3 content, but every test set must pass against a reference
   solution in our test suite before it ships, hints / walkthroughs must be
   accurate, for beginners, with a real-life comparison; work topic by topic and
@@ -1539,6 +1539,34 @@ Playwright tests. Static build for GitHub Pages.
   Java and then choosing Java must not lose the code); Keep or Escape only switches the language.
   Tests: tests/editor-copy-reset-app.spec.ts (the browser's file dialogs stood in for by functions
   with the same API; the download fallback and the file input are real).
+- One Ask panel and one code toolbar everywhere (AS1, owner 2026-12-07, two briefs; his choices asked and given):
+  <AskAI /> (src/components/AskAI.tsx, was src/screens/Step/AskPanel.tsx; the same AI client src/ai/aiClient.ts
+  and settings stepviz.ai.v1, no second client) on Home, the step view and Practice. Props: chatKey, code,
+  language, output, error, context, run (trace, step, picked line: the step view only), layout 'step' | 'side'.
+  Home: in the right column above "What you will see", sticky on wide screens (scrolls inside itself), folded
+  under the editor below 900 px; Practice: beside the question from 1200 px (main widens to 1380 px), sticky,
+  under it below. The side header is a toggle ("Ask about this", aria-expanded, a count when folded): opening
+  focuses the box, Esc folds it and returns focus. Each question sends the code as it is at that moment (with
+  line numbers when there is no run), the latest Run output / error (Home) or test summary and the question
+  (Practice); "Code updated: your next question uses the new version." shows when the code changed since the
+  last question. Never covers, locks or blurs the editor; typing never clears the chat. Conversations live in
+  memory only (src/ask/chatStore.ts; owner chose memory over sessionStorage, so no code is stored): 'main' for
+  Home and the step view (carries over both ways), 'practice:<id>' per question (owner chose the full panel on
+  Practice, which ends Practice's "no AI inside the product" rule); a refresh starts afresh; "Clear chat"
+  empties it. Without a run, questions about lines / values / "explain this" go to the AI as general
+  programming questions (badge "not checked against your run"); step questions say "Press Visualize to see the
+  steps, then ask about one of them."; quick buttons "Explain my code" and, after an error, "Why did my code
+  fail?". AI on but Ollama not answering: "Ollama isn't running. Start it and try again." with Retry, in the
+  panel and on the card; Run and Visualize are never blocked. The live site keeps working AI (owner's choice:
+  not disabled on github.io; phones keep their note). Step view: Ask moved under the sticky controls bar (so the
+  bar can never cover its box or answers), its answers scroll inside it, at most min(420 px, 100vh - 440 px)
+  (at least 140 px), so the bar stays on screen at the end of the page down to 600 px tall windows.
+  <EditorToolbar /> (src/components/EditorToolbar.tsx: useEditorTools for Copy / Save / Ctrl+S / the toast,
+  EditorToolbar with an actions list, EditorToast): Home open/save/copy/reset/theme, Practice without open, the
+  step view's code panel save/copy/theme + minimize (no Open or Reset: they would not fit a finished run), its
+  Output box a Copy button. "New code" is now "Edit code" (owner's choice: one button, back to Home with the
+  code and language kept, as before). Tests: tests/ask-shared-app.spec.ts (stand-in Ollama), updated ask-app /
+  step-polish tests.
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

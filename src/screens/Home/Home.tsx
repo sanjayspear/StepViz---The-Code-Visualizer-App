@@ -11,6 +11,8 @@ import { MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
 import { usePanelMode } from '../../hooks/usePanelMode';
 import { EditorDialog } from '../../components/EditorDialog';
 import { REPLACE_TITLE } from './CodeEditor';
+import { AskAI } from '../../components/AskAI';
+import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import './Home.css';
 
 export type Language = CodeLanguage;
@@ -59,6 +61,8 @@ interface Props {
   onReset?: () => void;
   /** Open a file: its text, and its language when the extension names one. */
   onOpenFile?: (text: string, language: Language | null) => void;
+  /** Ask's "Load into StepViz": a program the AI wrote, into the editor */
+  onLoadCode?: (code: string, language: Language) => void;
   onVisualize: () => void;
   /** True while the code is being checked or run. */
   busy?: boolean;
@@ -95,7 +99,18 @@ export function Home({
   onClearRun,
   onReset,
   onOpenFile,
+  onLoadCode,
 }: Props) {
+  const phone = useMediaQuery(PHONE_QUERY);
+  // What Ask sends with each question besides the code: the latest Run output or error, or Home's message.
+  const done = runView?.state === 'done' ? runView.outcome : null;
+  const askOutput = done?.output ?? '';
+  const runError = done && 'error' in done ? done.error : undefined;
+  const askError = runError
+    ? `${runError.line ? `Line ${runError.line}: ` : ''}${runError.type ? `${runError.type}: ` : ''}${runError.message}`
+    : done?.status === 'timeout'
+      ? 'It ran for more than 5 seconds and was stopped.'
+      : (error ?? '');
   const chipsRef = useRef<HTMLDivElement>(null);
   // The editor card: full screen (over the page) or just its header bar; remembered on this device.
   const panel = usePanelMode('home', { overlay: true });
@@ -268,6 +283,10 @@ export function Home({
             }}
           />
 
+          {/* Beside the editor on wide screens, sticky so the chat and the code stay on screen together; under it on
+              narrow ones, folded. It never covers or locks the editor. */}
+          <div className="home-side">
+          <AskAI chatKey="main" code={code} language={codeLanguage} output={askOutput} error={askError} onLoadCode={onLoadCode} phone={phone} layout="side" />
           <aside className="features" aria-labelledby="features-title">
             <h2 id="features-title" className="features__title">
               What you will see
@@ -284,6 +303,7 @@ export function Home({
               </div>
             ))}
           </aside>
+          </div>
         </div>
 
         <section className="lang-strip" aria-label="Language support">

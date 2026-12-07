@@ -23,7 +23,7 @@ test('no ligatures in the Home editor, the step view (Screens 2 and 3) and the P
   await ligaturesOff(page.locator('.code-line__text').nth(1));
 
   // Screen 3: Bubble sort's loops view.
-  await page.getByRole('button', { name: 'New code' }).click();
+  await page.getByRole('button', { name: 'Edit code' }).click();
   await page.getByRole('button', { name: 'Bubble sort', exact: true }).click();
   await page.getByRole('button', { name: /Visualize my code/ }).click();
   await expect(page.locator('.list-column')).toBeVisible();

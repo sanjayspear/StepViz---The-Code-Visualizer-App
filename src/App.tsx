@@ -272,6 +272,11 @@ export default function App() {
       onClearRun={runner.clear}
       onReset={resetHome}
       onOpenFile={openFile}
+      onLoadCode={(next, lang) => {
+        setLanguage(lang);
+        changeCode(next);
+        runner.clear();
+      }}
       busy={busy}
       loadingPython={loadingPython}
       error={error}

@@ -187,7 +187,7 @@ test('P2: the question\'s own rule (no % in Q2), the hint, and a crash in a test
   await expect(page.locator('.practice-test').first()).toContainText('It stopped with ZeroDivisionError: division by zero (line 2).');
 });
 
-test('P2: "Visualize my code" shows the answer step by step; "New code" comes back with it; a reload forgets it', async ({ page }) => {
+test('P2: "Visualize my code" shows the answer step by step; "Edit code" comes back with it; a reload forgets it', async ({ page }) => {
   await page.goto('./#/practice/q/7?from=basics-math');
   await typeAnswer(page, 'def factorial_iter(n):\n    r = 1\n    for i in range(2, n + 1):\n        r *= i\n    return r\n\nprint(factorial_iter(3))\n');
   await page.getByRole('button', { name: 'Visualize my code' }).click();
@@ -195,7 +195,7 @@ test('P2: "Visualize my code" shows the answer step by step; "New code" comes ba
   await expect(next).toBeVisible({ timeout: 60_000 });
   while (await next.isEnabled()) await next.click();
   await expect(page.locator('.output, [class*=output]').first()).toContainText('6');
-  await page.getByRole('button', { name: /New code/ }).click();
+  await page.getByRole('button', { name: /Edit code/ }).click();
   await expect(page.locator('h1')).toHaveText('Compute the factorial of n, both iteratively and recursively.');
   await expect(answer(page)).toContainText('print(factorial_iter(3))');
   // Never stored: only the ticks are in localStorage, and a reload starts from the starter code.
@@ -229,7 +229,7 @@ test('JavaScript: the starter, Run tests in the JavaScript worker, a rule, and V
   await page.locator('.practice-question select').selectOption('javascript');
   await typeAnswer(page, 'function digitSum(n) {\n  let t = 0;\n  while (n > 0) {\n    t += n % 10;\n    n = Math.floor(n / 10);\n  }\n  return t;\n}\nconsole.log(digitSum(42));\n');
   await page.getByRole('button', { name: 'Visualize my code' }).click();
-  await expect(page.getByRole('button', { name: /New code/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Edit code/ })).toBeVisible();
   await expect(page.locator('body')).toContainText('digitSum(42)');
 });
 
@@ -274,7 +274,7 @@ test('Java: the starter, Run tests in the Java worker, a rule, and Visualize my 
   await page.getByRole('button', { name: 'Run tests' }).click();
   await expect(page.getByText('5 of 5 tests passed')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Visualize my code' }).click();
-  await expect(page.getByRole('button', { name: /New code/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /Edit code/ })).toBeVisible({ timeout: 30_000 });
   await page.goto('./#/practice/q/2?from=basics-math');
   await page.locator('.practice-question select').selectOption('java');
   await typeAnswer(page, 'public class Main {\n    static boolean isEven(int n) {\n        return n % 2 == 0;\n    }\n\n    public static void main(String[] args) {\n    }\n}\n');
@@ -294,7 +294,7 @@ test('C++: the starter, Run tests in the C++ worker, a rule, and Visualize my co
   await page.getByRole('button', { name: 'Run tests' }).click();
   await expect(page.getByText('5 of 5 tests passed')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Visualize my code' }).click();
-  await expect(page.getByRole('button', { name: /New code/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /Edit code/ })).toBeVisible({ timeout: 30_000 });
   await page.goto('./#/practice/q/2?from=basics-math');
   await page.locator('.practice-question select').selectOption('cpp');
   await typeAnswer(page, 'bool isEven(int n) {\n    return n % 2 == 0;\n}\n\nint main() {\n    return 0;\n}\n');
@@ -322,7 +322,7 @@ test('C: the starter, Run tests in the C worker, Visualize my code, an array que
   await page.getByRole('button', { name: 'Run tests' }).click();
   await expect(page.getByText('5 of 5 tests passed')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Visualize my code' }).click();
-  await expect(page.getByRole('button', { name: /New code/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /Edit code/ })).toBeVisible({ timeout: 30_000 });
   // An array question: the length is passed after the array.
   await page.goto('./#/practice/q/64?from=arrays-matrices');
   await page.locator('.practice-question select').selectOption('c');
@@ -352,7 +352,7 @@ test('worked answer: hidden until asked for, every part shown in the picked lang
   await expect(page.getByRole('heading', { name: 'The answer in Java, line by line' })).toBeVisible();
   await expect(page.locator('.practice-answer__code')).toContainText('n /= 10; // int division drops the last digit');
   await page.getByRole('button', { name: 'Visualize this answer' }).click();
-  await page.getByRole('button', { name: /New code/ }).click();
+  await page.getByRole('button', { name: /Edit code/ }).click();
   // Back on the question: looking at the answer did not tick it.
   await expect(page.locator('.practice-solved input')).not.toBeChecked();
   // TypeScript: the typed answer, and a JavaScript note read for TypeScript (Q235).

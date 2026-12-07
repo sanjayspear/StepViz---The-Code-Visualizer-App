@@ -11,6 +11,10 @@ import type { AskMode, Intent } from './intent';
 export const NEED_LINE = 'Click a line in the code first.';
 export const NEED_AI = 'I need AI turned on to answer this.';
 
+/** The program a question is about: a trace (the step view), or just the code (Home, Practice). */
+export type AskSource = Trace | { source: string; language: Trace['language'] };
+const hasTrace = (s: AskSource): s is Trace => 'steps' in s;
+
 export interface Answer {
   title?: string;
   sentences: string[];
@@ -57,7 +61,7 @@ function linesWith(sym: string, source: string, max = 3): number[] {
   return out;
 }
 
-export function conceptAnswer(c: Concept, trace: Trace): Answer {
+export function conceptAnswer(c: Concept, trace: AskSource): Answer {
   const seen = seenIn(c, trace.source, trace.language);
   const example = exampleFor(c, trace.language);
   const sentences = [c.meaning];
@@ -66,8 +70,9 @@ export function conceptAnswer(c: Concept, trace: Trace): Answer {
   return { title: c.title, sentences, example: { language: example.language, code: example.code }, analogy: c.analogy, seen };
 }
 
-/** The built-in answer for a question; `index` is the step being viewed. */
-export function builtInAnswer(intent: Intent, trace: Trace, index: number): Answer {
+/** The built-in answer for a question; `index` is the step being viewed. Without a trace, questions about the
+ *  run (lines, steps, values) have no built-in answer: they need the AI. */
+export function builtInAnswer(intent: Intent, trace: AskSource, index: number): Answer {
   switch (intent.kind) {
     case 'empty':
       return { sentences: [] };
@@ -78,6 +83,7 @@ export function builtInAnswer(intent: Intent, trace: Trace, index: number): Answ
     case 'bad-step':
       return { sentences: [`This run has only ${intent.count} steps, so there is no step ${intent.step}.`] };
     case 'program': {
+      if (!hasTrace(trace)) return { sentences: [NEED_AI], setup: true };
       const t = intent.target;
       if (t.kind === 'line') {
         const f = lineFactsOf(trace, t.line, index);

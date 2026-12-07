@@ -68,7 +68,7 @@ test('the picked line stays while stepping; Restart and a new program clear it',
   await page.getByRole('button', { name: 'Restart' }).click();
   await expect(page.locator('.code-line--selected')).toHaveCount(0);
   await line(page, 3).click();
-  await page.getByRole('button', { name: 'New code' }).click();
+  await page.getByRole('button', { name: 'Edit code' }).click();
   await page.getByRole('button', { name: 'Visualize my code' }).click();
   await expect(page.locator('.step-screen')).toBeVisible();
   await expect(page.locator('.code-line--selected')).toHaveCount(0);
@@ -449,5 +449,8 @@ test('AI turned on but Ollama not running: built-in answers still work, and noth
   await expect(cards(page).first()).toContainText('Your program uses it on line 12.');
   await askBox(page).fill('what is memoization?');
   await askBox(page).press('Enter');
-  await expect(cards(page).first()).toContainText('I need AI turned on to answer this.');
+  // (since 2026-12-07) AI is on but Ollama does not answer: the panel says so, with Retry, instead of "turn AI on"
+  await expect(cards(page).first()).toContainText("Ollama isn't running. Start it and try again.");
+  await expect(cards(page).first().getByRole('button', { name: 'Retry' })).toBeVisible();
+  await expect(page.locator('.ask-panel__down')).toContainText("Ollama isn't running. Start it and try again.");
 });

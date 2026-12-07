@@ -59,7 +59,7 @@ test('Java For loop uses the rule-based explainer; Bubble sort uses the loops vi
   await expect(page.locator('.life-box__text')).toHaveText(/^Like /);
   await lastStep(page);
   await expect(page.locator('.explain-card__what')).toContainText('System.out.println');
-  await page.getByRole('button', { name: 'New code' }).click();
+  await page.getByRole('button', { name: 'Edit code' }).click();
 
   await page.getByRole('button', { name: 'Bubble sort', exact: true }).click();
   await visualize(page).click();

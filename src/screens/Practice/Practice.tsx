@@ -38,6 +38,8 @@ import { CodeEditor } from '../Home/CodeEditor';
 import { CodeThemeIcon, MaximizeIcon, MinimizeIcon } from '../../components/PanelIcons';
 import { usePanelMode } from '../../hooks/usePanelMode';
 import { useRun } from '../../hooks/useRun';
+import { AskAI } from '../../components/AskAI';
+import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { RunButton } from '../../components/RunButton';
 import { RunOutput } from '../../components/RunOutput';
 import './Practice.css';
@@ -57,7 +59,7 @@ export function Practice({ route, onVisualize }: { route: PracticeRoute; onVisua
   return (
     <div className="practice">
       <SiteHeader current="practice" />
-      <main className="practice-main">
+      <main className={`practice-main${route.screen === 'question' ? ' practice-main--question' : ''}`}>
         {route.screen === 'home' && <PracticeHome progress={progress} />}
         {route.screen === 'list' && <QuestionList scope={route.scope} filters={route.filters} progress={progress} />}
         {route.screen === 'question' && (
@@ -442,6 +444,7 @@ function QuestionPage({
   onVisualize: Visualize;
 }) {
   const [language, setLanguage] = useState<CodeLanguage>(startLanguage ?? 'python');
+  const phone = useMediaQuery(PHONE_QUERY);
   useEffect(() => {
     if (startLanguage) setLanguage(startLanguage);
   }, [id, startLanguage]);
@@ -530,9 +533,11 @@ function QuestionPage({
   };
   const worked = answerFor(q.id);
   const workedCode = answerCode(q.id, language);
+  const ask = askContextOf(result, notice);
 
   return (
-    <>
+    <div className="practice-qlayout">
+    <div className="practice-qlayout__main">
       <a className="practice-back" href={listHref(scope, filters)}>
         <Icon name="arrow-left" size={18} /> {listName}
       </a>
@@ -670,8 +675,40 @@ function QuestionPage({
           </span>
         )}
       </nav>
-    </>
+    </div>
+    {/* Ask (shared with Home and the step view; owner, 2026-12-07): beside the question on wide screens, sticky;
+        under it on narrow ones, folded. One conversation per question; it sees the code as it is when asked,
+        the question and the latest test results. */}
+    <div className="practice-qlayout__side">
+      <AskAI
+        key={q.id}
+        chatKey={`practice:${q.id}`}
+        code={code}
+        language={language}
+        output={ask.output}
+        error={ask.error}
+        context={`Practice question Q${q.id} (${q.difficulty === 'E' ? 'easy' : q.difficulty === 'M' ? 'medium' : 'hard'}): ${q.title}${content ? ` Example: ${content.example}` : ''}`}
+        phone={phone}
+        layout="side"
+      />
+    </div>
+    </div>
   );
+}
+
+/** What Ask is told about the last Run tests: a short summary as "output", a stop as "error". */
+function askContextOf(result: CheckResult | null, notice: string | null): { output: string; error: string } {
+  if (!result) return { output: '', error: notice ?? '' };
+  if (result.status === 'syntax-error') return { output: '', error: result.error?.message ?? 'The code could not be understood.' };
+  if (result.status === 'forbidden') return { output: '', error: `Line ${result.line}: ${result.why} The code uses ${result.word}.` };
+  if (result.status === 'timeout') return { output: '', error: 'The program ran for too long before the tests could finish.' };
+  if (result.status === 'error') return { output: '', error: `${result.line ? `Line ${result.line}: ` : ''}${result.errorType ?? 'Error'}${result.message ? `: ${result.message}` : ''}` };
+  const passed = result.results.filter((t) => t.passed).length;
+  const failed = result.results
+    .filter((t) => !t.passed)
+    .slice(0, 5)
+    .map((t) => `- ${t.call} ${t.phrased ? t.expected : `should give ${t.expected}`}; ${testProblem(t)}`);
+  return { output: [`Tests: ${passed} of ${result.results.length} passed.`, ...failed].join('\n'), error: '' };
 }
 
 /**

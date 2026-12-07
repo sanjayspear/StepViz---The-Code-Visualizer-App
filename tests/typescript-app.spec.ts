@@ -35,7 +35,7 @@ test('TypeScript is selectable: examples switch to TypeScript; Factorial plays i
   await expect(page.locator('.code-line').first()).toHaveText('1function factorial(n: number): number {');
   console.log('first TypeScript run took', Date.now() - started, 'ms');
   // Back on Home, JavaScript swaps the unchanged example for its JavaScript version.
-  await page.getByRole('button', { name: 'New code' }).click();
+  await page.getByRole('button', { name: 'Edit code' }).click();
   await page.locator('select').selectOption('javascript');
   expect((await editorLines(page))[0]).toBe('function factorial(n) {');
 });
@@ -52,7 +52,7 @@ test('pasted TypeScript runs live; a type mistake stays on Home with its line; u
   await expect(page.locator('.step-topbar__title')).toHaveText('Your code');
   while (await page.getByRole('button', { name: 'Next step' }).isEnabled()) await page.getByRole('button', { name: 'Next step' }).click();
   await expect(page.getByTestId('output')).toHaveText('Rex');
-  await page.getByRole('button', { name: 'New code' }).click();
+  await page.getByRole('button', { name: 'Edit code' }).click();
   await setCode(page, 'enum Color { Red }');
   await visualize(page).click();
   await expect(page.getByText("Line 1: StepViz can't run enums in TypeScript yet. Use an object or string values instead.")).toBeVisible();

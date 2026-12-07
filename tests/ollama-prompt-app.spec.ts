@@ -151,6 +151,8 @@ test('AI settings: the startup toggle clears the stored flag, and the guide open
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.insertText('let a = 1;');
   await page.getByRole('button', { name: 'Visualize my code' }).click();
+  // (Home has an Ask panel with AI settings too since 2026-12-07: wait for the step view first)
+  await expect(page.locator('.step-screen')).toBeVisible();
   await page.getByRole('region', { name: 'Ask about this' }).getByRole('button', { name: 'AI settings' }).click();
   const settings = page.getByRole('dialog', { name: 'AI settings' });
   const toggle = settings.getByRole('checkbox', { name: 'Show the install popup on startup' });

@@ -1295,3 +1295,29 @@
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
+
+/* Output: Copy beside the label (owner, 2026-12-07). */
+.output-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.output-box__copy {
+  min-height: var(--button-min-height);
+  margin: -10px -8px -10px 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: none;
+  color: var(--color-code-text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.output-box__copy:hover {
+  background: var(--code-hover);
+}

@@ -274,7 +274,7 @@ test.describe('13. Phone, 390 px wide', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
     // Top bar: back arrow and share icon are 44 x 44; title centered.
-    for (const name of ['New code', 'Share link']) {
+    for (const name of ['Edit code', 'Share link']) {
       const b = (await page.getByRole('button', { name }).boundingBox())!;
       expect([Math.round(b.width), Math.round(b.height)]).toEqual([44, 44]);
     }
@@ -391,7 +391,7 @@ test('15. No network request is made while the code runs', async ({ page, contex
   await openHome(page);
   // Load Pyodide first (it is served from our own site), with a first run.
   await visualizeLive(page, 'x = 1');
-  await page.getByRole('button', { name: 'New code' }).click();
+  await page.getByRole('button', { name: 'Edit code' }).click();
 
   // Every network API is gone from the worker that runs the code.
   const [worker] = page.workers();
@@ -519,7 +519,7 @@ test.describe('16. Colors, fonts and copy match sections 2 to 6', () => {
     await openFactorial(page);
 
     // Top bar
-    await expect(page.getByRole('button', { name: 'New code' })).toHaveText('New code');
+    await expect(page.getByRole('button', { name: 'Edit code' })).toHaveText('Edit code');
     const title = page.getByRole('heading', { level: 1 });
     await expect(title).toHaveText('factorial(3)');
     expect(await style(title, 'font-family')).toContain('Space Grotesk');
@@ -720,7 +720,7 @@ test('For loop, Fibonacci and Bubble sort play their hand-written explanations; 
     await expect(page.locator('.life-box__text')).toHaveText(c.life);
     await lastStep(page);
     await expect(page.getByTestId('output')).toHaveText(c.output);
-    await page.getByRole('button', { name: 'New code' }).click();
+    await page.getByRole('button', { name: 'Edit code' }).click();
   }
   await page.getByRole('button', { name: 'Bubble sort', exact: true }).click();
   await visualizeButton(page).click();
@@ -731,7 +731,7 @@ test('For loop, Fibonacci and Bubble sort play their hand-written explanations; 
   await lastStep(page);
   await expect(page.getByTestId('output')).toHaveText('[1, 2, 5, 8]');
   // Edited code is traced live and gets the generic explanation.
-  await page.getByRole('button', { name: 'New code' }).click();
+  await page.getByRole('button', { name: 'Edit code' }).click();
   await editor(page).click();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type(' # edited');

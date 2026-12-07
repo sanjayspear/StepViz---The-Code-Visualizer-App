@@ -158,6 +158,13 @@ export interface Background {
   source: string;
   /** recent questions and answers, oldest first */
   history: { question: string; answer: string }[];
+  /** the latest Run output and error (Home, Practice), so the student never pastes them */
+  output?: string;
+  error?: string;
+  /** what else the student is looking at, e.g. the Practice question */
+  context?: string;
+  /** number the program's lines (no trace: the model must find "line 3" itself) */
+  numbered?: boolean;
 }
 
 export const GENERAL_SYSTEM = `You are a friendly, knowledgeable helper inside StepViz, an app where beginners step through their code.
@@ -169,8 +176,18 @@ Answer any question the student asks, about programming or anything else.
 - Start your reply with [P] when the question is about programming or computers, or [G] for anything else. Write nothing else on that first line.`;
 
 function backgroundMessages(bg: Background): ChatMessage[] {
-  const program = bg.source.length > 6000 ? `${bg.source.slice(0, 6000)}\n...` : bg.source;
-  const out: ChatMessage[] = [{ role: 'user', content: `Background: the student's ${LANGUAGE_NAMES[bg.language]} program in StepViz:\n\`\`\`${bg.language}\n${program}\n\`\`\`` }, { role: 'assistant', content: 'Thanks, I have the program as background.' }];
+  let program = bg.source.length > 6000 ? `${bg.source.slice(0, 6000)}\n...` : bg.source;
+  if (bg.numbered) program = program.split('\n').map((l, i) => `${String(i + 1).padStart(3)}| ${l}`).join('\n');
+  const extra = [
+    bg.numbered ? '(Each line starts with its line number and |; they are not part of the code.)' : '',
+    bg.context ? `What the student is working on: ${bg.context.slice(0, 1500)}` : '',
+    bg.output?.trim() ? `The program's latest output:\n\`\`\`\n${bg.output.replace(/\s+$/, '').slice(0, 2000)}\n\`\`\`` : '',
+    bg.error ? `The program's latest error: ${bg.error.slice(0, 1000)}` : '',
+  ].filter(Boolean);
+  const out: ChatMessage[] = [
+    { role: 'user', content: [`Background: the student's ${LANGUAGE_NAMES[bg.language]} program in StepViz (as it is right now):\n\`\`\`${bg.language}\n${program}\n\`\`\``, ...extra].join('\n\n') },
+    { role: 'assistant', content: 'Thanks, I have the program as background.' },
+  ];
   for (const h of bg.history.slice(-3)) out.push({ role: 'user', content: h.question }, { role: 'assistant', content: h.answer });
   return out;
 }

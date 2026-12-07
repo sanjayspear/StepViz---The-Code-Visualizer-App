@@ -1000,3 +1000,55 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* The question page with Ask beside it (owner, 2026-12-07): two columns from 1200 px, Ask sticky; one column below,
+   Ask under the question, folded. */
+.practice-main--question {
+  max-width: 920px;
+}
+
+.practice-qlayout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.practice-qlayout__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+  min-width: 0;
+}
+
+.practice-qlayout__side {
+  min-width: 0;
+}
+
+@media (min-width: 1200px) {
+  .practice-main--question {
+    max-width: 1380px;
+  }
+
+  .practice-qlayout {
+    display: grid;
+    grid-template-columns: minmax(0, 920px) minmax(340px, 1fr);
+    align-items: start;
+  }
+
+  .practice-qlayout__side {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 3px;
+    margin: -3px;
+  }
+}
+
+@media (max-width: 899px) {
+  .practice-qlayout,
+  .practice-qlayout__main {
+    gap: var(--gap-sm);
+  }
+}

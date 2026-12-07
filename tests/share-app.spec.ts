@@ -38,8 +38,8 @@ test('desktop: Share link copies a link that opens the same program, input and s
   await expect(other.getByTestId('frame').first()).toContainText('name = \'Sam\'');
   await other.getByRole('button', { name: 'Next step' }).click();
   await expect(other.getByTestId('output')).toHaveText('Name? Sam\n15\nHi Sam 16');
-  // New code: Home with the program and its input filled in; the address is plain again.
-  await other.getByRole('button', { name: 'New code' }).click();
+  // Edit code: Home with the program and its input filled in; the address is plain again.
+  await other.getByRole('button', { name: 'Edit code' }).click();
   await expect(other.locator('.cm-content')).toContainText('print("Hi", name, age + 1)');
   await expect(other.locator('#program-input')).toHaveValue('Sam\n15');
   expect(new URL(other.url()).hash).toBe('');

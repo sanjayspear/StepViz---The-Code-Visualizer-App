@@ -50,12 +50,20 @@ for (const [w, h] of [[1280, 800], [390, 844]] as const) {
     }
     // the progress bar is inside the bar
     await expect(controls.getByRole('progressbar', { name: 'Progress' })).toBeVisible();
-    // at the very end, the last thing above the bar is not hidden behind it
+    // at the very end, the bar is still on screen, and nothing is hidden behind it
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const bar = (await controls.boundingBox())!;
-    const above = w < 900 ? page.locator('.step-main > *:not(.controls-card):visible').last() : page.locator('.ask-panel');
-    const last = (await above.boundingBox())!;
-    expect(last.y + last.height).toBeLessThanOrEqual(bar.y + 1);
+    expect(bar.y).toBeGreaterThanOrEqual(0);
+    expect(bar.y + bar.height).toBeLessThanOrEqual(h + 1);
+    if (w < 900) {
+      const last = (await page.locator('.step-main > *:not(.controls-card):visible').last().boundingBox())!;
+      expect(last.y + last.height).toBeLessThanOrEqual(bar.y + 1);
+    } else {
+      // (since 2026-12-07) desktop: Ask sits under the bar, so the bar can never cover its question box or answers
+      const ask = (await page.locator('.ask-panel').boundingBox())!;
+      expect(ask.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+      await expect(askBox(page)).toBeInViewport({ ratio: 1 });
+    }
   });
 }
 
