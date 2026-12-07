@@ -915,6 +915,10 @@
   --editor-height: 100%;
 }
 
+.practice-answer__code--max .code-editor__body {
+  height: 100%;
+}
+
 .practice-answer__code--max .code-editor__cm {
   height: 100%;
 }
@@ -971,6 +975,13 @@
   flex-direction: column;
   min-height: 60vh;
   --editor-height: 100%;
+}
+
+.practice-work--max .code-editor__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .practice-work--max .code-editor__cm {

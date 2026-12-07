@@ -431,6 +431,13 @@
   --editor-height: 100%;
 }
 
+.editor-card--max .code-editor__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .editor-card--max .code-editor__cm {
   flex: 1 1 auto;
   min-height: 0;

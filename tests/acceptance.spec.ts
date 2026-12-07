@@ -334,7 +334,14 @@ test.describe('13. Phone, 390 px wide', () => {
 test.describe('14. Touch targets, focus ring, arrow keys', () => {
   const visibleButtonHeights = (page: Page) =>
     page.locator('button:visible, select:visible').evaluateAll((els) =>
-      els.map((e) => [e.textContent?.trim() || e.getAttribute('aria-label'), e.getBoundingClientRect().height] as const),
+      els.map((e) => {
+        // The touch target: the box, or a larger hit area drawn by ::before (the editor's toolbar icons:
+        // 32 px drawn, 44 px to touch).
+        const box = e.getBoundingClientRect().height;
+        const before = getComputedStyle(e, '::before');
+        const hit = before.content !== 'none' && before.position === 'absolute' ? parseFloat(before.height) || 0 : 0;
+        return [e.textContent?.trim() || e.getAttribute('aria-label'), Math.max(box, hit)] as const;
+      }),
     );
 
   for (const viewport of [

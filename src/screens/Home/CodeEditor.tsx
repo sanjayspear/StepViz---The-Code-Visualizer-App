@@ -2,9 +2,10 @@
 // editor, dark theme: syntax colors (src/code/highlight.ts), a line-number gutter with the cursor's
 // line brighter, and a minimap on the right for long code (src/code/Minimap.tsx).
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Compartment, EditorState, Prec, RangeSetBuilder, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, keymap, drawSelection, lineNumbers, highlightActiveLineGutter, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentWithTab, undo } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import type { CodeLanguage } from '../../examples';
 import { codeHighlighter, highlightLines, languageSupport, type Token } from '../../code/highlight';
@@ -20,13 +21,13 @@ interface Props {
   onChange: (value: string) => void;
   ariaLabel: string;
   ariaDescribedBy?: string;
-  /** Shown over the editor's bottom-right corner after the light / dark icon (the full-screen icon). */
+  /** Shown in the toolbar row under the code, after the light / dark icon (the full-screen icon). */
   children?: ReactNode;
   /** Read-only code (the worked answers): it can be read, selected and copied, not changed. */
   readOnly?: boolean;
   /** Long lines wrap inside the editor, continuing under the line's own indent (no sideways scrolling). */
   wrap?: boolean;
-  /** false: no corner icons (the worked answer has them in its own bar). */
+  /** false: no toolbar row (the worked answer has its icons in its own bar). */
   corner?: boolean;
   className?: string;
   /** Ctrl+Enter (Cmd+Enter on a Mac) inside the editor: Run (src/runner/execute.ts). */
@@ -39,7 +40,7 @@ interface Props {
 }
 
 const COPIED_MS = 2000;
-const UNDO_MS = 8000;
+const UNDO_MS = 5000;
 
 /** Characters of indent at the start of a line (a tab counts as 4). */
 const indentOf = (text: string) => [.../^[ \t]*/.exec(text)![0]].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0);
@@ -157,6 +158,7 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
   // True while new text is pushed in from outside: that is not the student typing, so it does not
   // call onChange (which would clear the input box, e.g. while a share link fills in Home).
   const settingValue = useRef(false);
+  const dismissUndoRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const contentAttrs: Record<string, string> = { 'aria-label': ariaLabel };
@@ -195,6 +197,8 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of(contentAttrs),
           EditorView.updateListener.of((u) => {
+            // Typing (or any other change) after a reset closes the "Code reset. Undo" toast.
+            if (u.docChanged && !u.transactions.some((t) => t.isUserEvent('input.reset'))) dismissUndoRef.current();
             if (u.docChanged && !settingValue.current) onChangeRef.current(u.state.doc.toString());
             if (u.docChanged) refreshMap(u.state.doc.toString());
             if (u.selectionSet || u.docChanged) setCursorLine(u.state.doc.lineAt(u.state.selection.main.head).number);
@@ -236,9 +240,11 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
     }
   }, [value]);
 
-  // Copy: the check and "Copied!" for 2 seconds. Reset: an Undo note for a few seconds.
+  // Copy: the check and "Copied!" for 2 seconds. Reset: a "Code reset. Undo" toast for 5 seconds.
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [undoShown, setUndoShown] = useState(false);
+  // The code and cursor from before the reset, for Undo.
+  const beforeReset = useRef<{ code: string; anchor: number; head: number } | null>(null);
   const [announce, setAnnounce] = useState('');
   const copyTimer = useRef<number | undefined>(undefined);
   const undoTimer = useRef<number | undefined>(undefined);
@@ -278,46 +284,74 @@ export function CodeEditor({ value, onChange, ariaLabel, ariaDescribedBy, langua
       setAnnounce('The code is already the starter code.');
       return;
     }
+    const sel = v.state.selection.main;
+    beforeReset.current = { code: current, anchor: sel.anchor, head: sel.head };
     v.dispatch({ changes: { from: 0, to: current.length, insert: resetTo }, selection: { anchor: 0 }, scrollIntoView: true, userEvent: 'input.reset' });
     setUndoShown(true);
-    setAnnounce('Code reset. Press Undo to get your code back.');
     window.clearTimeout(undoTimer.current);
-    undoTimer.current = window.setTimeout(() => setUndoShown(false), UNDO_MS);
+    undoTimer.current = window.setTimeout(dismissUndo, UNDO_MS);
   };
 
-  const undoReset = () => {
-    const v = view.current;
+  function dismissUndo() {
     window.clearTimeout(undoTimer.current);
     setUndoShown(false);
-    if (!v) return;
-    undo(v);
+  }
+  dismissUndoRef.current = dismissUndo;
+
+  // Puts back exactly the code (and cursor) from before the reset. The language is never changed by
+  // a reset, so it is already the one from before.
+  const undoReset = () => {
+    const v = view.current;
+    const before = beforeReset.current;
+    dismissUndo();
+    if (!v || !before) return;
+    v.dispatch({
+      changes: { from: 0, to: v.state.doc.length, insert: before.code },
+      selection: { anchor: Math.min(before.anchor, before.code.length), head: Math.min(before.head, before.code.length) },
+      scrollIntoView: true,
+      userEvent: 'input.undo-reset',
+    });
+    beforeReset.current = null;
     v.focus();
     setAnnounce('Your code is back.');
   };
 
   return (
-    <div ref={wrapRef} className={`code-editor code-area${mapShown ? ' code-editor--minimap' : ''}${className ? ` ${className}` : ''}`}>
-      <div ref={host} className="code-editor__cm" />
-      <Minimap scroller={scroller} area={wrapRef.current} lines={mapLines} markLine={cursorLine} onShowChange={setMapShown} />
+    <div
+      ref={wrapRef}
+      className={`code-editor code-area${mapShown ? ' code-editor--minimap' : ''}${corner ? ' code-editor--bar' : ''}${className ? ` ${className}` : ''}`}
+    >
+      <div className="code-editor__body">
+        <div ref={host} className="code-editor__cm" />
+        <Minimap scroller={scroller} area={wrapRef.current} lines={mapLines} markLine={cursorLine} onShowChange={setMapShown} />
+      </div>
+      {/* The editor's own toolbar row, under the code: nothing is drawn over the code text. */}
       {corner && (
-        <div className="code-editor__corner">
+        <div className="code-editor__toolbar" role="toolbar" aria-label={`${ariaLabel}: tools`}>
           {!readOnly && <CopyCodeIcon state={copyState} onCopy={() => void copy()} className="panel-icon--on-code" />}
           {!readOnly && resetTo !== undefined && <ResetCodeIcon onReset={reset} className="panel-icon--on-code" />}
           <CodeThemeIcon className="panel-icon--on-code" />
           {children}
         </div>
       )}
-      {undoShown && (
-        <div className="code-editor__undo">
-          <span>Code reset.</span>
-          <button type="button" onClick={undoReset}>
-            Undo
-          </button>
-        </div>
-      )}
       <span className="visually-hidden" role="status">
         {announce}
       </span>
+      {/* "Code reset. Undo": a toast at the bottom of the window, outside the editor, so the editor's
+          size and border never change. The live region is always there, so the message is announced. */}
+      {createPortal(
+        <div className="editor-toast-region" role="status" aria-live="polite">
+          {undoShown && (
+            <div className="editor-toast" data-testid="reset-toast">
+              <span>Code reset.</span>
+              <button type="button" className="editor-toast__action" onClick={undoReset}>
+                Undo
+              </button>
+            </div>
+          )}
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

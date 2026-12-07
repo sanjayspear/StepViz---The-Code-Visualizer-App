@@ -1506,14 +1506,20 @@ Playwright tests. Static build for GitHub Pages.
   localhost on load (on the https site Chrome may ask about local network access). Automation
   (navigator.webdriver) sees the popup only with window.__stepvizOllamaPromptTest = true, so the other tests
   are unaffected. Tests: tests/ollama-prompt-app.spec.ts.
-- Copy and Reset in the editor (CR1, owner 2026-12-07): two icons in the editor's bottom-right corner
-  before the light / dark and full-screen icons (src/components/PanelIcons.tsx CopyCodeIcon /
-  ResetCodeIcon, 44 x 44, aria-labels and tooltips "Copy code" / "Reset code"), on Home and Practice
-  editors (not the read-only worked answer). Copy: navigator.clipboard.writeText, then a check and
-  "Copied!" for 2 s; if the clipboard is blocked the code is selected ("Code selected: press Ctrl+C
+- Copy and Reset in the editor (CR1, owner 2026-12-07; revised the same day): the editor's icons
+  (Copy, Reset, light / dark, full screen) are in a toolbar row under the code, inside the editor's
+  frame, right-aligned, never over code text (role=toolbar "Your code: tools"). Drawn at 32 px (the
+  owner's 28-32 px) with a 44 px hit area from ::before (the spec's touch minimum; acceptance item 14
+  measures that hit area), full opacity in --color-code-muted, hover / focus brighter with a
+  background. No Save icon (pasted code is never stored). On Home and Practice editors, not the
+  read-only worked answer (its own top bar is unchanged). Copy: navigator.clipboard.writeText, then
+  a check and "Copied!" for 2 s; if blocked, the code is selected ("Code selected: press Ctrl+C
   (Cmd+C) to copy"). Reset (CodeEditor resetTo): Home = Factorial in the chosen language, Practice =
-  the question's starter; no confirm dialog, a "Code reset. Undo" note for 8 s instead (Ctrl+Z works
-  too). Announced in a status region. Tests: tests/editor-copy-reset-app.spec.ts.
+  the question's starter; no confirm dialog. Instead a toast "Code reset. Undo" at the bottom centre
+  of the window (portal to body, fixed, so the layout never moves; dark pill, 13 px, Undo an underlined
+  text button), in an always-present role=status aria-live=polite region; it goes after 5 s, on any
+  edit, or on Undo, which puts back the exact code and cursor from before (a reset never changes the
+  language). Tests: tests/editor-copy-reset-app.spec.ts.
 - Decided 2026-11-25 (owner: "do what is best as per industry standard"): no
   ArrayList example chip (the four examples stay the same in all five languages);
   AI explanations stay off (wrong about 1 step in 6 is not acceptable for

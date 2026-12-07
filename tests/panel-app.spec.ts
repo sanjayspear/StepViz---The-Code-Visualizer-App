@@ -2,6 +2,23 @@
 // tooltips, F (when not typing) and Esc, remembered per screen, and phones without overflow.
 import { test, expect, type Page } from '@playwright/test';
 
+/** The 44 x 44 px hit area: the button gets the click 5 px outside its drawn 32 px box, on every side. */
+async function expectHitArea44(button: import('@playwright/test').Locator) {
+  const ok = await button.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const cx = b.x + b.width / 2;
+    const cy = b.y + b.height / 2;
+    const half = 21; // 1 px in from the 44 px edge (elementFromPoint works in whole pixels)
+    return [
+      [cx - half, cy],
+      [cx + half, cy],
+      [cx, cy - half],
+      [cx, cy + half],
+    ].every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+  });
+  expect(ok).toBe(true);
+}
+
 test.use({ reducedMotion: 'reduce' });
 
 const full = (page: Page) => page.getByRole('button', { name: 'Full screen', exact: true });
@@ -21,9 +38,7 @@ test('Home: the icon maximizes (Visualize stays in view), Esc exits, F toggles o
   // Icon-only, 44 x 44 (the spec's touch-target minimum, above the brief's 40), with a tooltip.
   const icon = full(page);
   await expect(icon).toHaveText('Full screen (f)'); // the tooltip text (hidden until hover / focus)
-  const box = (await icon.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(44);
-  expect(box.height).toBeGreaterThanOrEqual(44);
+  await expectHitArea44(icon);
   await icon.click();
   const card = page.locator('.editor-card');
   await expect(card).toHaveClass(/editor-card--max/);

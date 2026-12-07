@@ -3,6 +3,23 @@
 // The page around them (background, top bar, cards, buttons) never changes. Default: today's dark code.
 import { test, expect, type Page } from '@playwright/test';
 
+/** The 44 x 44 px hit area: the button gets the click 5 px outside its drawn 32 px box, on every side. */
+async function expectHitArea44(button: import('@playwright/test').Locator) {
+  const ok = await button.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const cx = b.x + b.width / 2;
+    const cy = b.y + b.height / 2;
+    const half = 21; // 1 px in from the 44 px edge (elementFromPoint works in whole pixels)
+    return [
+      [cx - half, cy],
+      [cx + half, cy],
+      [cx, cy - half],
+      [cx, cy + half],
+    ].every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+  });
+  expect(ok).toBe(true);
+}
+
 test.use({ reducedMotion: 'reduce' });
 
 const SHOTS = 'test-results/code-theme';
@@ -37,9 +54,7 @@ test('the icon switches every code area; the page and top bar stay the same', as
 
   const icon = toLight(page);
   await expect(icon).toHaveText('Switch editor to light theme'); // tooltip
-  const box = (await icon.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(40);
-  expect(box.height).toBeGreaterThanOrEqual(40);
+  await expectHitArea44(icon);
   await icon.click();
 
   await expect(page.locator('html')).toHaveAttribute('data-code-theme', 'light');
